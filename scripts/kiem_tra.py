@@ -26,15 +26,25 @@ def _tail(text: str, n: int = TAIL) -> str:
     return "\n".join(text.rstrip().splitlines()[-n:])
 
 
-def _extension_changed() -> bool:
+def _extension_changed() -> tuple[bool, str]:
+    """(có đổi trong vscode-voice-studio/ không, ghi chú). Tính cả staged/unstaged, untracked và so với main."""
     paths: set[str] = set()
-    _, status = _run(["git", "status", "--porcelain"])
-    paths.update(line[3:].strip().strip('"') for line in status.splitlines() if len(line) > 3)
-    _, diff = _run(["git", "diff", "--name-only", "main...HEAD"])
-    paths.update(line.strip() for line in diff.splitlines())
-    return any(
+    for args in (["git", "diff", "--name-only", "HEAD"],                       # staged + unstaged
+                 ["git", "ls-files", "--others", "--exclude-standard"]):       # untracked
+        _, out = _run(args)
+        paths.update(line.strip() for line in out.splitlines())
+    note = ""
+    for base in ("main", "origin/main"):  # CI/clone có thể không có nhánh main cục bộ
+        code, out = _run(["git", "diff", "--name-only", f"{base}...HEAD"])
+        if code == 0:
+            paths.update(line.strip() for line in out.splitlines())
+            break
+    else:
+        note = " (không tìm thấy main/origin/main — chỉ xét thay đổi chưa commit)"
+    changed = any(
         p.startswith("vscode-voice-studio/") and not p.endswith("studio_root.json") for p in paths
     )
+    return changed, note
 
 
 def main() -> int:
@@ -59,7 +69,8 @@ def main() -> int:
         lines.append("- key: SECRET_SCAN_FAIL")
         failures.append("=== quet key ===\n" + _tail(out))
 
-    if _extension_changed():
+    ext_changed, note = _extension_changed()
+    if ext_changed:
         code, out = _run([PY, "scripts/build_vsix.py"])
         if code == 0:
             lines.append("- vsix: da build lai")
@@ -67,7 +78,7 @@ def main() -> int:
             lines.append(f"- vsix: LOI (ma {code})")
             failures.append("=== build VSIX ===\n" + _tail(out))
     else:
-        lines.append("- vsix: khong can")
+        lines.append("- vsix: khong can" + note)
 
     verdict = "KHONG_DAT" if failures else ("DAT_MOT_PHAN (thieu V8)" if partial else "DAT")
     print(f"KIEM_TRA: {verdict}")

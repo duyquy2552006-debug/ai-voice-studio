@@ -4,7 +4,7 @@ Chỉ dùng thư viện chuẩn. KHÔNG BAO GIỜ dùng port 8765 (instance ngư
   python scripts/smoke_studio.py          # health, UI, profiles, upload→polish→tải, 404
   python scripts/smoke_studio.py --tts    # thêm edge-tts (cần mạng) và Gemini (cần key) → thiếu thì BLOCKED
   python scripts/smoke_studio.py --keep   # chạy xong để server sống cho người dùng xem UI, in PID để dừng
-Mã thoát: 0 = SMOKE_OK, 1 = SMOKE_FAIL.
+Mã thoát: 0 = SMOKE_OK, 1 = SMOKE_FAIL. Luôn in bảng kết quả, kể cả khi một luồng ném exception.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parent.parent
 PORT = 8799
@@ -27,8 +27,13 @@ BASE = f"http://127.0.0.1:{PORT}"
 UPLOADS = ROOT / "workspace_data" / "uploads"
 OUTPUTS = ROOT / "workspace_data" / "outputs"
 LOG_TAIL = 30
+EDGE_HOST = ("speech.platform.bing.com", 443)  # máy chủ edge-tts
 
 sys.path.insert(0, str(ROOT / "tests"))
+
+
+class Blocked(Exception):
+    """Thiếu điều kiện bên ngoài (mạng/key) — không phải lỗi của thay đổi."""
 
 
 def _http(method: str, path: str, body: Any = None, headers: dict[str, str] | None = None,
@@ -46,6 +51,14 @@ def _http(method: str, path: str, body: Any = None, headers: dict[str, str] | No
             return resp.status, resp.read()
     except urllib.error.HTTPError as exc:
         return exc.code, exc.read()
+
+
+def _reachable(host: tuple[str, int], timeout: float = 3) -> bool:
+    try:
+        with socket.create_connection(host, timeout=timeout):
+            return True
+    except OSError:
+        return False
 
 
 def _port_busy() -> bool:
@@ -79,73 +92,91 @@ def main() -> int:
     results: list[tuple[str, str, str]] = []  # (luồng, PASS|FAIL|BLOCKED, chi tiết)
     uploads: list[str] = []
     outputs: list[str] = []
+    health: dict[str, Any] = {}
 
-    def record(name: str, ok: bool, detail: str = "", blocked: bool = False) -> None:
-        results.append((name, "BLOCKED" if blocked else ("PASS" if ok else "FAIL"), detail))
+    def run(name: str, flow: Callable[[], tuple[bool, str]]) -> None:
+        try:
+            ok, detail = flow()
+            results.append((name, "PASS" if ok else "FAIL", detail))
+        except Blocked as exc:
+            results.append((name, "BLOCKED", str(exc)))
+        except Exception as exc:  # một luồng hỏng không được làm mất bảng kết quả
+            results.append((name, "FAIL", f"{type(exc).__name__}: {exc}"[:200]))
 
-    try:
-        health: dict[str, Any] = {}
+    def f_health() -> tuple[bool, str]:
         for _ in range(30):
             if proc.poll() is not None:
-                break
+                return False, f"server thoát sớm (mã {proc.returncode})"
             try:
                 code, raw = _http("GET", "/api/health", timeout=2)
                 if code == 200:
-                    health = json.loads(raw)
-                    break
-            except (urllib.error.URLError, OSError):
+                    health.update(json.loads(raw))
+                    return bool(health.get("ok")), (
+                        f"ffmpeg={health.get('ffmpeg')} rubberband={health.get('rubberband')} "
+                        f"dsp_mode={health.get('dsp_mode')}")
+            except OSError:  # URLError, timeout, connection refused
                 pass
             time.sleep(0.5)
-        record("health", bool(health.get("ok")),
-               f"ffmpeg={health.get('ffmpeg')} rubberband={health.get('rubberband')} "
-               f"dsp_mode={health.get('dsp_mode')}" if health else "server không lên trong 15s")
+        return False, "server không lên trong 15s"
 
+    def f_ui() -> tuple[bool, str]:
+        code, raw = _http("GET", "/")
+        return code == 200 and b"<html" in raw.lower(), f"GET / → {code}"
+
+    def f_profiles() -> tuple[bool, str]:
+        code, raw = _http("GET", "/api/profiles")
+        n = len(json.loads(raw).get("profiles", [])) if code == 200 else 0
+        return code == 200 and n >= 1, f"{n} hồ sơ"
+
+    def f_polish() -> tuple[bool, str]:
+        with tempfile.TemporaryDirectory() as td:
+            wav = _make_synthetic_voice_wav(Path(td) / "probe.wav", duration_sec=2.0)
+        code, raw = _http("POST", "/api/upload", wav,
+                          {"Content-Type": "audio/wav", "x-filename": "smoke_probe.wav"})
+        if code != 200:
+            return False, f"/api/upload → {code} {raw[:200]!r}"
+        fid = json.loads(raw)["file_id"]
+        uploads.append(fid)
+        code, raw = _http("POST", "/api/polish", {
+            "file_id": fid, "dsp": {"normalize_lufs": True, "target_lufs": -16.0}})
+        if code != 200:
+            return False, f"/api/polish → {code} {raw[:200]!r}"
+        pol = json.loads(raw)
+        outputs.append(pol["filename"])
+        dcode, _ = _http("GET", pol["audio_url"])
+        ok = pol.get("dsp_mode") == "rubberband" and pol.get("loudnorm_mode") == "two-pass" and dcode == 200
+        return ok, f"dsp_mode={pol.get('dsp_mode')} loudnorm={pol.get('loudnorm_mode')} tải={dcode}"
+
+    def f_404() -> tuple[bool, str]:
+        code, _ = _http("POST", "/api/polish", {"file_id": "khong_ton_tai_smoke.wav", "dsp": {}})
+        return code == 404, f"→ {code}"
+
+    def f_tts(engine: str) -> Callable[[], tuple[bool, str]]:
+        def flow() -> tuple[bool, str]:
+            # BLOCKED chỉ khi thiếu điều kiện bên ngoài, xác định TRƯỚC khi gọi API.
+            # Mọi lỗi sau đó (kể cả 503 do DSP/ffmpeg/Gemini) là FAIL thật.
+            if engine == "edge" and not _reachable(EDGE_HOST):
+                raise Blocked(f"không kết nối được {EDGE_HOST[0]} (mất mạng?)")
+            if engine == "gemini" and not health.get("gemini_api_configured"):
+                raise Blocked("chưa có key trong ⚙️")
+            code, raw = _http("POST", "/api/synthesize",
+                              {"text": "Xin chào, đây là bài kiểm tra.", "engine": engine})
+            if code != 200:
+                return False, f"{code} {raw.decode('utf-8', 'replace')[:160]}"
+            outputs.append(json.loads(raw)["filename"])
+            return True, "200"
+        return flow
+
+    try:
+        run("health", f_health)
         if health:
-            code, raw = _http("GET", "/")
-            record("ui", code == 200 and b"<html" in raw.lower(), f"GET / → {code}")
-
-            code, raw = _http("GET", "/api/profiles")
-            n = len(json.loads(raw).get("profiles", [])) if code == 200 else 0
-            record("profiles", code == 200 and n >= 1, f"{n} hồ sơ")
-
-            with tempfile.TemporaryDirectory() as td:
-                wav = _make_synthetic_voice_wav(Path(td) / "probe.wav", duration_sec=2.0)
-            code, raw = _http("POST", "/api/upload", wav,
-                              {"Content-Type": "audio/wav", "x-filename": "smoke_probe.wav"})
-            if code == 200:
-                fid = json.loads(raw)["file_id"]
-                uploads.append(fid)
-                code, raw = _http("POST", "/api/polish", {
-                    "file_id": fid, "dsp": {"normalize_lufs": True, "target_lufs": -16.0}})
-                if code == 200:
-                    pol = json.loads(raw)
-                    outputs.append(pol["filename"])
-                    dcode, _ = _http("GET", pol["audio_url"])
-                    ok = (pol.get("dsp_mode") == "rubberband"
-                          and pol.get("loudnorm_mode") == "two-pass" and dcode == 200)
-                    record("polish", ok, f"dsp_mode={pol.get('dsp_mode')} "
-                           f"loudnorm={pol.get('loudnorm_mode')} tải={dcode}")
-                else:
-                    record("polish", False, f"/api/polish → {code} {raw[:200]!r}")
-            else:
-                record("polish", False, f"/api/upload → {code} {raw[:200]!r}")
-
-            code, raw = _http("POST", "/api/polish", {"file_id": "khong_ton_tai_smoke.wav", "dsp": {}})
-            record("loi-404", code == 404, f"→ {code}")
-
+            run("ui", f_ui)
+            run("profiles", f_profiles)
+            run("polish", f_polish)
+            run("loi-404", f_404)
             if args.tts:
-                for engine in ("edge", "gemini"):
-                    if engine == "gemini" and not health.get("gemini_api_configured"):
-                        record("tts-gemini", False, "chưa có key trong ⚙️", blocked=True)
-                        continue
-                    code, raw = _http("POST", "/api/synthesize",
-                                      {"text": "Xin chào, đây là bài kiểm tra.", "engine": engine})
-                    if code == 200:
-                        outputs.append(json.loads(raw)["filename"])
-                        record(f"tts-{engine}", True, "200")
-                    else:
-                        detail = raw.decode("utf-8", "replace")[:160]
-                        record(f"tts-{engine}", False, f"{code} {detail}", blocked=code == 503)
+                run("tts-edge", f_tts("edge"))
+                run("tts-gemini", f_tts("gemini"))
     finally:
         for fid in uploads:
             (UPLOADS / Path(fid).name).unlink(missing_ok=True)

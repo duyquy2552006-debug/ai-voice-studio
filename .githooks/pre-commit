@@ -1,15 +1,25 @@
 #!/bin/sh
-# Chặn commit nếu phát hiện chuỗi giống API key/secret (scripts/scan_secrets.py).
+# Chặn commit nếu nội dung ĐÃ STAGE có chuỗi giống API key/secret (scripts/scan_secrets.py --staged).
 # Bật bằng: git config core.hooksPath .githooks  (chay_voice_studio.bat tự làm việc này).
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
-PY=".venv/Scripts/python.exe"
-[ -x "$PY" ] || PY=".venv/bin/python"
-[ -x "$PY" ] || PY="python"
+PY=""
+for cand in ".venv/Scripts/python.exe" ".venv/bin/python" "python3" "python"; do
+    if "$cand" -c "import sys" >/dev/null 2>&1; then PY="$cand"; break; fi
+done
+if [ -z "$PY" ]; then
+    echo "[pre-commit] Không tìm thấy Python để quét key. Chạy chay_voice_studio.bat (tự tạo .venv) rồi commit lại."
+    exit 1
+fi
 
-if ! "$PY" scripts/scan_secrets.py; then
+"$PY" scripts/scan_secrets.py --staged
+rc=$?
+if [ $rc -eq 1 ]; then
     echo ""
     echo "[pre-commit] Commit bị chặn: có chuỗi giống API key (xem file:dòng ở trên)."
-    echo "[pre-commit] Xóa key khỏi file. Nếu là key thật: thu hồi trong AI Studio rồi tạo key mới."
+    echo "[pre-commit] Bỏ key khỏi file rồi git add lại. Nếu là key thật: thu hồi trong AI Studio rồi tạo key mới."
+    exit 1
+elif [ $rc -ne 0 ]; then
+    echo "[pre-commit] Không quét được key (lỗi git/Python, xem ở trên). Commit bị chặn để an toàn."
     exit 1
 fi

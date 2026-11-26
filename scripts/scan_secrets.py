@@ -1,7 +1,10 @@
-"""Quét API key / secret trong các file Git sẽ theo dõi (tracked + untracked chưa bị .gitignore).
+"""Quét API key / secret.
+
+  python scripts/scan_secrets.py            # mọi file Git sẽ theo dõi (tracked + untracked chưa bị .gitignore)
+  python scripts/scan_secrets.py --staged   # đúng nội dung đã stage (dùng trong git pre-commit hook)
 
 Chỉ dùng thư viện chuẩn. In vị trí và giá trị đã che (4 ký tự đầu + ****), không bao giờ in nguyên key.
-Thoát mã 1 nếu phát hiện, 0 nếu sạch.
+Mã thoát: 0 = sạch, 1 = phát hiện key, 2 = không quét được (lỗi git).
 """
 
 from __future__ import annotations
@@ -10,6 +13,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Iterator
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -22,12 +26,27 @@ PATTERNS: dict[str, re.Pattern[str]] = {
 }
 
 
-def _candidate_files() -> list[Path]:
-    out = subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
-        cwd=ROOT, capture_output=True, check=True,
-    ).stdout.decode("utf-8", errors="replace")
-    return [ROOT / p for p in out.split("\0") if p]
+def _git(*args: str) -> bytes:
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=True).stdout
+
+
+def _worktree_files() -> Iterator[tuple[str, bytes]]:
+    out = _git("ls-files", "--cached", "--others", "--exclude-standard", "-z").decode("utf-8", "replace")
+    for rel in filter(None, out.split("\0")):
+        try:
+            yield rel, (ROOT / rel).read_bytes()
+        except OSError:
+            continue
+
+
+def _staged_files() -> Iterator[tuple[str, bytes]]:
+    # Đọc blob trong index (thứ sẽ thực sự được commit), không đọc bản trên đĩa.
+    out = _git("diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z").decode("utf-8", "replace")
+    for rel in filter(None, out.split("\0")):
+        try:
+            yield rel, _git("show", f":{rel}")
+        except subprocess.CalledProcessError:
+            continue
 
 
 def _mask(value: str) -> str:
@@ -35,23 +54,28 @@ def _mask(value: str) -> str:
 
 
 def main() -> int:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+    staged = "--staged" in sys.argv[1:]
     hits: list[str] = []
-    for path in _candidate_files():
-        try:
-            data = path.read_bytes()
-        except OSError:
-            continue
-        if b"\0" in data[:4096]:
-            continue  # bỏ qua file nhị phân
-        text = data.decode("utf-8", errors="replace")
-        for lineno, line in enumerate(text.splitlines(), start=1):
-            for label, pat in PATTERNS.items():
-                for m in pat.finditer(line):
-                    rel = path.relative_to(ROOT).as_posix()
-                    hits.append(f"  {rel}:{lineno}  {label}  {_mask(m.group(0))}")
+    try:
+        for rel, data in (_staged_files() if staged else _worktree_files()):
+            if b"\0" in data[:4096]:
+                continue  # bỏ qua file nhị phân
+            text = data.decode("utf-8", errors="replace")
+            for lineno, line in enumerate(text.splitlines(), start=1):
+                for label, pat in PATTERNS.items():
+                    for m in pat.finditer(line):
+                        hits.append(f"  {rel}:{lineno}  {label}  {_mask(m.group(0))}")
+    except (subprocess.CalledProcessError, OSError) as exc:
+        print(f"SECRET_SCAN_ERROR — không quét được (git lỗi?): {exc}")
+        return 2
 
     if hits:
-        print("SECRET_SCAN_FAIL — phát hiện chuỗi giống API key/secret:")
+        print("SECRET_SCAN_FAIL — phát hiện chuỗi giống API key/secret"
+              + (" trong nội dung đã stage:" if staged else ":"))
         print("\n".join(hits))
         print("→ Xóa khỏi file (key thật thì thu hồi và tạo key mới), rồi chạy lại.")
         return 1

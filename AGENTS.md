@@ -23,7 +23,7 @@
 ## Tiết kiệm token
 - **Không gọi subagent** (Explore/Plan/general-purpose) cho task nhỏ/vừa, kể cả trong plan mode. Repo nhỏ, đọc thẳng là đủ. Chỉ gọi khi người dùng yêu cầu hoặc khi phải quét >15 file.
 - **File >500 dòng** (`static/app.js`, `server.py`, `static/presets.js`, test): `Grep` tìm trước, `Read` theo `offset/limit`. Không đọc nguyên file.
-- **Kế hoạch ≤ 60 dòng**, tự phản biện 1 vòng có kiểm chứng (đọc code thật, tìm lỗ hổng, cắt thừa). Không chép lại nội dung đã có trong file này.
+- **Kế hoạch mới ≤ 60 dòng** (áp dụng từ 2026-11-26, file cũ giữ làm lịch sử), tự phản biện 1 vòng có kiểm chứng (đọc code thật, tìm lỗ hổng, cắt thừa). Không chép lại nội dung đã có trong file này.
 - **`/verify` chỉ khi hành vi đổi** (API, DSP, logic JS). Sửa CSS/chữ/tài liệu → bỏ qua, ghi lý do trong báo cáo.
 - **`/code-review low`** cho PR chỉ có tài liệu/cấu hình. PR đụng DSP/API dùng mức mặc định.
 - Bước kiểm chứng lặp lại nhiều lần → thêm vào script, đừng gõ tay từng lệnh.
@@ -37,7 +37,7 @@
 - **Nhánh:** đầu mỗi task sửa code, nếu đang ở `main` và cây sạch → tạo nhánh `feat|fix|refactor|docs|chore/<mo-ta-ngan>`; cây bẩn → hỏi trước.
 - **Commit:** `type(scope): mô tả tiếng Việt` (Conventional Commits), scope ∈ `server, dsp, tts, vi_text, colab, ui, vscode, tests, scripts, docs`. Chỉ commit/push/merge khi người dùng bảo.
 - **Merge (có remote `origin`):** rebase nhánh lên `main` mới nhất → chạy lại `/kiem-tra` → `gh pr create` (tiêu đề Conventional tiếng Việt, vì nó thành commit squash) → `/code-review` → người dùng bảo "merge" → `gh pr merge --squash --delete-branch` → `git switch main && git pull --ff-only`. Chưa có remote: `git merge --squash <nhánh>` rồi commit.
-- **Chặn cứng bằng deny rule** (`.claude/settings.json`): `push --force`, `reset --hard`, `git clean`, đọc `workspace_data/chat_config.json`. Ngoài ra không `checkout -- <file>` hay xóa nhánh chưa merge khi chưa hỏi; không đọc/in API key bằng script.
+- **Deny rule** (`.claude/settings.json`): chặn các dạng thường gặp của `push --force`/`-f`, `reset --hard`, `git clean` (kể cả cờ đặt sau, `git -C`), và mọi lệnh shell/Read nhắc tới `chat_config.json`. Đây là lưới an toàn khớp theo mẫu, không phải rào tuyệt đối: dù rule không bắt được thì vẫn **không** làm các việc đó. Ngoài ra không `checkout -- <file>` hay xóa nhánh chưa merge khi chưa hỏi; không đọc/in API key bằng script.
 - **Definition of Done:** `/kiem-tra` đạt; task đổi hành vi ở `server.py`/`dsp.py`/`tts_engine.py`/`static/` thêm `/verify`. Test đỏ → sửa, hoặc báo nguyên văn lỗi; không được báo "xong".
 - **Phiên bản:** `2.1.0` hard-code ở `vscode-voice-studio/package.json` và assert trong `tests/test_studio_e2e.py` — bump phải sửa đồng bộ cả hai + tiêu đề file này.
 - **Artifact không commit:** `*.vsix`, `vscode-voice-studio/studio_root.json` (do `build_vsix.py` sinh, chứa đường dẫn máy).

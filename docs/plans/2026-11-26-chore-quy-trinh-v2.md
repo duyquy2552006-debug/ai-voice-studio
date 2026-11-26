@@ -1,6 +1,6 @@
 # Kế hoạch v2 — Làm việc với Claude: quy trình code · sản xuất giọng · lộ trình
 Trạng thái: Đang làm
-Nhánh: chore/quy-trinh-v2 · PR: (chưa có remote) · Tạo: 2026-11-26 · Cập nhật: 2026-11-26
+Nhánh: chore/quy-trinh-v2 · PR: #1 · Tạo: 2026-11-26 · Cập nhật: 2026-11-26
 
 ## Nhật ký
 - 2026-11-26: Đã duyệt. Đã làm A0, A1, A2, A4, A5, B1 trên nhánh. Đã chạy thử `run-studio` thật (port 8799: health → upload → polish rubberband/two-pass → tải output 200 → 404 khi thiếu file). A3 (`gh repo create`) bị auto mode chặn → người dùng tự chạy. Bước tiếp: tạo remote → push nhánh → PR → merge.
