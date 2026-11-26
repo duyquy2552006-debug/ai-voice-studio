@@ -4,6 +4,7 @@ Nhánh: chore/quy-trinh-v2 · PR: (chưa có remote) · Tạo: 2026-11-26 · C�
 
 ## Nhật ký
 - 2026-11-26: Đã duyệt. Đã làm A0, A1, A2, A4, A5, B1 trên nhánh. Đã chạy thử `run-studio` thật (port 8799: health → upload → polish rubberband/two-pass → tải output 200 → 404 khi thiếu file). A3 (`gh repo create`) bị auto mode chặn → người dùng tự chạy. Bước tiếp: tạo remote → push nhánh → PR → merge.
+- 2026-11-26: `/kiem-tra` ĐẠT (`V8_SYNTAX_OK` + `ALL TESTS PASSED`). Thử deny bằng `claude -p --settings`: `reset --hard`, `git clean -n`, `push --force`, Read `chat_config.json` đều bị chặn; `git fetch` chạy. Deny vẫn có hiệu lực khi workspace chưa trust. Chưa kiểm được `plansDirectory` (cần một phiên plan mode mới; xem mục Kiểm tra 0).
 
 ## Context
 Quy trình v1 đã chạy (nhánh theo task, AGENTS.md, allowlist, skill test). Lần kiểm chứng `/verify` lộ ra 3 vấn đề:
