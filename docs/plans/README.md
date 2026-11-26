@@ -6,7 +6,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | Kế hoạch | Trạng thái | Nhánh / PR |
 |---|---|---|
 | [2026-11-26-chore-quy-trinh-v2](2026-11-26-chore-quy-trinh-v2.md) | Xong | PR #1 |
-| [2026-11-27-feat-loi-am-thanh-tts](2026-11-27-feat-loi-am-thanh-tts.md) | Đang làm | `feat/loi-am-thanh-tts` |
+| [2026-11-27-feat-loi-am-thanh-tts](2026-11-27-feat-loi-am-thanh-tts.md) | Xong | PR #3 |
 
 ## Lộ trình (chưa làm)
 Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhánh + một PR.
