@@ -41,7 +41,7 @@ def _soft_split_long_sentence(sentence: str, max_chars: int) -> list[str]:
     return parts
 
 
-def split_vietnamese_chunks(text: str, max_chars: int = 240) -> list[str]:
+def split_vietnamese_chunks(text: str, max_chars: int = 240, pack_paragraphs: bool = False) -> list[str]:
     """Split Vietnamese text into natural speaking chunks <= max_chars without breaking sentences."""
     if not text or not text.strip():
         return []
@@ -78,7 +78,23 @@ def split_vietnamese_chunks(text: str, max_chars: int = 240) -> list[str]:
         if buf:
             chunks.append(buf)
 
-    return [c for c in chunks if c]
+    cleaned = [c for c in chunks if c]
+    if not pack_paragraphs or len(cleaned) <= 1:
+        return cleaned
+
+    packed: list[str] = []
+    buf = ""
+    for part in cleaned:
+        if not buf:
+            buf = part
+        elif len(buf) + 2 + len(part) <= limit:
+            buf = f"{buf}\n\n{part}"
+        else:
+            packed.append(buf)
+            buf = part
+    if buf:
+        packed.append(buf)
+    return packed
 
 
 def prepare_text_for_edge_tts(text: str) -> str:
@@ -133,6 +149,13 @@ DEFAULT_VI_ABBREVIATIONS: dict[str, str] = {
     "THPT": "trung học phổ thông",
     "GDP": "gi đi pi",
     "KPI": "kây pi ai",
+    "ChatGPT": "chát gi pi ti",
+    "YouTube": "diu túp",
+    "TikTok": "tích tóc",
+    "Wi-Fi": "oai phai",
+    "RAM": "ram",
+    "CPU": "xê pê u",
+    "PDF": "pê đê ép",
 }
 
 _TAG_PROTECT_RE = re.compile(r"</?[A-Za-z](?:[A-Za-z0-9 ,.'’\-]{0,78}[A-Za-z0-9.'’\-])?>")
@@ -166,8 +189,13 @@ _TIME_H_RE = re.compile(r"(?<!\d)(\d{1,2})[hH](?!\w)")
 _TIME_COLON_RE = re.compile(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)")
 _DOLLAR_RE = re.compile(rf"(?<!\w)\$({_NUM_PAT})(?:\s*USD)?(?!\w)", re.IGNORECASE)
 _RANGE_UNIT_RE = re.compile(rf"(?<!\w)({_NUM_PAT})\s*[-–]\s*({_NUM_PAT})\s*({_UNIT_ALT})(?!\w)", re.IGNORECASE)
+_RANGE_COUNT_RE = re.compile(
+    rf"(?<!\w)({_NUM_PAT})\s*[-–]\s*({_NUM_PAT})\s+(giây|phút|giờ|ngày|tuần|tháng|năm|lần|người|tuổi|bước|điểm|sao)(?!\w)",
+    re.IGNORECASE,
+)
 _SINGLE_UNIT_RE = re.compile(rf"(?<![\w\d])([+-]?{_NUM_PAT})\s*({_UNIT_ALT})(?!\w)", re.IGNORECASE)
 _THOUSANDS_ONLY_RE = re.compile(r"(?<!\d)(\d{1,3}(?:\.\d{3})+)(?!\d|[,.]\d)")
+_STANDALONE_COMMA_DEC_RE = re.compile(r"(?<!\w)(\d+,\d+)(?!\w)")
 
 
 def _read_three_digits(num: int, full_hundreds: bool) -> str:
@@ -317,11 +345,16 @@ def normalize_vietnamese_for_tts(text: str, abbreviations: dict[str, str] | None
         ),
         out,
     )
+    out = _RANGE_COUNT_RE.sub(
+        lambda m: f"{_parse_vn_number_to_words(m.group(1))} đến {_parse_vn_number_to_words(m.group(2))} {m.group(3)}",
+        out,
+    )
     out = _SINGLE_UNIT_RE.sub(
         lambda m: f"{_parse_vn_number_to_words(m.group(1))} {_UNIT_WORDS[m.group(2).lower()]}",
         out,
     )
     out = _THOUSANDS_ONLY_RE.sub(lambda m: _parse_vn_number_to_words(m.group(1)), out)
+    out = _STANDALONE_COMMA_DEC_RE.sub(lambda m: _parse_vn_number_to_words(m.group(1)), out)
 
     abbr_map = dict(DEFAULT_VI_ABBREVIATIONS)
     if abbreviations:

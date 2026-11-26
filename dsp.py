@@ -61,6 +61,8 @@ def get_audio_capabilities(force_refresh: bool = False) -> dict[str, Any]:
     has_ffmpeg = bool(ffmpeg_path)
     has_ffprobe = bool(ffprobe_path)
     has_rubberband = False
+    has_deesser = False
+    has_alimiter = False
 
     if ffmpeg_path:
         try:
@@ -71,8 +73,11 @@ def get_audio_capabilities(force_refresh: bool = False) -> dict[str, Any]:
                 check=False,
                 timeout=8,
             )
-            if proc.returncode == 0 and "rubberband" in (proc.stdout or ""):
-                has_rubberband = True
+            if proc.returncode == 0:
+                filt_out = proc.stdout or ""
+                has_rubberband = "rubberband" in filt_out
+                has_deesser = "deesser" in filt_out
+                has_alimiter = "alimiter" in filt_out
         except Exception:
             has_rubberband = False
 
@@ -87,6 +92,8 @@ def get_audio_capabilities(force_refresh: bool = False) -> dict[str, Any]:
         "ffmpeg": has_ffmpeg,
         "ffprobe": has_ffprobe,
         "rubberband": has_rubberband,
+        "deesser": has_deesser,
+        "alimiter": has_alimiter,
         "dsp_mode": dsp_mode,
         "ffmpeg_path": ffmpeg_path,
         "ffprobe_path": ffprobe_path,
@@ -246,13 +253,81 @@ def _extract_loudnorm_stats(stderr_text: str) -> dict[str, float] | None:
         return None
 
 
+def _measure_loudnorm_stats(input_path: Path, target_lufs: float = -16.0) -> dict[str, float] | None:
+    """Run EBU R128 loudnorm Pass 1 (-loglevel info) and parse JSON stats from stderr."""
+    ffmpeg_bin = _require_bin("ffmpeg")
+    pass1_cmd = [
+        ffmpeg_bin,
+        "-hide_banner",
+        "-loglevel",
+        "info",
+        "-nostats",
+        "-i",
+        str(input_path),
+        "-af",
+        f"loudnorm=I={target_lufs:.1f}:TP=-1.5:LRA=11:print_format=json",
+        "-f",
+        "null",
+        "-",
+    ]
+    pass1_proc = subprocess.run(pass1_cmd, capture_output=True, text=True, check=False)
+    if pass1_proc.returncode != 0:
+        return None
+    return _extract_loudnorm_stats(pass1_proc.stderr)
+
+
+def _apply_two_pass_loudnorm(
+    input_wav: Path,
+    output_wav: Path,
+    target_lufs: float,
+    sample_rate: int = TARGET_SAMPLE_RATE,
+) -> str:
+    """Apply Two-Pass linear EBU R128 loudnorm with single-pass fallback for very short clips."""
+    stats = _measure_loudnorm_stats(input_wav, target_lufs=target_lufs)
+    if stats is not None:
+        pass2_filter = (
+            f"loudnorm=I={target_lufs:.1f}:TP=-1.5:LRA=11:"
+            f"measured_I={stats['input_i']:.4f}:"
+            f"measured_TP={stats['input_tp']:.4f}:"
+            f"measured_LRA={stats['input_lra']:.4f}:"
+            f"measured_thresh={stats['input_thresh']:.4f}:"
+            f"offset={stats['target_offset']:.4f}:"
+            "linear=true"
+        )
+        loudnorm_mode = "two-pass"
+    else:
+        pass2_filter = f"loudnorm=I={target_lufs:.1f}:TP=-1.5:LRA=11"
+        loudnorm_mode = "single-pass-fallback"
+
+    cmd_pass2 = [
+        "ffmpeg",
+        "-y",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        str(input_wav),
+        "-af",
+        pass2_filter,
+        "-ac",
+        "1",
+        "-ar",
+        str(sample_rate),
+        "-c:a",
+        "pcm_s16le",
+        str(output_wav),
+    ]
+    _run_subprocess(cmd_pass2)
+    return loudnorm_mode
+
+
 def apply_vocal_dsp(
     input_path: str | Path,
     output_path: str | Path,
     params: dict[str, Any] | None = None,
     sample_rate: int = TARGET_SAMPLE_RATE,
 ) -> dict[str, Any]:
-    """Apply Formant Shift, Pitch, Tempo, Studio EQ, Dynamics, and Two-Pass LUFS normalization."""
+    """Apply Formant Shift, Pitch, Tempo, Studio EQ, De-esser, Dynamics, and Two-Pass LUFS normalization."""
     p = params or {}
     pitch_st = max(-4.0, min(4.0, float(p.get("pitch_semitones", 0.0))))
     formant_st = max(-3.5, min(3.5, float(p.get("formant_semitones", 0.0))))
@@ -261,6 +336,7 @@ def apply_vocal_dsp(
     speed = max(0.80, min(1.25, float(p.get("speed", 1.0))))
     low_cut = bool(p.get("low_cut", True))
     denoise = bool(p.get("denoise", False))
+    deess = bool(p.get("deess", False))
     normalize_lufs = bool(p.get("normalize_lufs", True))
     try:
         target_lufs = max(-23.0, min(-12.0, float(p.get("target_lufs", -16.0))))
@@ -276,7 +352,7 @@ def apply_vocal_dsp(
     if low_cut:
         filters.append("highpass=f=80")
     if denoise:
-        filters.append("afftdn=nf=-25")
+        filters.append("afftdn=nr=10:nf=-38")
 
     pitch_ratio = math.pow(2.0, pitch_st / 12.0)
     formant_ratio = math.pow(2.0, formant_st / 12.0)
@@ -324,7 +400,15 @@ def apply_vocal_dsp(
     if abs(presence_db) >= 0.1:
         filters.append(f"equalizer=f=3400:t=q:w=1.0:g={presence_db:.2f}")
 
+    if deess:
+        if caps.get("deesser"):
+            filters.append("deesser=i=0.35:m=0.45:f=0.5:s=o")
+        else:
+            filters.append("equalizer=f=6800:t=q:w=1.8:g=-2.5")
+
     filters.append("acompressor=threshold=-18dB:ratio=2.2:attack=5:release=120")
+    if not normalize_lufs and caps.get("alimiter"):
+        filters.append("alimiter=limit=0.95:attack=5:release=50")
 
     out_path = Path(output_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -361,60 +445,10 @@ def apply_vocal_dsp(
                 "dsp_mode": dsp_mode,
                 "loudnorm_mode": "off",
                 "target_lufs": None,
+                "deess": deess,
             }
 
-        ffmpeg_bin = _require_bin("ffmpeg")
-        pass1_cmd = [
-            ffmpeg_bin,
-            "-hide_banner",
-            "-loglevel",
-            "info",
-            "-nostats",
-            "-i",
-            str(stage1_wav),
-            "-af",
-            f"loudnorm=I={target_lufs:.1f}:TP=-1.5:LRA=11:print_format=json",
-            "-f",
-            "null",
-            "-",
-        ]
-        pass1_proc = subprocess.run(pass1_cmd, capture_output=True, text=True, check=False)
-        stats = _extract_loudnorm_stats(pass1_proc.stderr) if pass1_proc.returncode == 0 else None
-
-        if stats is not None:
-            pass2_filter = (
-                f"loudnorm=I={target_lufs:.1f}:TP=-1.5:LRA=11:"
-                f"measured_I={stats['input_i']:.4f}:"
-                f"measured_TP={stats['input_tp']:.4f}:"
-                f"measured_LRA={stats['input_lra']:.4f}:"
-                f"measured_thresh={stats['input_thresh']:.4f}:"
-                f"offset={stats['target_offset']:.4f}:"
-                "linear=true"
-            )
-            loudnorm_mode = "two-pass"
-        else:
-            pass2_filter = f"loudnorm=I={target_lufs:.1f}:TP=-1.5:LRA=11"
-            loudnorm_mode = "single-pass-fallback"
-
-        cmd_pass2 = [
-            "ffmpeg",
-            "-y",
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-i",
-            str(stage1_wav),
-            "-af",
-            pass2_filter,
-            "-ac",
-            "1",
-            "-ar",
-            str(sample_rate),
-            "-c:a",
-            "pcm_s16le",
-            str(out_path),
-        ]
-        _run_subprocess(cmd_pass2)
+        loudnorm_mode = _apply_two_pass_loudnorm(stage1_wav, out_path, target_lufs, sample_rate)
 
         return {
             "output_path": str(out_path),
@@ -422,6 +456,7 @@ def apply_vocal_dsp(
             "dsp_mode": dsp_mode,
             "loudnorm_mode": loudnorm_mode,
             "target_lufs": target_lufs,
+            "deess": deess,
         }
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
@@ -432,8 +467,9 @@ def concat_wav_files(
     output_wav_path: str | Path,
     gap_sec: float = 0.24,
     sample_rate: int = TARGET_SAMPLE_RATE,
+    trim_edge_silence: bool = False,
 ) -> dict[str, Any]:
-    """Normalize format of multiple audio files and concatenate smoothly with linear fades."""
+    """Normalize format of multiple audio files and concatenate smoothly with Hann fades."""
     if not wav_paths:
         raise ValueError("Danh sách file để ghép đang trống.")
 
@@ -482,7 +518,9 @@ def concat_wav_files(
             with wave.open(str(norm_wav), "rb") as wf:
                 frames = wf.readframes(wf.getnframes())
             if frames:
-                pcm_chunks.append(_apply_linear_fade_pcm16(frames, sample_rate, fade_ms=10))
+                if trim_edge_silence:
+                    frames = _trim_pcm16_edge_silence(frames, sample_rate)
+                pcm_chunks.append(_apply_linear_fade_pcm16(frames, sample_rate, fade_ms=12))
 
         if not pcm_chunks:
             raise ValueError("Không có dữ liệu âm thanh hợp lệ để ghép.")
@@ -505,8 +543,45 @@ def concat_wav_files(
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
-def _apply_linear_fade_pcm16(raw_bytes: bytes, sample_rate: int, fade_ms: int = 10) -> bytes:
-    """Apply short linear fade-in/fade-out to 16-bit mono PCM bytes to avoid splice clicks."""
+def _trim_pcm16_edge_silence(
+    raw_bytes: bytes,
+    sample_rate: int,
+    threshold_dbfs: float = -42.0,
+    frame_ms: int = 10,
+    pad_ms: int = 40,
+) -> bytes:
+    """Trim leading/trailing silence by 10ms RMS while preserving a 40ms safety pad."""
+    samples = array.array("h")
+    samples.frombytes(raw_bytes)
+    n = len(samples)
+    frame_len = max(1, int(sample_rate * frame_ms / 1000.0))
+    if n <= frame_len:
+        return raw_bytes
+
+    thresh_amp = 32768.0 * (10.0 ** (threshold_dbfs / 20.0))
+    first_voiced: int | None = None
+    last_voiced: int | None = None
+    for start in range(0, n, frame_len):
+        end = min(n, start + frame_len)
+        cnt = end - start
+        energy = sum(samples[i] * samples[i] for i in range(start, end))
+        rms = math.sqrt(energy / float(cnt))
+        if rms >= thresh_amp:
+            if first_voiced is None:
+                first_voiced = start
+            last_voiced = end
+
+    if first_voiced is None or last_voiced is None:
+        return raw_bytes
+
+    pad_samples = int(sample_rate * pad_ms / 1000.0)
+    lo = max(0, first_voiced - pad_samples)
+    hi = min(n, last_voiced + pad_samples)
+    return samples[lo:hi].tobytes()
+
+
+def _apply_linear_fade_pcm16(raw_bytes: bytes, sample_rate: int, fade_ms: int = 12) -> bytes:
+    """Apply short Hann (raised-cosine) fade-in/fade-out to 16-bit mono PCM bytes to avoid splice clicks."""
     samples = array.array("h")
     samples.frombytes(raw_bytes)
     n = len(samples)
@@ -514,7 +589,7 @@ def _apply_linear_fade_pcm16(raw_bytes: bytes, sample_rate: int, fade_ms: int = 
     if fade_len <= 0:
         return raw_bytes
     for i in range(fade_len):
-        factor = i / float(fade_len)
+        factor = 0.5 * (1.0 - math.cos(math.pi * i / float(fade_len)))
         samples[i] = int(samples[i] * factor)
         samples[n - 1 - i] = int(samples[n - 1 - i] * factor)
     return samples.tobytes()
@@ -528,7 +603,7 @@ def master_multi_samples(
     normalize_lufs: bool = True,
     gap_sec: float = 0.30,
 ) -> dict[str, Any]:
-    """Trim accurately, denoise, strip silences, normalize each sample, and concatenate into one 24kHz WAV."""
+    """Trim accurately, denoise, strip silences, Two-Pass normalize each sample, and concatenate into one 24kHz WAV."""
     if not items:
         raise ValueError("Cần ít nhất 1 file âm thanh mẫu.")
 
@@ -543,6 +618,7 @@ def master_multi_samples(
                 raise FileNotFoundError(f"Không tìm thấy file: {src_path}")
 
             seg_wav = tmp_dir / f"seg_{idx}.wav"
+            stage1_target = tmp_dir / f"seg_raw_{idx}.wav" if normalize_lufs else seg_wav
             cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(src_path)]
 
             start_sec = item.get("start_sec")
@@ -559,14 +635,12 @@ def master_multi_samples(
 
             filters = ["highpass=f=75"]
             if denoise:
-                filters.append("afftdn=nf=-25")
+                filters.append("afftdn=nr=10:nf=-38")
             if trim_silence:
                 filters.append(
                     "silenceremove=start_periods=1:start_duration=0.08:start_threshold=-42dB:"
                     "stop_periods=-1:stop_duration=0.35:stop_threshold=-42dB"
                 )
-            if normalize_lufs:
-                filters.append("loudnorm=I=-16:TP=-1.5:LRA=11")
 
             cmd.extend(
                 [
@@ -578,15 +652,18 @@ def master_multi_samples(
                     str(TARGET_SAMPLE_RATE),
                     "-c:a",
                     "pcm_s16le",
-                    str(seg_wav),
+                    str(stage1_target),
                 ]
             )
             _run_subprocess(cmd)
 
+            if normalize_lufs:
+                _apply_two_pass_loudnorm(stage1_target, seg_wav, target_lufs=-16.0, sample_rate=TARGET_SAMPLE_RATE)
+
             with wave.open(str(seg_wav), "rb") as wf:
                 frames = wf.readframes(wf.getnframes())
             if frames:
-                segment_pcm_chunks.append(_apply_linear_fade_pcm16(frames, TARGET_SAMPLE_RATE, fade_ms=10))
+                segment_pcm_chunks.append(_apply_linear_fade_pcm16(frames, TARGET_SAMPLE_RATE, fade_ms=12))
 
         if not segment_pcm_chunks:
             raise ValueError("Các đoạn sau khi cắt đều trống, hãy mở rộng khoảng thời gian hoặc tắt cắt khoảng lặng.")
@@ -786,4 +863,137 @@ def analyze_voice_sample(file_path: str | Path) -> dict[str, Any]:
         "inferred_resonance": resonance,
         "suggested_dsp": suggested_dsp,
         "summary_vi": summary_vi,
+    }
+
+
+def inspect_audio_quality(
+    file_path: str | Path,
+    target_lufs: float | None = None,
+    long_pause_sec: float = 0.9,
+    hook_delay_sec: float = 0.35,
+) -> dict[str, Any]:
+    """Inspect audio for clipping, DC offset, loudness, delayed opening hook, and abnormal long pauses."""
+    src_path = Path(file_path)
+    if not src_path.exists():
+        raise FileNotFoundError(f"Không tìm thấy file: {src_path}")
+
+    ref_lufs = target_lufs if target_lufs is not None else -16.0
+    stats = _measure_loudnorm_stats(src_path, target_lufs=ref_lufs)
+    integrated_lufs = round(stats["input_i"], 2) if stats is not None else None
+    true_peak_dbtp = round(stats["input_tp"], 2) if stats is not None else None
+    lra = round(stats["input_lra"], 2) if stats is not None else None
+
+    raw_pcm = b""
+    sr = TARGET_SAMPLE_RATE
+    loaded_direct = False
+    if src_path.suffix.lower() == ".wav":
+        try:
+            with wave.open(str(src_path), "rb") as wf:
+                if wf.getnchannels() == 1 and wf.getsampwidth() == 2:
+                    sr = wf.getframerate() or TARGET_SAMPLE_RATE
+                    raw_pcm = wf.readframes(wf.getnframes())
+                    loaded_direct = True
+        except Exception:
+            loaded_direct = False
+
+    if not loaded_direct:
+        tmp_dir = Path(tempfile.mkdtemp(prefix="voice_qa_"))
+        try:
+            mono_wav = tmp_dir / "inspect_mono.wav"
+            _run_subprocess(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-i",
+                    str(src_path),
+                    "-ac",
+                    "1",
+                    "-ar",
+                    str(TARGET_SAMPLE_RATE),
+                    "-c:a",
+                    "pcm_s16le",
+                    str(mono_wav),
+                ]
+            )
+            with wave.open(str(mono_wav), "rb") as wf:
+                sr = wf.getframerate() or TARGET_SAMPLE_RATE
+                raw_pcm = wf.readframes(wf.getnframes())
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    samples = array.array("h")
+    samples.frombytes(raw_pcm)
+    n = len(samples)
+    duration_sec = round(n / float(sr), 2) if n > 0 else 0.0
+    max_abs = max((abs(s) for s in samples), default=0)
+    peak_dbfs = round(20.0 * math.log10(max(max_abs, 1) / 32768.0), 2) if n > 0 else -96.0
+    clip_samples = sum(1 for s in samples if abs(s) >= 32760)
+    dc_offset = round(abs(sum(samples) / float(n)) / 32768.0, 5) if n > 0 else 0.0
+
+    frame_len = max(1, int(sr * 0.020))
+    sil_thresh = 32768.0 * (10.0 ** (-45.0 / 20.0))
+    voiced_flags: list[bool] = []
+    for start in range(0, n, frame_len):
+        end = min(n, start + frame_len)
+        energy = sum(samples[i] * samples[i] for i in range(start, end))
+        rms = math.sqrt(energy / float(end - start))
+        voiced_flags.append(rms >= sil_thresh)
+
+    first_v = next((idx for idx, v in enumerate(voiced_flags) if v), None)
+    last_v = next((idx for idx in range(len(voiced_flags) - 1, -1, -1) if voiced_flags[idx]), None)
+
+    long_pauses: list[dict[str, float]] = []
+    if first_v is None or last_v is None:
+        leading_silence_sec = duration_sec
+        trailing_silence_sec = 0.0
+    else:
+        leading_silence_sec = round(first_v * frame_len / float(sr), 2)
+        trailing_silence_sec = round(max(0, n - (last_v + 1) * frame_len) / float(sr), 2)
+        idx = first_v + 1
+        while idx < last_v:
+            if not voiced_flags[idx]:
+                run_start = idx
+                while idx < last_v and not voiced_flags[idx]:
+                    idx += 1
+                pause_dur = (idx - run_start) * frame_len / float(sr)
+                if pause_dur >= long_pause_sec:
+                    long_pauses.append(
+                        {
+                            "start_sec": round(run_start * frame_len / float(sr), 2),
+                            "duration_sec": round(pause_dur, 2),
+                        }
+                    )
+            else:
+                idx += 1
+
+    issues: list[str] = []
+    if clip_samples > 0 or (true_peak_dbtp is not None and true_peak_dbtp > -0.5):
+        issues.append(f"Bị vỡ đỉnh/clipping ({clip_samples} mẫu chạm ngưỡng, True Peak {true_peak_dbtp} dBTP).")
+    if target_lufs is not None and integrated_lufs is not None and abs(integrated_lufs - target_lufs) > 2.0:
+        issues.append(f"Âm lượng {integrated_lufs} LUFS lệch hơn ±2.0 LU so với đích {target_lufs:.1f} LUFS.")
+    if leading_silence_sec > hook_delay_sec:
+        issues.append(f"Câu Hook vào chậm ({leading_silence_sec}s im lặng đầu file > {hook_delay_sec}s).")
+    if dc_offset > 0.02:
+        issues.append(f"Lệch DC offset cao ({dc_offset}).")
+    if long_pauses:
+        stamps = ", ".join(f"{p['start_sec']}s ({p['duration_sec']}s)" for p in long_pauses[:5])
+        issues.append(f"Có {len(long_pauses)} khoảng nghỉ dài >= {long_pause_sec}s tại: {stamps}.")
+
+    return {
+        "ok": len(issues) == 0,
+        "duration_sec": duration_sec,
+        "sample_rate": sr,
+        "integrated_lufs": integrated_lufs,
+        "true_peak_dbtp": true_peak_dbtp,
+        "lra": lra,
+        "peak_dbfs": peak_dbfs,
+        "clip_samples": clip_samples,
+        "dc_offset": dc_offset,
+        "leading_silence_sec": leading_silence_sec,
+        "trailing_silence_sec": trailing_silence_sec,
+        "long_pauses": long_pauses,
+        "issues": issues,
     }

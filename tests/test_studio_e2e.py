@@ -509,9 +509,167 @@ def test_audio_core_normalizer_and_tts() -> None:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+def test_audio_core_quality_upgrades() -> None:
+    norm = vi_text.normalize_vietnamese_for_tts
+
+    # 1. Paragraph packing for Gemini vs default per-paragraph chunking
+    three_paras = "Đoạn mở đầu rất ngắn.\n\nĐoạn giữa nói về nhịp đọc.\n\nĐoạn kết thúc gọn gàng."
+    assert len(vi_text.split_vietnamese_chunks(three_paras, max_chars=800)) == 3
+    packed = vi_text.split_vietnamese_chunks(three_paras, max_chars=800, pack_paragraphs=True)
+    assert len(packed) == 1 and "\n\n" in packed[0]
+
+    # 2. Normalizer extensions (time/count ranges, comma decimals, version preservation, new abbreviations)
+    assert norm("Chỉ mất 3-5 giây, tối đa 10-15 phút hoặc 2-3 lần.") == (
+        "Chỉ mất ba đến năm giây, tối đa mười đến mười lăm phút hoặc hai đến ba lần."
+    )
+    assert "COVID-19" in norm("Sau dịch COVID-19 mọi thứ đổi khác.")
+    assert norm("Đạt 4,5 sao và 9,8 điểm.") == "Đạt bốn phẩy năm sao và chín phẩy tám điểm."
+    assert "Gemini 3.8" in norm("Dùng Gemini 3.8 và v2.1 ngay.")
+    assert "v2.1" in norm("Dùng Gemini 3.8 và v2.1 ngay.")
+    abbr_out = norm("Mở ChatGPT, YouTube, TikTok qua Wi-Fi kiểm tra RAM, CPU và PDF.")
+    for expected in ("chát gi pi ti", "diu túp", "tích tóc", "oai phai", "ram", "xê pê u", "pê đê ép"):
+        assert expected in abbr_out, (expected, abbr_out)
+
+    # 3. DSP upgrades: capabilities, deess+denoise, alimiter when normalize_lufs=False, two-pass master, trim+Hann concat, QA
+    caps = dsp.get_audio_capabilities()
+    assert "deesser" in caps and "alimiter" in caps
+
+    tmp_dir = Path(tempfile.mkdtemp(prefix="avs_test_upg_"))
+    try:
+        clean_wav = tmp_dir / "clean.wav"
+        _make_synthetic_voice_wav(clean_wav, duration_sec=2.2, f0_hz=138.0)
+
+        out_deess = tmp_dir / "out_deess.wav"
+        res_deess = dsp.apply_vocal_dsp(
+            clean_wav,
+            out_deess,
+            {"deess": True, "denoise": True, "normalize_lufs": True, "target_lufs": -16.0},
+        )
+        assert res_deess["loudnorm_mode"] == "two-pass" and res_deess["deess"] is True
+
+        out_nolufs = tmp_dir / "out_nolufs.wav"
+        res_nolufs = dsp.apply_vocal_dsp(
+            clean_wav,
+            out_nolufs,
+            {"bass_db": 8.0, "normalize_lufs": False},
+        )
+        assert res_nolufs["loudnorm_mode"] == "off" and out_nolufs.is_file()
+
+        master_out = tmp_dir / "master_two_pass.wav"
+        master_res = dsp.master_multi_samples(
+            [{"file_path": str(clean_wav), "start_sec": 0.0, "end_sec": 1.8}],
+            master_out,
+            trim_silence=True,
+            denoise=True,
+            normalize_lufs=True,
+        )
+        assert master_res["sample_rate"] == 24000 and master_out.is_file()
+
+        qa_ok = dsp.inspect_audio_quality(out_deess, target_lufs=-16.0)
+        assert qa_ok["ok"] is True, qa_ok
+        assert qa_ok["clip_samples"] == 0
+        assert qa_ok["leading_silence_sec"] <= 0.35
+        assert qa_ok["long_pauses"] == []
+
+        # Helper to build 24kHz mono 16-bit WAV from raw sample list
+        def _write_pcm_wav(path: Path, pcm_vals: list[int], sr: int = 24000) -> None:
+            raw = bytearray()
+            for v in pcm_vals:
+                raw.extend(struct.pack("<h", max(-32768, min(32767, int(v)))))
+            with wave.open(str(path), "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(sr)
+                wf.writeframes(bytes(raw))
+
+        sr = 24000
+        sil_06 = [0] * int(sr * 0.6)
+        sil_11 = [0] * int(sr * 1.1)
+        tone_04 = [int(12000 * math.sin(2.0 * math.pi * 150.0 * i / sr)) for i in range(int(sr * 0.4))]
+        clipped_04 = [32767 if (i % 40) < 20 else -32768 for i in range(int(sr * 0.4))]
+
+        padded_a = tmp_dir / "pad_a.wav"
+        padded_b = tmp_dir / "pad_b.wav"
+        _write_pcm_wav(padded_a, sil_06 + tone_04 + sil_06)
+        _write_pcm_wav(padded_b, sil_06 + tone_04 + sil_06)
+        merged_untrimmed = tmp_dir / "merged_untrimmed.wav"
+        merged_trimmed = tmp_dir / "merged_trimmed.wav"
+        r_untrim = dsp.concat_wav_files([padded_a, padded_b], merged_untrimmed, gap_sec=0.2, trim_edge_silence=False)
+        r_trim = dsp.concat_wav_files([padded_a, padded_b], merged_trimmed, gap_sec=0.2, trim_edge_silence=True)
+        assert r_trim["duration_sec"] < r_untrim["duration_sec"] - 1.5, (r_trim, r_untrim)
+
+        bad_wav = tmp_dir / "bad_qa.wav"
+        _write_pcm_wav(bad_wav, sil_06 + clipped_04 + sil_11 + tone_04)
+        qa_bad = dsp.inspect_audio_quality(bad_wav, target_lufs=-16.0)
+        assert qa_bad["ok"] is False
+        assert qa_bad["leading_silence_sec"] >= 0.5
+        assert len(qa_bad["long_pauses"]) >= 1
+        assert qa_bad["clip_samples"] > 0
+        assert len(qa_bad["issues"]) >= 3
+
+        # 4. Gemini pack_paragraphs single request + CLI --qa
+        wav_b64 = base64.b64encode(clean_wav.read_bytes()).decode("ascii")
+
+        class _FakeResp:
+            status_code = 200
+            text = ""
+
+            def json(self) -> dict[str, Any]:
+                return {"steps": [{"type": "model_output", "content": [{"type": "audio", "data": wav_b64}]}]}
+
+        class _FakeClient:
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                pass
+
+            async def __aenter__(self) -> "_FakeClient":
+                return self
+
+            async def __aexit__(self, *args: Any) -> None:
+                return None
+
+            async def post(self, url: str, headers: dict[str, str], json: dict[str, Any]) -> _FakeResp:
+                return _FakeResp()
+
+        script_3paras = (
+            "Đoạn một đủ dài để kiểm tra gom đoạn cho Gemini 3.8 Flash TTS.\n\n"
+            "Đoạn hai nói tiếp câu chuyện thật tự nhiên với nhịp vừa phải.\n\n"
+            "Đoạn ba kết lại trọn vẹn trong cùng một lượt gọi."
+        )
+        with patch("tts_engine.httpx.AsyncClient", _FakeClient):
+            pack_res = _drive_coro(
+                tts_engine.synthesize_with_dsp(
+                    text=script_3paras,
+                    gender="male",
+                    voice_id="Charon",
+                    dsp_params=None,
+                    outputs_dir=tmp_dir,
+                    engine="gemini",
+                    api_key="dummy-test-key",
+                    tts_model="flash",
+                    apply_dsp=False,
+                    output_filename="packed_raw.wav",
+                )
+            )
+        assert pack_res["chunks_count"] == 1
+
+        cli_script = tmp_dir / "qa_script.txt"
+        cli_script.write_text("Mở đầu thật nhanh 3-5 giây rồi chốt.", encoding="utf-8")
+        cli_out = tmp_dir / "qa_out.wav"
+        with (
+            patch("tts_engine.httpx.AsyncClient", _FakeClient),
+            patch("tts_engine.asyncio.run", _drive_coro),
+            patch.dict(os.environ, {"GEMINI_API_KEY": "dummy-test-key"}),
+        ):
+            rc = tts_engine.main(["--input", str(cli_script), "--out", str(cli_out), "--qa"])
+        assert rc == 0 and cli_out.is_file()
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 def main() -> None:
     test_vi_text()
     test_audio_core_normalizer_and_tts()
+    test_audio_core_quality_upgrades()
     test_dsp_pipeline()
     test_server_routes_e2e()
     test_frontend_and_vsix_integrity()

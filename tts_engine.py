@@ -300,7 +300,11 @@ async def synthesize_with_dsp(
             effective_style, style_warning = _build_gemini_tts_style_with_warning(region, style_prompt)
             if style_warning:
                 warnings.append(style_warning)
-            chunks = vi_text.split_vietnamese_chunks(working_text, max_chars=GEMINI_CHUNK_MAX_CHARS)
+            chunks = vi_text.split_vietnamese_chunks(
+                working_text,
+                max_chars=GEMINI_CHUNK_MAX_CHARS,
+                pack_paragraphs=True,
+            )
             if not chunks:
                 raise ValueError("Nội dung kịch bản không hợp lệ.")
             chunk_paths = await _synthesize_gemini_chunks(
@@ -332,7 +336,7 @@ async def synthesize_with_dsp(
                 raw_source = chunk_paths[0]
             else:
                 raw_source = tmp_dir / "merged_raw.wav"
-                dsp.concat_wav_files(chunk_paths, raw_source, gap_sec=gap_sec)
+                dsp.concat_wav_files(chunk_paths, raw_source, gap_sec=gap_sec, trim_edge_silence=True)
 
             res = dsp.apply_vocal_dsp(raw_source, final_wav, dsp_params)
             duration_sec = res["duration_sec"]
@@ -346,10 +350,12 @@ async def synthesize_with_dsp(
                 os.replace(tmp_out, final_wav)
                 duration_sec = _wav_duration_sec(final_wav)
             else:
+                multi = len(chunk_paths) > 1
                 concat_res = dsp.concat_wav_files(
                     chunk_paths,
                     final_wav,
-                    gap_sec=(gap_sec if len(chunk_paths) > 1 else 0.0),
+                    gap_sec=(gap_sec if multi else 0.0),
+                    trim_edge_silence=multi,
                 )
                 duration_sec = concat_res["duration_sec"]
             dsp_mode = "raw"
@@ -465,6 +471,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--style", default="", help="Style prompt cho speech_metadata.")
     parser.add_argument("--dsp", action="store_true", help="Áp dụng hậu kỳ DSP thay vì xuất WAV thô.")
     parser.add_argument("--no-normalize", action="store_true", help="Bỏ qua bước chuẩn hóa ký hiệu tiếng Việt.")
+    parser.add_argument("--qa", action="store_true", help="Kiểm định lỗi âm thanh offline sau khi xuất WAV.")
     parser.add_argument("--dry-run", action="store_true", help="Chỉ chạy tiền xử lý văn bản, không gọi TTS API.")
     args = parser.parse_args(argv)
 
@@ -517,6 +524,19 @@ def main(argv: list[str] | None = None) -> int:
         f"OK: {res['output_path']} | {res['duration_sec']}s audio | "
         f"xử lý {res['elapsed_sec']}s | {res['chunks_count']} đoạn | model={res['tts_model']}"
     )
+    if args.qa:
+        qa = dsp.inspect_audio_quality(
+            res["output_path"],
+            target_lufs=(-16.0 if args.dsp else None),
+        )
+        verdict = "QA: DAT" if qa["ok"] else "QA: CANH_BAO"
+        print(
+            f"{verdict} | LUFS={qa['integrated_lufs']} | TP={qa['true_peak_dbtp']} dBTP | "
+            f"clip={qa['clip_samples']} | hook_delay={qa['leading_silence_sec']}s | "
+            f"long_pauses={len(qa['long_pauses'])}"
+        )
+        for issue in qa["issues"]:
+            print(f"  - {issue}")
     return 0
 
 
