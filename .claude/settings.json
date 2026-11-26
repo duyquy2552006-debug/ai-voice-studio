@@ -1,4 +1,5 @@
 {
+  "plansDirectory": "docs/plans",
   "permissions": {
     "allow": [
       "PowerShell(.venv\\Scripts\\python.exe -u tests\\test_studio_e2e.py)",
@@ -10,6 +11,11 @@
       "PowerShell(git branch --list *)",
       "PowerShell(git switch -c *)",
       "PowerShell(git checkout -b *)",
+      "PowerShell(git fetch *)",
+      "PowerShell(git pull --ff-only *)",
+      "PowerShell(gh pr view *)",
+      "PowerShell(gh pr diff *)",
+      "PowerShell(gh pr checks *)",
       "Bash(.venv/Scripts/python.exe -u tests/test_studio_e2e.py)",
       "Bash(.venv/Scripts/python.exe scripts/build_vsix.py)",
       "Bash(git status *)",
@@ -18,7 +24,23 @@
       "Bash(git branch --show-current)",
       "Bash(git branch --list *)",
       "Bash(git switch -c *)",
-      "Bash(git checkout -b *)"
+      "Bash(git checkout -b *)",
+      "Bash(git fetch *)",
+      "Bash(git pull --ff-only *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh pr checks *)"
+    ],
+    "deny": [
+      "PowerShell(git push --force *)",
+      "PowerShell(git push -f *)",
+      "PowerShell(git reset --hard *)",
+      "PowerShell(git clean *)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Read(workspace_data/chat_config.json)"
     ]
   }
 }

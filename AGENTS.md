@@ -21,15 +21,17 @@
   *(Bắt buộc phải in `V8_SYNTAX_OK` và `ALL TESTS PASSED`.)*
 - **Đóng gói lại VS Code Extension (khi sửa `vscode-voice-studio/`):**
   `.venv\Scripts\python.exe scripts\build_vsix.py`
-- Gọi gộp cả hai bằng skill **`/verify`**.
+- Gọi gộp cả hai bằng skill **`/kiem-tra`**. Kiểm chứng app chạy thật: `/verify` (dùng skill `run-studio`, port 8799 — không bao giờ đụng 8765).
 
 ## Quy trình làm việc với Claude
 - **Phân loại task:** nhỏ (1 file, yêu cầu rõ) → làm luôn · vừa/lớn (≥2 module, đổi API `server.py`, đụng DSP hoặc invariant) → Plan mode, chờ duyệt · mơ hồ → hỏi tối đa 3 câu rồi làm.
+- **File kế hoạch (`docs/plans/`, mẫu `_MAU.md`):** khi được duyệt → đổi tên `YYYY-MM-DD-<loai>-<mo-ta>.md`, đặt `Trạng thái: Đang làm`, thêm dòng vào `docs/plans/README.md`. Tick checklist khi làm; ghi 1 dòng **Nhật ký** trước khi `/clear` hoặc dừng phiên; PR merge xong → `Xong` + số PR. "Lưu làm sau" → `Hoãn`.
 - **Nhánh:** đầu mỗi task sửa code, nếu đang ở `main` và cây sạch → tạo nhánh `feat|fix|refactor|docs|chore/<mo-ta-ngan>`; cây bẩn → hỏi trước.
-- **Commit:** `type(scope): mô tả tiếng Việt` (Conventional Commits), scope ∈ `server, dsp, tts, vi_text, colab, ui, vscode, tests, scripts`. Chỉ commit/merge khi người dùng bảo.
-- **Merge:** `git switch main` → `git merge --squash <nhánh>` → `git commit` (1 task = 1 commit) → `git branch -D <nhánh>`.
-- **Cấm khi chưa hỏi:** `push --force`, `reset --hard`, `checkout -- <file>`, `clean -f`, xóa nhánh chưa merge.
-- **Definition of Done:** `/verify` đạt. Test đỏ → sửa, hoặc báo nguyên văn lỗi; không được báo "xong".
+- **Commit:** `type(scope): mô tả tiếng Việt` (Conventional Commits), scope ∈ `server, dsp, tts, vi_text, colab, ui, vscode, tests, scripts, docs`. Chỉ commit/push/merge khi người dùng bảo.
+- **Merge (có remote `origin`):** rebase nhánh lên `main` mới nhất → chạy lại `/kiem-tra` → `gh pr create` (tiêu đề Conventional tiếng Việt, vì nó thành commit squash) → `/code-review` → người dùng bảo "merge" → `gh pr merge --squash --delete-branch` → `git switch main && git pull --ff-only`. Chưa có remote: `git merge --squash <nhánh>` rồi commit.
+- **Chặn cứng bằng deny rule** (`.claude/settings.json`): `push --force`, `reset --hard`, `git clean`, đọc `workspace_data/chat_config.json`. Ngoài ra không `checkout -- <file>` hay xóa nhánh chưa merge khi chưa hỏi; không đọc/in API key bằng script.
+- **Definition of Done:** `/kiem-tra` đạt; task đụng `server.py`/`dsp.py`/`tts_engine.py`/`static/` thêm `/verify`. Test đỏ → sửa, hoặc báo nguyên văn lỗi; không được báo "xong".
 - **Phiên bản:** `2.1.0` hard-code ở `vscode-voice-studio/package.json` và assert trong `tests/test_studio_e2e.py` — bump phải sửa đồng bộ cả hai + tiêu đề file này.
 - **Artifact không commit:** `*.vsix`, `vscode-voice-studio/studio_root.json` (do `build_vsix.py` sinh, chứa đường dẫn máy).
-- **Báo cáo cuối task (tiếng Việt):** đã đổi gì (link file) · kết quả `/verify` · việc còn lại/rủi ro.
+- **Báo cáo cuối task (tiếng Việt):** đã đổi gì (link file) · lệnh kiểm chứng đã chạy + output thật · việc còn lại/rủi ro.
+- **Tài liệu liên quan:** `docs/LAM_VIEC_VOI_CLAUDE.md` (cheat sheet người dùng), `docs/SAN_XUAT_GIONG.md` (quy trình sản xuất giọng).
