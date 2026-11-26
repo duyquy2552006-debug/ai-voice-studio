@@ -21,3 +21,15 @@
   *(Bắt buộc phải in `V8_SYNTAX_OK` và `ALL TESTS PASSED`.)*
 - **Đóng gói lại VS Code Extension (khi sửa `vscode-voice-studio/`):**
   `.venv\Scripts\python.exe scripts\build_vsix.py`
+- Gọi gộp cả hai bằng skill **`/verify`**.
+
+## Quy trình làm việc với Claude
+- **Phân loại task:** nhỏ (1 file, yêu cầu rõ) → làm luôn · vừa/lớn (≥2 module, đổi API `server.py`, đụng DSP hoặc invariant) → Plan mode, chờ duyệt · mơ hồ → hỏi tối đa 3 câu rồi làm.
+- **Nhánh:** đầu mỗi task sửa code, nếu đang ở `main` và cây sạch → tạo nhánh `feat|fix|refactor|docs|chore/<mo-ta-ngan>`; cây bẩn → hỏi trước.
+- **Commit:** `type(scope): mô tả tiếng Việt` (Conventional Commits), scope ∈ `server, dsp, tts, vi_text, colab, ui, vscode, tests, scripts`. Chỉ commit/merge khi người dùng bảo.
+- **Merge:** `git switch main` → `git merge --squash <nhánh>` → `git commit` (1 task = 1 commit) → `git branch -D <nhánh>`.
+- **Cấm khi chưa hỏi:** `push --force`, `reset --hard`, `checkout -- <file>`, `clean -f`, xóa nhánh chưa merge.
+- **Definition of Done:** `/verify` đạt. Test đỏ → sửa, hoặc báo nguyên văn lỗi; không được báo "xong".
+- **Phiên bản:** `2.1.0` hard-code ở `vscode-voice-studio/package.json` và assert trong `tests/test_studio_e2e.py` — bump phải sửa đồng bộ cả hai + tiêu đề file này.
+- **Artifact không commit:** `*.vsix`, `vscode-voice-studio/studio_root.json` (do `build_vsix.py` sinh, chứa đường dẫn máy).
+- **Báo cáo cuối task (tiếng Việt):** đã đổi gì (link file) · kết quả `/verify` · việc còn lại/rủi ro.
