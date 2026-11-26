@@ -106,10 +106,17 @@ def test_vi_text() -> None:
         for out in (edge_out, f5_out):
             assert "<" not in out and tag.split()[-1].lower() not in out.lower(), (tag, out)
             assert "mọi người" in out.lower(), (tag, out)
-    assert vi_text.prepare_text_for_edge_tts("Anh ấy <heavy breath> chạy tới.") == "Anh ấy, chạy tới."
-    # Math-like text is not a tag.
-    assert "x<5 và y>3" in vi_text.prepare_text_for_edge_tts("Biết x<5 và y>3 nhé.")
-    assert "a < b, c > d" in vi_text.prepare_text_for_edge_tts("Nếu a < b, c > d thì sao.")
+    edge = vi_text.prepare_text_for_edge_tts
+    assert edge("Anh ấy <heavy breath> chạy tới.") == "Anh ấy, chạy tới."
+    # Long free-form / punctuated English tags are stripped too.
+    assert edge("Tag <speaking very softly and slowly in a calm voice> xong <don't laugh> nhé.") == "Tag xong nhé."
+    # Not tags: comparisons and Vietnamese words in brackets must be kept verbatim.
+    for kept in ("x<5 và y>3", "a < b, c > d", "x < y và z > w", "x<y và z>w", "<rẻ nhất>"):
+        assert kept in edge(f"Nếu {kept} thì sao."), (kept, edge(f"Nếu {kept} thì sao."))
+    # A pause at line start / after punctuation must not leave a stray comma or "..".
+    assert edge("<heavy breath> Xin chào") == "Xin chào"
+    assert edge("Câu một. <exhales> Câu hai.") == "Câu một. Câu hai."
+    assert vi_text.prepare_chunks_for_f5_vivoice("Câu một! <long pause> Câu hai.") == ["câu một! câu hai."]
 
     f5_chunks = vi_text.prepare_chunks_for_f5_vivoice("ĐÂY LÀ CÂU Tiếng Việt Có Dấu <short pause> Ngắt Nhịp!", max_chars=200)
     assert len(f5_chunks) == 1
