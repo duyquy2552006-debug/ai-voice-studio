@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import math
 import os
@@ -11,10 +12,12 @@ import struct
 import subprocess
 import sys
 import tempfile
+import unicodedata
 import wave
 import zipfile
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
@@ -22,6 +25,7 @@ if str(ROOT_DIR) not in sys.path:
 
 import dsp
 import server
+import tts_engine
 import vi_text
 
 
@@ -292,8 +296,222 @@ def test_frontend_and_vsix_integrity() -> None:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+def test_audio_core_normalizer_and_tts() -> None:
+    norm = vi_text.normalize_vietnamese_for_tts
+
+    # 1. Tags preserved; comparisons & Vietnamese angle-bracketed phrases preserved
+    tag_text = "Xin chào <short pause> mọi người <heavy breath> đừng đọc <throat-clearing> hay <whispering> nhé."
+    tag_out = norm(tag_text)
+    for tag in ("<short pause>", "<heavy breath>", "<throat-clearing>", "<whispering>"):
+        assert tag in tag_out, (tag, tag_out)
+    assert "x<5 và y>3" in norm("Nếu x<5 và y>3 thì giữ nguyên.")
+    assert "<rẻ nhất>" in norm("Đây là gói <rẻ nhất> thị trường.")
+
+    # 2. Dates & times (prevent double 'ngày', avoid confusing ratios like 2/3)
+    assert norm("Hôm nay 05/09/2026 khai giảng.") == "Hôm nay ngày năm tháng chín năm hai nghìn không trăm hai mươi sáu khai giảng."
+    assert norm("Kỷ niệm ngày 20/11/2026.") == "Kỷ niệm ngày hai mươi tháng mười một năm hai nghìn không trăm hai mươi sáu."
+    assert norm("Lễ ngày 2/9 rất vui.") == "Lễ ngày hai tháng chín rất vui."
+    assert norm("Quà 20/11 và 02/09.") == "Quà ngày hai mươi tháng mười một và ngày hai tháng chín."
+    assert norm("Phục vụ 24/7 nhé.") == "Phục vụ hai mươi bốn trên bảy nhé."
+    assert norm("Tỷ lệ 2/3 người đồng ý.") == "Tỷ lệ 2/3 người đồng ý."
+    assert norm("Hẹn 8h30, họp lúc 14:00 và 9h.") == "Hẹn tám giờ ba mươi phút, họp lúc mười bốn giờ và chín giờ."
+
+    # 3. Numbers, currency, units attached to numbers, and trap words unchanged
+    assert norm("Giá chỉ 50k thôi.") == "Giá chỉ năm mươi nghìn thôi."
+    assert norm("Doanh thu 1,5tr và vốn 2,5 tỷ.") == "Doanh thu một phẩy năm triệu và vốn hai phẩy năm tỷ."
+    assert norm("Tổng hóa đơn 1.500.000đ.") == "Tổng hóa đơn một triệu năm trăm nghìn đồng."
+    assert norm("Lãi suất tăng 3,5% hoặc 0,05%.") == "Lãi suất tăng ba phẩy năm phần trăm hoặc không phẩy không năm phần trăm."
+    assert norm("Khoảng 50-100k một phần.") == "Khoảng năm mươi đến một trăm nghìn một phần."
+    assert norm("Gói $100 hoặc 100 USD.") == "Gói một trăm đô la Mỹ hoặc một trăm đô la Mỹ."
+    assert norm("Nhiệt độ -5°C, chạy 10km vác 2kg.") == "Nhiệt độ âm năm độ xê, chạy mười ki lô mét vác hai ki lô gam."
+    assert norm("Số 2026 và 1.500.000 người.") == "Số 2026 và một triệu năm trăm nghìn người."
+    assert norm("Không trình bày kênh trời đây với 21 và 105.") == "Không trình bày kênh trời đây với 21 và 105."
+
+    # 4. Case-sensitive abbreviations & custom map
+    assert norm("ai cũng biết AI ở TP.HCM và VN") == "ai cũng biết ây ai ở Thành phố Hồ Chí Minh và Việt Nam"
+    assert norm("Học GPU nhanh.", abbreviations={"GPU": "gi pi iu"}) == "Học gi pi iu nhanh."
+
+    # 5. BOM, NFD -> NFC, markdown & punctuation cleanup
+    nfd_input = "\ufeff# Tiêu đề\n- **Chú ý** : hôm nay ,, <short pause>, tăng 15% ., chốt 25k !"
+    cleaned = norm(unicodedata.normalize("NFD", nfd_input))
+    assert unicodedata.is_normalized("NFC", cleaned)
+    assert "\ufeff" not in cleaned and "**" not in cleaned
+    assert "<short pause>" in cleaned and ",," not in cleaned and ".," not in cleaned
+    assert "mười lăm phần trăm" in cleaned and "hai mươi lăm nghìn" in cleaned
+
+    # 6. tts_engine model resolution & style warning
+    assert tts_engine._resolve_gemini_model(None) == "gemini-3.8-flash-tts"
+    assert tts_engine._resolve_gemini_model("flash") == "gemini-3.8-flash-tts"
+    assert tts_engine._resolve_gemini_model("lite") == "gemini-3.8-flash-lite-tts"
+    assert tts_engine._resolve_gemini_model("gemini-3.8-flash-lite-tts") == "gemini-3.8-flash-lite-tts"
+    try:
+        tts_engine._resolve_gemini_model("unknown-model")
+        raise AssertionError("Expected ValueError for unknown TTS model")
+    except ValueError:
+        pass
+
+    short_style, short_warn = tts_engine._build_gemini_tts_style_with_warning("north", "warm and steady")
+    assert short_warn is None and "warm and steady" in short_style
+    long_style, long_warn = tts_engine._build_gemini_tts_style_with_warning("north", "x" * 400)
+    assert len(long_style) == 380 and long_warn is not None and "380" in long_warn
+
+    # 7. Mock Gemini TTS (Lite model, store=False, apply_dsp=False raw WAV, retry 429, bad WAV, 401 fail-fast)
+    tmp_dir = Path(tempfile.mkdtemp(prefix="avs_test_core_"))
+    try:
+        wav_bytes = _make_synthetic_voice_wav(tmp_dir / "mock_src.wav", duration_sec=0.6)
+        wav_b64 = base64.b64encode(wav_bytes).decode("ascii")
+
+        class _FakeResp:
+            def __init__(self, status_code: int, payload: dict[str, Any] | None = None, text: str = "") -> None:
+                self.status_code = status_code
+                self._payload = payload or {}
+                self.text = text
+
+            def json(self) -> dict[str, Any]:
+                return self._payload
+
+        seen_payloads: list[dict[str, Any]] = []
+
+        class _FakeClientOk:
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                pass
+
+            async def __aenter__(self) -> "_FakeClientOk":
+                return self
+
+            async def __aexit__(self, *args: Any) -> None:
+                return None
+
+            async def post(self, url: str, headers: dict[str, str], json: dict[str, Any]) -> _FakeResp:
+                seen_payloads.append(json)
+                return _FakeResp(
+                    200,
+                    {"steps": [{"type": "model_output", "content": [{"type": "audio", "data": wav_b64}]}]},
+                )
+
+        with patch("tts_engine.httpx.AsyncClient", _FakeClientOk):
+            res = _drive_coro(
+                tts_engine.synthesize_with_dsp(
+                    text="Chào AI <short pause> giảm 20%.",
+                    gender="male",
+                    voice_id="Charon",
+                    dsp_params=None,
+                    outputs_dir=tmp_dir,
+                    engine="gemini",
+                    api_key="dummy-test-key",
+                    tts_model="lite",
+                    style_prompt="s" * 390,
+                    region="north",
+                    normalize_text=True,
+                    apply_dsp=False,
+                    output_filename="raw_out.wav",
+                )
+            )
+        assert res["tts_model"] == "gemini-3.8-flash-lite-tts"
+        assert res["dsp_mode"] == "raw" and res["loudnorm_mode"] == "off" and res["target_lufs"] is None
+        assert res["elapsed_sec"] >= 0.0 and len(res["warnings"]) == 1
+        assert "<short pause>" in res["normalized_text"] and "hai mươi phần trăm" in res["normalized_text"]
+        assert seen_payloads[0]["store"] is False and seen_payloads[0]["model"] == "gemini-3.8-flash-lite-tts"
+        out_wav = Path(res["output_path"])
+        assert out_wav.name == "raw_out.wav" and out_wav.read_bytes()[:4] == b"RIFF"
+        with wave.open(str(out_wav), "rb") as wf:
+            assert (wf.getnchannels(), wf.getsampwidth(), wf.getframerate()) == (1, 2, 24000)
+
+        # Retry 429 -> 200
+        calls_retry = 0
+
+        class _FakeClientRetry(_FakeClientOk):
+            async def post(self, url: str, headers: dict[str, str], json: dict[str, Any]) -> _FakeResp:
+                nonlocal calls_retry
+                calls_retry += 1
+                if calls_retry == 1:
+                    return _FakeResp(429, text="rate limit")
+                return await super().post(url, headers, json)
+
+        with patch("tts_engine.httpx.AsyncClient", _FakeClientRetry):
+            paths = _drive_coro(
+                tts_engine._synthesize_gemini_chunks(
+                    chunks=["xin chào"],
+                    chosen_voice="Charon",
+                    api_key="dummy-test-key",
+                    tts_model="gemini-3.8-flash-tts",
+                    effective_style="steady",
+                    tmp_dir=tmp_dir,
+                    retry_delays=(0.0, 0.0),
+                )
+            )
+        assert calls_retry == 2 and len(paths) == 1
+
+        # 401 fail-fast (no retry)
+        calls_401 = 0
+
+        class _FakeClient401(_FakeClientOk):
+            async def post(self, url: str, headers: dict[str, str], json: dict[str, Any]) -> _FakeResp:
+                nonlocal calls_401
+                calls_401 += 1
+                return _FakeResp(401, text="unauthorized")
+
+        with patch("tts_engine.httpx.AsyncClient", _FakeClient401):
+            try:
+                _drive_coro(
+                    tts_engine._synthesize_gemini_chunks(
+                        chunks=["xin chào"],
+                        chosen_voice="Charon",
+                        api_key="dummy-test-key",
+                        tts_model="gemini-3.8-flash-tts",
+                        effective_style="steady",
+                        tmp_dir=tmp_dir,
+                        retry_delays=(0.0, 0.0),
+                    )
+                )
+                raise AssertionError("Expected RuntimeError on HTTP 401")
+            except RuntimeError:
+                assert calls_401 == 1
+
+        # Invalid WAV bytes -> RuntimeError
+        bad_b64 = base64.b64encode(b"NOT_A_WAV_FILE").decode("ascii")
+
+        class _FakeClientBadWav(_FakeClientOk):
+            async def post(self, url: str, headers: dict[str, str], json: dict[str, Any]) -> _FakeResp:
+                return _FakeResp(
+                    200,
+                    {"steps": [{"type": "model_output", "content": [{"type": "audio", "data": bad_b64}]}]},
+                )
+
+        with patch("tts_engine.httpx.AsyncClient", _FakeClientBadWav):
+            try:
+                _drive_coro(
+                    tts_engine._synthesize_gemini_chunks(
+                        chunks=["xin chào"],
+                        chosen_voice="Charon",
+                        api_key="dummy-test-key",
+                        tts_model="gemini-3.8-flash-tts",
+                        effective_style="steady",
+                        tmp_dir=tmp_dir,
+                        retry_delays=(0.0, 0.0),
+                    )
+                )
+                raise AssertionError("Expected RuntimeError for invalid WAV header")
+            except RuntimeError:
+                pass
+
+        # CLI --dry-run
+        script_file = tmp_dir / "script.txt"
+        script_file.write_text("\ufeffTin AI 50k <short pause> ngày 20/11.", encoding="utf-8")
+        cli_out = tmp_dir / "cli_raw.wav"
+        rc = tts_engine.main(["--input", str(script_file), "--out", str(cli_out), "--dry-run"])
+        assert rc == 0
+        norm_out_file = tmp_dir / "cli_raw_normalized.txt"
+        assert norm_out_file.is_file()
+        norm_txt = norm_out_file.read_text(encoding="utf-8")
+        assert "ây ai" in norm_txt and "năm mươi nghìn" in norm_txt and "<short pause>" in norm_txt
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 def main() -> None:
     test_vi_text()
+    test_audio_core_normalizer_and_tts()
     test_dsp_pipeline()
     test_server_routes_e2e()
     test_frontend_and_vsix_integrity()
