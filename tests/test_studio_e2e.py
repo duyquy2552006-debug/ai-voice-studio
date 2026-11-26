@@ -92,6 +92,25 @@ def test_vi_text() -> None:
     assert "<" not in edge_clean and ">" not in edge_clean
     assert "Xin chào, mọi người" in edge_clean
 
+    # Official Gemini 3.8 "recommended vocal tags" (aistudio.google.com/docs/speech-generation, 2026-11)
+    # plus unknown/future ones: none may reach edge-tts or F5 as spoken text.
+    gemini_tags = (
+        "argh|breath|heavy breath|exhales|cackle|cheer|chuckle|chuckles|cough|cry|gasp|giggle|groan|growl|"
+        "grunt|grr|hiss|laugh|laughter|moan|pant|pff|phew|scream|shout|shriek|sigh|sighs|sneeze|snicker|"
+        "snort|sob|throat-clearing|tsk|whimper|whispers|whispering|yawn|short pause|long pause|"
+        "excited tone|Laughs"
+    ).split("|")
+    for tag in gemini_tags:
+        edge_out = vi_text.prepare_text_for_edge_tts(f"Xin chào <{tag}> mọi người.")
+        f5_out = " ".join(vi_text.prepare_chunks_for_f5_vivoice(f"Xin chào <{tag}> mọi người.", max_chars=200))
+        for out in (edge_out, f5_out):
+            assert "<" not in out and tag.split()[-1].lower() not in out.lower(), (tag, out)
+            assert "mọi người" in out.lower(), (tag, out)
+    assert vi_text.prepare_text_for_edge_tts("Anh ấy <heavy breath> chạy tới.") == "Anh ấy, chạy tới."
+    # Math-like text is not a tag.
+    assert "x<5 và y>3" in vi_text.prepare_text_for_edge_tts("Biết x<5 và y>3 nhé.")
+    assert "a < b, c > d" in vi_text.prepare_text_for_edge_tts("Nếu a < b, c > d thì sao.")
+
     f5_chunks = vi_text.prepare_chunks_for_f5_vivoice("ĐÂY LÀ CÂU Tiếng Việt Có Dấu <short pause> Ngắt Nhịp!", max_chars=200)
     assert len(f5_chunks) == 1
     assert f5_chunks[0] == f5_chunks[0].lower()

@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import re
 
-INLINE_TAG_PATTERN = re.compile(
-    r"<\s*(short pause|long pause|pause|breath|sigh|laugh|cough)\s*>",
-    re.IGNORECASE,
-)
+# Gemini 3.8 TTS uses English inline tags in angle brackets (<laugh>, <throat-clearing>, <whispering>...).
+# Its official list is long and non-exhaustive, so edge-tts/F5 strip ANY tag-shaped token instead of a whitelist.
+# A letter must follow "<" and only word chars/spaces/hyphens are allowed inside, so "x<5 và y>3"
+# and "a < b, c > d" stay untouched.
+INLINE_TAG_PATTERN = re.compile(r"<\s*/?[^\W\d_][\w \-]{0,40}>")
 
-_PAUSE_SHORT_RE = re.compile(r"<\s*(?:short pause|pause|breath)\s*>", re.IGNORECASE)
+# Tags that mark a breathing pause become punctuation so edge-tts/F5 still pause naturally.
+_PAUSE_SHORT_RE = re.compile(r"<\s*(?:short pause|pause|heavy breath|breath|exhales?)\s*>", re.IGNORECASE)
 _PAUSE_LONG_RE = re.compile(r"<\s*long pause\s*>", re.IGNORECASE)
-_VOCAL_EVENT_RE = re.compile(r"<\s*(?:sigh|laugh|cough)\s*>", re.IGNORECASE)
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?;…])\s+")
 
 
@@ -86,7 +87,6 @@ def prepare_text_for_edge_tts(text: str) -> str:
         return ""
     out = _PAUSE_LONG_RE.sub("... ", text)
     out = _PAUSE_SHORT_RE.sub(", ", out)
-    out = _VOCAL_EVENT_RE.sub(" ", out)
     out = INLINE_TAG_PATTERN.sub(" ", out)
     out = re.sub(r"[ \t]+([,.;!?…])", r"\1", out)
     out = re.sub(r"(?:,\s*){2,}", ", ", out)
@@ -101,7 +101,6 @@ def prepare_chunks_for_f5_vivoice(text: str, max_chars: int = 200) -> list[str]:
         return []
     out = _PAUSE_LONG_RE.sub(". ", text)
     out = _PAUSE_SHORT_RE.sub(", ", out)
-    out = _VOCAL_EVENT_RE.sub(" ", out)
     out = INLINE_TAG_PATTERN.sub(" ", out)
     out = re.sub(r"[ \t]+([,.;!?…])", r"\1", out)
     out = re.sub(r"(?:,\s*){2,}", ", ", out)
