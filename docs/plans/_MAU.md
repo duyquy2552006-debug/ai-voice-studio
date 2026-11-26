@@ -1,6 +1,9 @@
 # <Tiêu đề kế hoạch>
-Trạng thái: Nháp | Đã duyệt | Đang làm | Hoãn | Xong
+Trạng thái: Nháp | Đang làm | Hoãn | Xong
 Nhánh: <feat/...> · PR: <#> · Tạo: <YYYY-MM-DD> · Cập nhật: <YYYY-MM-DD>
+
+## Nhật ký
+- <YYYY-MM-DD>: <đã xong gì · vướng gì> · Bước tiếp: <việc kế tiếp cụ thể>
 
 ## Bối cảnh
 <Vì sao làm, vấn đề gì, kết quả mong muốn.>
@@ -11,17 +14,12 @@ Nhánh: <feat/...> · PR: <#> · Tạo: <YYYY-MM-DD> · Cập nhật: <YYYY-MM-D
 
 ## Các bước
 - [ ] …
-- [ ] …
 
 ## File ảnh hưởng
 - …
 
 ## Kiểm tra
-- `/kiem-tra` → `V8_SYNTAX_OK` + `ALL TESTS PASSED`
-- (nếu đụng server/UI/DSP) `/verify` → <luồng cần chạy, kết quả mong đợi>
+- `/kiem-tra` → `KIEM_TRA: DAT`
+- (nếu hành vi server/UI/DSP đổi) `/verify` → `SMOKE_OK` + <luồng riêng cần kiểm>
 
-## Nhật ký
-- <YYYY-MM-DD>: <đã xong gì · vướng gì · bước tiếp theo>
-
-## Nguồn tham khảo
-- …
+<!-- Giữ cả file ≤ 60 dòng. Nhật ký để trên cùng: hook đầu phiên đọc dòng cuối của mục này. -->

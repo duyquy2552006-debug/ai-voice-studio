@@ -2,6 +2,9 @@
 setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0"
 
+rem Bat git hook chan commit lo API key (idempotent; may khong co git thi bo qua)
+git config core.hooksPath .githooks >nul 2>&1
+
 if exist "%~dp0bin" (
     set "PATH=%~dp0bin;%PATH%"
 )

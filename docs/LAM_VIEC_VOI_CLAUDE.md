@@ -24,10 +24,16 @@ Bạn yêu cầu ─► Claude phân loại
    │   DSP, invariant)
    └─ Mơ hồ                        → hỏi ≤3 câu
 ─► Claude tạo nhánh feat/… fix/… từ main
-─► Sửa code ─► /kiem-tra (test) ─► /verify (chạy app thật, nếu đụng server/UI/DSP)
+─► Sửa code ─► /kiem-tra (1 lệnh: test + quét key + VSIX)
+           ─► /verify (1 lệnh: chạy app thật ở 8799, chỉ khi hành vi đổi)
 ─► Claude báo: đã đổi gì · lệnh + output thật · rủi ro
 ─► "push" + "mở PR" ─► /code-review ─► bạn xem ─► "merge"
 ```
+Quy tắc chi tiết (kế hoạch, nhánh, commit, merge) nằm trong [AGENTS.md](../AGENTS.md). Claude đọc file đó mỗi phiên.
+
+**Tự động, bạn không cần nhớ:**
+- **Đầu phiên:** Claude tự thấy nhánh hiện tại, kế hoạch đang làm và "Bước tiếp" (hook SessionStart).
+- **Mỗi `git commit`** (kể cả bạn tự commit): git hook quét API key, có key thì chặn commit.
 
 ## 3. Câu lệnh ngắn bạn có thể nói
 | Bạn nói | Claude làm |
@@ -40,18 +46,23 @@ Bạn yêu cầu ─► Claude phân loại
 | `làm tiếp kế hoạch <tên file>` | đọc Nhật ký trong file rồi làm tiếp từ đó |
 | `/kiem-tra` | test E2E + build VSIX nếu sửa extension |
 | `/verify` | chạy app thật ở port 8799 và kiểm chứng thay đổi |
+| `cho tôi xem UI` | chạy `smoke_studio.py --keep`, bạn mở `http://127.0.0.1:8799` để xem |
 | `nhớ rằng …` | lưu vào memory cho các phiên sau |
 
 ## 4. Kế hoạch nằm ở đâu
-- Mọi kế hoạch nằm trong [docs/plans/](plans/), có bảng tổng hợp trong [docs/plans/README.md](plans/README.md).
-- Mỗi file có **Trạng thái**, checklist **Các bước** và **Nhật ký**, nên dừng giữa chừng hay đổi laptop vẫn làm tiếp được.
+Trong [docs/plans/](plans/), bảng tổng hợp ở [docs/plans/README.md](plans/README.md). Nhật ký nằm ngay đầu mỗi file, nên dừng giữa chừng hay đổi laptop vẫn làm tiếp được: chỉ cần nói *"làm tiếp"*.
 
-## 5. Giữ ngữ cảnh gọn
-- **1 task = 1 nhánh = 1 phiên.** Đổi chủ đề hẳn thì gõ `/clear`.
-- Sửa hướng 2 lần mà vẫn sai → `/clear` rồi viết lại yêu cầu rõ hơn, thay vì sửa lần thứ 3.
-- Việc kéo dài nhiều ngày: `/rename <tên>`, quay lại bằng `claude --resume <tên>`.
-- `Esc` để dừng Claude đang làm; `Esc Esc` hoặc `/rewind` để quay lui. Checkpoint không hoàn tác lệnh shell, nên Git vẫn là chỗ dựa chính.
-- `/effort high` cho bug khó, `/effort low` cho hỏi nhanh; `/context` để xem AGENTS.md đã được nạp chưa.
+## 5. Tiết kiệm token & giữ ngữ cảnh gọn
+- **1 task = 1 nhánh = 1 phiên.** Merge xong thì `/clear` ngay.
+- **Nêu tên file/hàm** nếu bạn biết. Claude đỡ phải tìm, mà tìm là việc tốn token nhất.
+- **Chọn model theo việc:**
+  - `/model sonnet`: tài liệu, sửa nhỏ, hỏi nhanh;
+  - Opus + `/effort high`: DSP, bug khó, thiết kế.
+- **Phiên dài mà chưa xong:** `/compact` (giữ ý chính, bỏ chi tiết cũ), hoặc ghi Nhật ký → `/clear` → "làm tiếp".
+- **Sửa hướng 2 lần mà vẫn sai:** `/clear` rồi viết lại yêu cầu rõ hơn, thay vì sửa lần thứ 3.
+- **Việc kéo dài nhiều ngày:** `/rename <tên>`, quay lại bằng `claude --resume <tên>`.
+- **Dừng và quay lui:** `Esc` để dừng Claude đang làm; `Esc Esc` hoặc `/rewind` để quay lui. Checkpoint không hoàn tác lệnh shell, nên Git vẫn là chỗ dựa chính.
+- **Kiểm tra ngữ cảnh:** `/context` để xem ngữ cảnh đang dùng bao nhiêu.
 
 ## 6. Bật Plan mode khi nào (Shift+Tab)
 - Sửa từ 2 module trở lên, đổi API `server.py`, đụng chuỗi DSP (`rubberband`, `loudnorm`).

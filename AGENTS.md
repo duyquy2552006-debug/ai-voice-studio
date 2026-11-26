@@ -13,25 +13,32 @@
 1. **Zero-Bloat / Đa Laptop:** Giữ `requirements.txt` gọn nhẹ (chỉ `fastapi`, `uvicorn`, `edge-tts`, `httpx`). Không cài thêm SDK/framework nặng nếu REST `httpx` xử lý được.
 2. **Chuẩn âm thanh (`dsp.py`):** `rubberband` luôn bật `transients=crisp`. Two-Pass `loudnorm` bắt buộc chạy Pass 1 với `-loglevel info` (để lấy JSON từ `stderr`) và Pass 2 với `linear=true` (fallback single-pass cho clip cực ngắn).
 3. **Thẻ cảm xúc & Kịch bản (`vi_text.py`):** Luôn lọc `<short pause>`, `<breath>`, `<sigh>`, `<laugh>` qua `prepare_text_for_edge_tts()` trước khi gửi `edge-tts`; giữ nguyên thẻ cho `gemini-3.8-flash-tts`; lowercase giữ dấu cho `F5-TTS ViVoice`.
-4. **Bảo mật:** Tuyệt đối không commit `workspace_data/chat_config.json`, `workspace_data/uploads/*`, `workspace_data/outputs/*`, hay file nhị phân trong `bin/`. Không bao giờ chép API key vào code, tài liệu, file kế hoạch hay câu trả lời — kể cả key "thử". Key Gemini chỉ nằm trong `chat_config.json` (nhập qua ⚙️). `scripts/scan_secrets.py` phải in `SECRET_SCAN_OK` trước mọi commit.
+4. **Bảo mật:** Tuyệt đối không commit `workspace_data/chat_config.json`, `workspace_data/uploads/*`, `workspace_data/outputs/*`, hay file nhị phân trong `bin/`. Không bao giờ chép API key vào code, tài liệu, file kế hoạch hay câu trả lời — kể cả key "thử". Key Gemini chỉ nằm trong `chat_config.json` (nhập qua ⚙️). `scripts/scan_secrets.py` phải in `SECRET_SCAN_OK` trước mọi commit; git hook `.githooks/pre-commit` tự chặn (bật bằng `git config core.hooksPath .githooks`, `chay_voice_studio.bat` tự làm).
 
-## Lệnh kiểm thử & đóng gói chuẩn (Bắt buộc chạy sau mọi lần sửa code)
-- **Kiểm thử E2E (Python + DSP + V8 JS syntax + DOM IDs + VSIX):**
-  `.venv\Scripts\python.exe -u tests\test_studio_e2e.py`
-  *(Bắt buộc phải in `V8_SYNTAX_OK` và `ALL TESTS PASSED`.)*
-- **Đóng gói lại VS Code Extension (khi sửa `vscode-voice-studio/`):**
-  `.venv\Scripts\python.exe scripts\build_vsix.py`
-- **Quét key/secret:** `.venv\Scripts\python.exe scripts\scan_secrets.py` *(phải in `SECRET_SCAN_OK`)*.
-- Gọi gộp cả ba bằng skill **`/kiem-tra`**. Kiểm chứng app chạy thật: `/verify` (dùng skill `run-studio`, port 8799 — không bao giờ đụng 8765).
+## Kiểm chứng (bắt buộc sau mọi lần sửa code) — mỗi lớp 1 lệnh, chỉ đọc dòng kết quả
+- **`/kiem-tra`** = `.venv\Scripts\python.exe scripts\kiem_tra.py` → `KIEM_TRA: DAT`. Script gộp test E2E (`V8_SYNTAX_OK` + `ALL TESTS PASSED`), quét key và build VSIX khi `vscode-voice-studio/` đổi.
+- **`/verify`** (skill `run-studio`) = `.venv\Scripts\python.exe scripts\smoke_studio.py [--tts] [--keep]` → `SMOKE_OK`. Chạy port 8799, không bao giờ đụng 8765.
+- Đầu phiên, hook SessionStart (`scripts/session_brief.py`) in nhánh + kế hoạch đang làm + Nhật ký mới nhất. Dùng thông tin đó, đừng dò lại.
+
+## Tiết kiệm token
+- **Không gọi subagent** (Explore/Plan/general-purpose) cho task nhỏ/vừa, kể cả trong plan mode. Repo nhỏ, đọc thẳng là đủ. Chỉ gọi khi người dùng yêu cầu hoặc khi phải quét >15 file.
+- **File >500 dòng** (`static/app.js`, `server.py`, `static/presets.js`, test): `Grep` tìm trước, `Read` theo `offset/limit`. Không đọc nguyên file.
+- **Kế hoạch ≤ 60 dòng**, tự phản biện 1 vòng có kiểm chứng (đọc code thật, tìm lỗ hổng, cắt thừa). Không chép lại nội dung đã có trong file này.
+- **`/verify` chỉ khi hành vi đổi** (API, DSP, logic JS). Sửa CSS/chữ/tài liệu → bỏ qua, ghi lý do trong báo cáo.
+- **`/code-review low`** cho PR chỉ có tài liệu/cấu hình. PR đụng DSP/API dùng mức mặc định.
+- Bước kiểm chứng lặp lại nhiều lần → thêm vào script, đừng gõ tay từng lệnh.
 
 ## Quy trình làm việc với Claude
 - **Phân loại task:** nhỏ (1 file, yêu cầu rõ) → làm luôn · vừa/lớn (≥2 module, đổi API `server.py`, đụng DSP hoặc invariant) → Plan mode, chờ duyệt · mơ hồ → hỏi tối đa 3 câu rồi làm.
-- **File kế hoạch (`docs/plans/`, mẫu `_MAU.md`):** khi được duyệt → đổi tên `YYYY-MM-DD-<loai>-<mo-ta>.md`, đặt `Trạng thái: Đang làm`, thêm dòng vào `docs/plans/README.md`. Tick checklist khi làm; ghi 1 dòng **Nhật ký** trước khi `/clear` hoặc dừng phiên; PR merge xong → `Xong` + số PR. "Lưu làm sau" → `Hoãn`.
+- **File kế hoạch (`docs/plans/`, mẫu `_MAU.md`):** trạng thái Nháp → Đang làm → Xong / Hoãn.
+  - Khi được duyệt: lưu/chép vào `docs/plans/YYYY-MM-DD-<loai>-<mo-ta>.md` (kể cả khi plan mode đã ghi sang `~/.claude/plans/`), đặt `Đang làm`, thêm 1 dòng vào bảng `docs/plans/README.md`.
+  - Khi làm: tick checklist; ghi 1 dòng **Nhật ký** (có "Bước tiếp: …") trước khi `/clear` hoặc dừng phiên.
+  - PR merge xong → `Xong` + số PR. Người dùng nói "lưu làm sau" → `Hoãn`.
 - **Nhánh:** đầu mỗi task sửa code, nếu đang ở `main` và cây sạch → tạo nhánh `feat|fix|refactor|docs|chore/<mo-ta-ngan>`; cây bẩn → hỏi trước.
 - **Commit:** `type(scope): mô tả tiếng Việt` (Conventional Commits), scope ∈ `server, dsp, tts, vi_text, colab, ui, vscode, tests, scripts, docs`. Chỉ commit/push/merge khi người dùng bảo.
 - **Merge (có remote `origin`):** rebase nhánh lên `main` mới nhất → chạy lại `/kiem-tra` → `gh pr create` (tiêu đề Conventional tiếng Việt, vì nó thành commit squash) → `/code-review` → người dùng bảo "merge" → `gh pr merge --squash --delete-branch` → `git switch main && git pull --ff-only`. Chưa có remote: `git merge --squash <nhánh>` rồi commit.
 - **Chặn cứng bằng deny rule** (`.claude/settings.json`): `push --force`, `reset --hard`, `git clean`, đọc `workspace_data/chat_config.json`. Ngoài ra không `checkout -- <file>` hay xóa nhánh chưa merge khi chưa hỏi; không đọc/in API key bằng script.
-- **Definition of Done:** `/kiem-tra` đạt; task đụng `server.py`/`dsp.py`/`tts_engine.py`/`static/` thêm `/verify`. Test đỏ → sửa, hoặc báo nguyên văn lỗi; không được báo "xong".
+- **Definition of Done:** `/kiem-tra` đạt; task đổi hành vi ở `server.py`/`dsp.py`/`tts_engine.py`/`static/` thêm `/verify`. Test đỏ → sửa, hoặc báo nguyên văn lỗi; không được báo "xong".
 - **Phiên bản:** `2.1.0` hard-code ở `vscode-voice-studio/package.json` và assert trong `tests/test_studio_e2e.py` — bump phải sửa đồng bộ cả hai + tiêu đề file này.
 - **Artifact không commit:** `*.vsix`, `vscode-voice-studio/studio_root.json` (do `build_vsix.py` sinh, chứa đường dẫn máy).
 - **Báo cáo cuối task (tiếng Việt):** đã đổi gì (link file) · lệnh kiểm chứng đã chạy + output thật · việc còn lại/rủi ro.

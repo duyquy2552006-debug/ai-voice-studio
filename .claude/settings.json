@@ -5,6 +5,10 @@
       "PowerShell(.venv\\Scripts\\python.exe -u tests\\test_studio_e2e.py)",
       "PowerShell(.venv\\Scripts\\python.exe scripts\\build_vsix.py)",
       "PowerShell(.venv\\Scripts\\python.exe scripts\\scan_secrets.py)",
+      "PowerShell(.venv\\Scripts\\python.exe scripts\\kiem_tra.py)",
+      "PowerShell(.venv\\Scripts\\python.exe scripts\\smoke_studio.py)",
+      "PowerShell(.venv\\Scripts\\python.exe scripts\\smoke_studio.py *)",
+      "PowerShell(.venv\\Scripts\\python.exe scripts\\session_brief.py)",
       "PowerShell(git status *)",
       "PowerShell(git diff *)",
       "PowerShell(git log *)",
@@ -20,6 +24,10 @@
       "Bash(.venv/Scripts/python.exe -u tests/test_studio_e2e.py)",
       "Bash(.venv/Scripts/python.exe scripts/build_vsix.py)",
       "Bash(.venv/Scripts/python.exe scripts/scan_secrets.py)",
+      "Bash(.venv/Scripts/python.exe scripts/kiem_tra.py)",
+      "Bash(.venv/Scripts/python.exe scripts/smoke_studio.py)",
+      "Bash(.venv/Scripts/python.exe scripts/smoke_studio.py *)",
+      "Bash(.venv/Scripts/python.exe scripts/session_brief.py)",
       "Bash(git status *)",
       "Bash(git diff *)",
       "Bash(git log *)",
@@ -43,6 +51,19 @@
       "Bash(git reset --hard *)",
       "Bash(git clean *)",
       "Read(workspace_data/chat_config.json)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.venv/Scripts/python.exe\" \"$CLAUDE_PROJECT_DIR/scripts/session_brief.py\"",
+            "timeout": 15
+          }
+        ]
+      }
     ]
   }
 }

@@ -6,6 +6,31 @@ Nhánh: chore/quy-trinh-v2 · PR: (chưa có remote) · Tạo: 2026-11-26 · C�
 - 2026-11-26: Đã duyệt. Đã làm A0, A1, A2, A4, A5, B1 trên nhánh. Đã chạy thử `run-studio` thật (port 8799: health → upload → polish rubberband/two-pass → tải output 200 → 404 khi thiếu file). A3 (`gh repo create`) bị auto mode chặn → người dùng tự chạy. Bước tiếp: tạo remote → push nhánh → PR → merge.
 - 2026-11-26: `/kiem-tra` ĐẠT (`V8_SYNTAX_OK` + `ALL TESTS PASSED`). Thử deny bằng `claude -p --settings`: `reset --hard`, `git clean -n`, `push --force`, Read `chat_config.json` đều bị chặn; `git fetch` chạy. Deny vẫn có hiệu lực khi workspace chưa trust. Chưa kiểm được `plansDirectory` (cần một phiên plan mode mới; xem mục Kiểm tra 0).
 - 2026-11-26: Bổ sung bảo vệ key: `scripts/scan_secrets.py` (stdlib, che giá trị; đã thử bắt được key giả rồi sạch lại) nằm trong `/kiem-tra`; `.gitignore` thêm `.env*`/`*.pem`/`*.key`; AGENTS.md invariant 4; SAN_XUAT_GIONG.md bước 0 (key riêng theo dự án Google Cloud, không bật thanh toán). Đã quét repo `app-gh-p-video` (319 file, bản mới nhất): không có key. **Bước tiếp:** người dùng chạy `! gh repo create ai-voice-studio --private --source . --remote origin` → nói "push" → Claude đẩy `main` + nhánh, tạo PR, `/code-review` → "merge". Sau đó thử Kiểm tra 0 (`plansDirectory`).
+- 2026-11-26: Rà soát token, làm Phần D (10/10). Đã kiểm chứng:
+  - `kiem_tra.py` → `KIEM_TRA: DAT`; có key giả → `KHONG_DAT` (đã che giá trị).
+  - `smoke_studio.py` → 5 PASS + `SMOKE_OK`; port 8799 đã giải phóng, không còn file thử.
+  - `git hook run pre-commit`: có key giả → chặn, sạch → qua.
+  - `session_brief.py` qua bash: in đúng 3 dòng.
+
+  `plansDirectory` vẫn chưa có tác dụng trong phiên VS Code này (phiên đã chạy từ trước), quy trình không phụ thuộc vào nó nữa.
+  Bước tiếp:
+  1. Mở phiên mới → kiểm tra hook SessionStart có in tóm tắt.
+  2. Người dùng chạy `! gh repo create ai-voice-studio --private --source . --remote origin` → nói "push" → PR → `/code-review` → "merge".
+  3. Làm C4.
+
+## Phần D — Tiết kiệm token & tự động hóa (2026-11-26)
+- [x] `scripts/kiem_tra.py`: gộp `/kiem-tra` thành 1 lệnh, đạt thì in 4 dòng.
+- [x] `scripts/smoke_studio.py`: gộp `/verify` thành 1 lệnh (port 8799, tự dọn); có `--tts` và `--keep`.
+- [x] `.githooks/pre-commit` quét key; `chay_voice_studio.bat` tự bật `core.hooksPath`.
+- [x] `scripts/session_brief.py` + hook SessionStart: tóm tắt nhánh, kế hoạch đang làm và Bước tiếp.
+- [x] AGENTS.md:
+  - thêm mục "Tiết kiệm token" (không gọi subagent, Grep + offset, kế hoạch ≤ 60 dòng, `/verify` chỉ khi hành vi đổi, `/code-review low`);
+  - vòng đời kế hoạch còn 4 trạng thái.
+- [x] Một nguồn sự thật:
+  - cheat sheet trỏ về AGENTS.md;
+  - `plans/README.md` bỏ mục Quy ước;
+  - `_MAU.md` đưa Nhật ký lên đầu.
+- [x] Memory: rà soát kế hoạch 1 vòng có kiểm chứng.
 
 ## Context
 Quy trình v1 đã chạy (nhánh theo task, AGENTS.md, allowlist, skill test). Lần kiểm chứng `/verify` lộ ra 3 vấn đề:

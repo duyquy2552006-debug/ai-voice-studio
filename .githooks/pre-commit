@@ -1,0 +1,15 @@
+#!/bin/sh
+# Chặn commit nếu phát hiện chuỗi giống API key/secret (scripts/scan_secrets.py).
+# Bật bằng: git config core.hooksPath .githooks  (chay_voice_studio.bat tự làm việc này).
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+PY=".venv/Scripts/python.exe"
+[ -x "$PY" ] || PY=".venv/bin/python"
+[ -x "$PY" ] || PY="python"
+
+if ! "$PY" scripts/scan_secrets.py; then
+    echo ""
+    echo "[pre-commit] Commit bị chặn: có chuỗi giống API key (xem file:dòng ở trên)."
+    echo "[pre-commit] Xóa key khỏi file. Nếu là key thật: thu hồi trong AI Studio rồi tạo key mới."
+    exit 1
+fi
