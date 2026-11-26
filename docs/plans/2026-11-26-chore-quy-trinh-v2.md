@@ -1,5 +1,5 @@
 # Kế hoạch v2 — Làm việc với Claude: quy trình code · sản xuất giọng · lộ trình
-Trạng thái: Đang làm
+Trạng thái: Xong
 Nhánh: chore/quy-trinh-v2 · PR: #1 · Tạo: 2026-11-26 · Cập nhật: 2026-11-26
 
 ## Nhật ký
@@ -17,6 +17,7 @@ Nhánh: chore/quy-trinh-v2 · PR: #1 · Tạo: 2026-11-26 · Cập nhật: 2026-
   1. Mở phiên mới → kiểm tra hook SessionStart có in tóm tắt.
   2. Người dùng chạy `! gh repo create ai-voice-studio --private --source . --remote origin` → nói "push" → PR → `/code-review` → "merge".
   3. Làm C4.
+- 2026-11-26: Đã tạo repo private, PR #1. `/code-review medium` tìm 8 lỗi, đã sửa hết (commit `1d66232`). `kiem_tra` DAT, `smoke --tts` SMOKE_OK. Squash-merge PR #1. Bước tiếp: phiên mới kiểm tra hook SessionStart, rồi làm C1 hoặc C4.
 
 ## Phần D — Tiết kiệm token & tự động hóa (2026-11-26)
 - [x] `scripts/kiem_tra.py`: gộp `/kiem-tra` thành 1 lệnh, đạt thì in 4 dòng.
