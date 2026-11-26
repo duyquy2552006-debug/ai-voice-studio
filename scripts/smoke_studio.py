@@ -1,0 +1,206 @@
+"""/verify trong 1 lệnh: chạy server thật ở port 8799, gọi các luồng chính qua HTTP, dừng và dọn sạch.
+
+Chỉ dùng thư viện chuẩn. KHÔNG BAO GIỜ dùng port 8765 (instance người dùng đang chạy).
+  python scripts/smoke_studio.py          # health, UI, profiles, upload→polish→tải, 404
+  python scripts/smoke_studio.py --tts    # thêm edge-tts (cần mạng) và Gemini (cần key) → thiếu thì BLOCKED
+  python scripts/smoke_studio.py --keep   # chạy xong để server sống cho người dùng xem UI, in PID để dừng
+Mã thoát: 0 = SMOKE_OK, 1 = SMOKE_FAIL. Luôn in bảng kết quả, kể cả khi một luồng ném exception.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parent.parent
+PORT = 8799
+BASE = f"http://127.0.0.1:{PORT}"
+UPLOADS = ROOT / "workspace_data" / "uploads"
+OUTPUTS = ROOT / "workspace_data" / "outputs"
+LOG_TAIL = 30
+EDGE_HOST = ("speech.platform.bing.com", 443)  # máy chủ edge-tts
+
+sys.path.insert(0, str(ROOT / "tests"))
+
+
+class Blocked(Exception):
+    """Thiếu điều kiện bên ngoài (mạng/key) — không phải lỗi của thay đổi."""
+
+
+def _http(method: str, path: str, body: Any = None, headers: dict[str, str] | None = None,
+          timeout: float = 120) -> tuple[int, bytes]:
+    data = None
+    hdrs = dict(headers or {})
+    if isinstance(body, (bytes, bytearray)):
+        data = bytes(body)
+    elif body is not None:
+        data = json.dumps(body).encode("utf-8")
+        hdrs.setdefault("Content-Type", "application/json")
+    req = urllib.request.Request(BASE + path, data=data, method=method, headers=hdrs)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.status, resp.read()
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read()
+
+
+def _reachable(host: tuple[str, int], timeout: float = 3) -> bool:
+    try:
+        with socket.create_connection(host, timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def _port_busy() -> bool:
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex(("127.0.0.1", PORT)) == 0
+
+
+def main() -> int:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:
+        pass
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tts", action="store_true", help="thử thêm edge-tts và Gemini TTS")
+    ap.add_argument("--keep", action="store_true", help="giữ server chạy sau khi kiểm tra")
+    args = ap.parse_args()
+
+    if _port_busy():
+        print(f"SMOKE_FAIL — port {PORT} đang bị chiếm (một lần chạy trước chưa dừng?).")
+        return 1
+
+    from test_studio_e2e import _make_synthetic_voice_wav  # tái dùng, không viết lại
+
+    log_path = Path(tempfile.gettempdir()) / f"avs{PORT}.log"
+    log_fh = open(log_path, "w", encoding="utf-8", errors="replace")
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "server:app", "--host", "127.0.0.1", "--port", str(PORT)],
+        cwd=ROOT, stdout=log_fh, stderr=subprocess.STDOUT,
+    )
+    results: list[tuple[str, str, str]] = []  # (luồng, PASS|FAIL|BLOCKED, chi tiết)
+    uploads: list[str] = []
+    outputs: list[str] = []
+    health: dict[str, Any] = {}
+
+    def run(name: str, flow: Callable[[], tuple[bool, str]]) -> None:
+        try:
+            ok, detail = flow()
+            results.append((name, "PASS" if ok else "FAIL", detail))
+        except Blocked as exc:
+            results.append((name, "BLOCKED", str(exc)))
+        except Exception as exc:  # một luồng hỏng không được làm mất bảng kết quả
+            results.append((name, "FAIL", f"{type(exc).__name__}: {exc}"[:200]))
+
+    def f_health() -> tuple[bool, str]:
+        for _ in range(30):
+            if proc.poll() is not None:
+                return False, f"server thoát sớm (mã {proc.returncode})"
+            try:
+                code, raw = _http("GET", "/api/health", timeout=2)
+                if code == 200:
+                    health.update(json.loads(raw))
+                    return bool(health.get("ok")), (
+                        f"ffmpeg={health.get('ffmpeg')} rubberband={health.get('rubberband')} "
+                        f"dsp_mode={health.get('dsp_mode')}")
+            except OSError:  # URLError, timeout, connection refused
+                pass
+            time.sleep(0.5)
+        return False, "server không lên trong 15s"
+
+    def f_ui() -> tuple[bool, str]:
+        code, raw = _http("GET", "/")
+        return code == 200 and b"<html" in raw.lower(), f"GET / → {code}"
+
+    def f_profiles() -> tuple[bool, str]:
+        code, raw = _http("GET", "/api/profiles")
+        n = len(json.loads(raw).get("profiles", [])) if code == 200 else 0
+        return code == 200 and n >= 1, f"{n} hồ sơ"
+
+    def f_polish() -> tuple[bool, str]:
+        with tempfile.TemporaryDirectory() as td:
+            wav = _make_synthetic_voice_wav(Path(td) / "probe.wav", duration_sec=2.0)
+        code, raw = _http("POST", "/api/upload", wav,
+                          {"Content-Type": "audio/wav", "x-filename": "smoke_probe.wav"})
+        if code != 200:
+            return False, f"/api/upload → {code} {raw[:200]!r}"
+        fid = json.loads(raw)["file_id"]
+        uploads.append(fid)
+        code, raw = _http("POST", "/api/polish", {
+            "file_id": fid, "dsp": {"normalize_lufs": True, "target_lufs": -16.0}})
+        if code != 200:
+            return False, f"/api/polish → {code} {raw[:200]!r}"
+        pol = json.loads(raw)
+        outputs.append(pol["filename"])
+        dcode, _ = _http("GET", pol["audio_url"])
+        ok = pol.get("dsp_mode") == "rubberband" and pol.get("loudnorm_mode") == "two-pass" and dcode == 200
+        return ok, f"dsp_mode={pol.get('dsp_mode')} loudnorm={pol.get('loudnorm_mode')} tải={dcode}"
+
+    def f_404() -> tuple[bool, str]:
+        code, _ = _http("POST", "/api/polish", {"file_id": "khong_ton_tai_smoke.wav", "dsp": {}})
+        return code == 404, f"→ {code}"
+
+    def f_tts(engine: str) -> Callable[[], tuple[bool, str]]:
+        def flow() -> tuple[bool, str]:
+            # BLOCKED chỉ khi thiếu điều kiện bên ngoài, xác định TRƯỚC khi gọi API.
+            # Mọi lỗi sau đó (kể cả 503 do DSP/ffmpeg/Gemini) là FAIL thật.
+            if engine == "edge" and not _reachable(EDGE_HOST):
+                raise Blocked(f"không kết nối được {EDGE_HOST[0]} (mất mạng?)")
+            if engine == "gemini" and not health.get("gemini_api_configured"):
+                raise Blocked("chưa có key trong ⚙️")
+            code, raw = _http("POST", "/api/synthesize",
+                              {"text": "Xin chào, đây là bài kiểm tra.", "engine": engine})
+            if code != 200:
+                return False, f"{code} {raw.decode('utf-8', 'replace')[:160]}"
+            outputs.append(json.loads(raw)["filename"])
+            return True, "200"
+        return flow
+
+    try:
+        run("health", f_health)
+        if health:
+            run("ui", f_ui)
+            run("profiles", f_profiles)
+            run("polish", f_polish)
+            run("loi-404", f_404)
+            if args.tts:
+                run("tts-edge", f_tts("edge"))
+                run("tts-gemini", f_tts("gemini"))
+    finally:
+        for fid in uploads:
+            (UPLOADS / Path(fid).name).unlink(missing_ok=True)
+        for name in outputs:
+            (OUTPUTS / Path(name).name).unlink(missing_ok=True)
+        if not args.keep:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+        log_fh.close()
+
+    failed = any(status == "FAIL" for _, status, _ in results)
+    for name, status, detail in results:
+        print(f"{status:7} {name:11} {detail}")
+    print("SMOKE_FAIL" if failed else "SMOKE_OK")
+    if args.keep and proc.poll() is None:
+        print(f"Server vẫn chạy: {BASE}  (dừng: Stop-Process -Id {proc.pid})")
+    if failed:
+        lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()[-LOG_TAIL:]
+        print("=== log server ===\n" + "\n".join(lines))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

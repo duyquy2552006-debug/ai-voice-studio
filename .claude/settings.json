@@ -1,8 +1,14 @@
 {
+  "plansDirectory": "docs/plans",
   "permissions": {
     "allow": [
       "PowerShell(.venv\\Scripts\\python.exe -u tests\\test_studio_e2e.py)",
       "PowerShell(.venv\\Scripts\\python.exe scripts\\build_vsix.py)",
+      "PowerShell(.venv\\Scripts\\python.exe scripts\\scan_secrets.py)",
+      "PowerShell(.venv\\Scripts\\python.exe scripts\\kiem_tra.py)",
+      "PowerShell(.venv\\Scripts\\python.exe scripts\\smoke_studio.py)",
+      "PowerShell(.venv\\Scripts\\python.exe scripts\\smoke_studio.py *)",
+      "PowerShell(.venv\\Scripts\\python.exe scripts\\session_brief.py)",
       "PowerShell(git status *)",
       "PowerShell(git diff *)",
       "PowerShell(git log *)",
@@ -10,15 +16,68 @@
       "PowerShell(git branch --list *)",
       "PowerShell(git switch -c *)",
       "PowerShell(git checkout -b *)",
+      "PowerShell(git fetch *)",
+      "PowerShell(git pull --ff-only *)",
+      "PowerShell(gh pr view *)",
+      "PowerShell(gh pr diff *)",
+      "PowerShell(gh pr checks *)",
       "Bash(.venv/Scripts/python.exe -u tests/test_studio_e2e.py)",
       "Bash(.venv/Scripts/python.exe scripts/build_vsix.py)",
+      "Bash(.venv/Scripts/python.exe scripts/scan_secrets.py)",
+      "Bash(.venv/Scripts/python.exe scripts/kiem_tra.py)",
+      "Bash(.venv/Scripts/python.exe scripts/smoke_studio.py)",
+      "Bash(.venv/Scripts/python.exe scripts/smoke_studio.py *)",
+      "Bash(.venv/Scripts/python.exe scripts/session_brief.py)",
       "Bash(git status *)",
       "Bash(git diff *)",
       "Bash(git log *)",
       "Bash(git branch --show-current)",
       "Bash(git branch --list *)",
       "Bash(git switch -c *)",
-      "Bash(git checkout -b *)"
+      "Bash(git checkout -b *)",
+      "Bash(git fetch *)",
+      "Bash(git pull --ff-only *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh pr checks *)"
+    ],
+    "deny": [
+      "PowerShell(git push --force *)",
+      "PowerShell(git push -f *)",
+      "PowerShell(git reset --hard *)",
+      "PowerShell(git clean *)",
+      "PowerShell(git push *--force*)",
+      "PowerShell(git push * -f*)",
+      "PowerShell(git reset *--hard*)",
+      "PowerShell(git -C * clean *)",
+      "PowerShell(git -C * reset *--hard*)",
+      "PowerShell(git -C * push *--force*)",
+      "PowerShell(*chat_config.json*)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Bash(git push *--force*)",
+      "Bash(git push * -f*)",
+      "Bash(git reset *--hard*)",
+      "Bash(git -C * clean *)",
+      "Bash(git -C * reset *--hard*)",
+      "Bash(git -C * push *--force*)",
+      "Bash(*chat_config.json*)",
+      "Read(workspace_data/chat_config.json)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.venv/Scripts/python.exe\" \"$CLAUDE_PROJECT_DIR/scripts/session_brief.py\"",
+            "timeout": 15
+          }
+        ]
+      }
     ]
   }
 }
