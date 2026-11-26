@@ -3,6 +3,12 @@
 Từ một giọng mẫu đến file âm thanh chuẩn phát sóng. Công cụ: Gemini Pro (Gem), Claude Pro (Project), AI Voice Studio.
 
 ## Cài một lần
+0. **API key Gemini riêng cho app này**, tách ở **cấp dự án Google Cloud** (hạn mức tính theo dự án, không tính theo key):
+   - aistudio.google.com/apikey → **Create API key** → **Create new project** tên `ai-voice-studio`.
+   - **Không bật thanh toán** cho dự án này: lộ key thì cũng chỉ mất hạn mức miễn phí, không mất tiền.
+   - Dán key vào ⚙️ Khung Chat. Key được lưu ở `workspace_data/chat_config.json` và không bao giờ lên Git. Kiểm tra: `http://127.0.0.1:8765/api/health` → `"gemini_api_configured": true`.
+   - **Không dùng lại key của app khác** (đặc biệt key bật thanh toán), và không xóa key của app khác trong AI Studio.
+   - Lỡ lộ key: AI Studio → xóa key đó → tạo key mới → dán lại vào ⚙️. Xóa commit trên Git không thay được bước này.
 1. **Gem trên Gemini Pro** tên `Quét DNA Giọng Mẫu`: lấy instructions ở Tab 1 → `⚡ Cài 1 Lần (Gem & Project)`.
 2. **Project trên Claude Pro** cho mỗi kênh/nhân vật giọng: dán Project Instructions từ cùng nút đó.
 3. **Knowledge files cho Claude Project** (bạn tự duy trì, cập nhật dần):

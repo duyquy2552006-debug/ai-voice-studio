@@ -4,6 +4,7 @@
     "allow": [
       "PowerShell(.venv\\Scripts\\python.exe -u tests\\test_studio_e2e.py)",
       "PowerShell(.venv\\Scripts\\python.exe scripts\\build_vsix.py)",
+      "PowerShell(.venv\\Scripts\\python.exe scripts\\scan_secrets.py)",
       "PowerShell(git status *)",
       "PowerShell(git diff *)",
       "PowerShell(git log *)",
@@ -18,6 +19,7 @@
       "PowerShell(gh pr checks *)",
       "Bash(.venv/Scripts/python.exe -u tests/test_studio_e2e.py)",
       "Bash(.venv/Scripts/python.exe scripts/build_vsix.py)",
+      "Bash(.venv/Scripts/python.exe scripts/scan_secrets.py)",
       "Bash(git status *)",
       "Bash(git diff *)",
       "Bash(git log *)",
