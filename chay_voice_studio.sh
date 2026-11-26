@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
+if [ -d "$SCRIPT_DIR/bin" ]; then
+  export PATH="$SCRIPT_DIR/bin:$PATH"
+fi
+
+VENV_DIR=".venv_unix"
+VENV_PY="$VENV_DIR/bin/python"
+
+if [ -x "$VENV_PY" ]; then
+  if ! "$VENV_PY" -c "import sys" >/dev/null 2>&1; then
+    echo "[AI Voice Studio] $VENV_DIR khong hop le tren may nay, dang tao lai..."
+    rm -rf "$VENV_DIR"
+  fi
+fi
+
+if [ ! -x "$VENV_PY" ]; then
+  BASE_PY=""
+  for cand in python3 python; do
+    if command -v "$cand" >/dev/null 2>&1; then
+      if "$cand" -c "import sys, venv; sys.exit(0 if sys.version_info[0] >= 3 else 1)" >/dev/null 2>&1; then
+        BASE_PY="$cand"
+        break
+      fi
+    fi
+  done
+
+  if [ -z "$BASE_PY" ]; then
+    echo "[LOI] Khong tim thay Python 3. Hay cai Python 3.10+ roi thu lai."
+    exit 1
+  fi
+
+  echo "[AI Voice Studio] Dang tao moi truong $VENV_DIR bang $BASE_PY..."
+  "$BASE_PY" -m venv "$VENV_DIR"
+fi
+
+if ! "$VENV_PY" -c "import fastapi, uvicorn, edge_tts, httpx" >/dev/null 2>&1; then
+  echo "[AI Voice Studio] Dang cai dat cac thu vien..."
+  "$VENV_PY" -m pip install --upgrade pip >/dev/null 2>&1 || true
+  "$VENV_PY" -m pip install -r requirements.txt
+fi
+
+if ! command -v ffmpeg >/dev/null 2>&1; then
+  echo "[CANH BAO] Chua tim thay ffmpeg (Mac: brew install ffmpeg | Ubuntu: sudo apt install ffmpeg)."
+fi
+
+pkill -f "uvicorn server:app.*8765" >/dev/null 2>&1 || true
+
+(
+  sleep 2
+  if command -v open >/dev/null 2>&1; then
+    open "http://127.0.0.1:8765" >/dev/null 2>&1 || true
+  elif command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "http://127.0.0.1:8765" >/dev/null 2>&1 || true
+  fi
+) &
+
+echo "[AI Voice Studio] Dang khoi dong tai http://127.0.0.1:8765 ..."
+exec "$VENV_PY" -m uvicorn server:app --host 127.0.0.1 --port 8765

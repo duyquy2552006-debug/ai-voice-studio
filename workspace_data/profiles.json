@@ -1,0 +1,83 @@
+[
+  {
+    "id": "starter_ke_chuyen_dem",
+    "voiceName": "Nam Kể Chuyện Đêm Khuya (-16 LUFS)",
+    "gender": "male",
+    "age": 35,
+    "region": "north",
+    "resonance": "deep_chest",
+    "texture": "slightly_raspy",
+    "micStyle": "close_podcast",
+    "pacing": "slow_reflective",
+    "emotion": "warm_calm",
+    "role": "late-night storyteller and psychology podcast host",
+    "extraNotes": "Giọng ngực dày, nhấn nhẹ cuối câu, có khoảng lặng tinh tế.",
+    "engine": "edge",
+    "voiceId": "Charon",
+    "dsp": {
+      "formant_semitones": -1.1,
+      "pitch_semitones": -1.0,
+      "bass_db": 4.0,
+      "presence_db": 1.5,
+      "speed": 0.93,
+      "low_cut": true,
+      "denoise": false,
+      "normalize_lufs": true,
+      "target_lufs": -16.0
+    }
+  },
+  {
+    "id": "starter_tam_su_nam",
+    "voiceName": "Nữ Tâm Sự Miền Nam (-16 LUFS)",
+    "gender": "female",
+    "age": 26,
+    "region": "south",
+    "resonance": "warm_mid",
+    "texture": "soft_breathy",
+    "micStyle": "close_podcast",
+    "pacing": "slow_reflective",
+    "emotion": "gentle_empathetic",
+    "role": "empathetic wellness guide and audio diary host",
+    "extraNotes": "Ngọt ngào tự nhiên, hơi thở nhẹ nhàng gần gũi như trò chuyện bên tai.",
+    "engine": "gemini",
+    "voiceId": "Sulafat",
+    "dsp": {
+      "formant_semitones": 0.0,
+      "pitch_semitones": 0.0,
+      "bass_db": 1.5,
+      "presence_db": 0.5,
+      "speed": 0.95,
+      "low_cut": true,
+      "denoise": false,
+      "normalize_lufs": true,
+      "target_lufs": -16.0
+    }
+  },
+  {
+    "id": "starter_review_yt",
+    "voiceName": "Host Review YouTube (-14 LUFS)",
+    "gender": "male",
+    "age": 24,
+    "region": "south",
+    "resonance": "bright_clear",
+    "texture": "crisp_articulate",
+    "micStyle": "modern_creator",
+    "pacing": "fast_punchy",
+    "emotion": "upbeat_energetic",
+    "role": "energetic tech reviewer and content creator",
+    "extraNotes": "Tốc độ nhanh gọn, bắt tai ngay 3 giây đầu, phát âm rõ chữ.",
+    "engine": "gemini",
+    "voiceId": "Puck",
+    "dsp": {
+      "formant_semitones": 0.3,
+      "pitch_semitones": 0.3,
+      "bass_db": 1.0,
+      "presence_db": 3.0,
+      "speed": 1.06,
+      "low_cut": true,
+      "denoise": false,
+      "normalize_lufs": true,
+      "target_lufs": -14.0
+    }
+  }
+]

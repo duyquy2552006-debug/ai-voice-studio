@@ -1,0 +1,85 @@
+{
+  "name": "ai-voice-studio-panel",
+  "displayName": "AI Voice Studio — Khung Chat & Đạo Diễn Giọng",
+  "description": "Khung Chat Đạo Diễn Giọng + Studio thiết kế giọng nói tiếng Việt 0đ (Gemini Pro, Claude Pro, Rubberband DSP, Colab T4) ngay trong VS Code.",
+  "publisher": "local-studio",
+  "version": "2.1.0",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onView:aiVoiceStudio.chatView",
+    "onCommand:aiVoiceStudio.openStudio",
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "ai-voice-studio",
+          "title": "AI Voice Studio",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "ai-voice-studio": [
+        {
+          "type": "webview",
+          "id": "aiVoiceStudio.chatView",
+          "name": "Khung Chat & Đạo Diễn Giọng"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "aiVoiceStudio.openStudio",
+        "title": "AI Voice Studio: Mở Bảng Studio 4 Tab",
+        "icon": "$(layout)"
+      },
+      {
+        "command": "aiVoiceStudio.restartServer",
+        "title": "AI Voice Studio: Khởi Động Lại Máy Chủ DSP",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "aiVoiceStudio.openGeminiApp",
+        "title": "AI Voice Studio: Mở Cửa Sổ Nhỏ Gemini Pro",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "aiVoiceStudio.openClaudeApp",
+        "title": "AI Voice Studio: Mở Cửa Sổ Nhỏ Claude Pro",
+        "icon": "$(comment-discussion)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "aiVoiceStudio.openStudio",
+          "when": "view == aiVoiceStudio.chatView",
+          "group": "navigation"
+        },
+        {
+          "command": "aiVoiceStudio.restartServer",
+          "when": "view == aiVoiceStudio.chatView",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "AI Voice Studio",
+      "properties": {
+        "aiVoiceStudio.projectPath": {
+          "type": "string",
+          "default": "",
+          "description": "Đường dẫn tùy chọn tới thư mục ai-voice-studio (để trống nếu muốn tự dò workspace hoặc đường dẫn mặc định)."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "🎙️ Khởi động AI Voice Studio",
+      "type": "shell",
+      "windows": {
+        "command": "${workspaceFolder}\\chay_voice_studio.bat"
+      },
+      "osx": {
+        "command": "bash ${workspaceFolder}/chay_voice_studio.sh"
+      },
+      "linux": {
+        "command": "bash ${workspaceFolder}/chay_voice_studio.sh"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "🧩 Cài / Cập nhật Khung Chat vào VS Code",
+      "type": "shell",
+      "windows": {
+        "command": "${workspaceFolder}\\cai_extension_vscode.bat"
+      },
+      "osx": {
+        "command": "bash ${workspaceFolder}/cai_extension_vscode.sh"
+      },
+      "linux": {
+        "command": "bash ${workspaceFolder}/cai_extension_vscode.sh"
+      },
+      "problemMatcher": []
+    }
+  ]
+}

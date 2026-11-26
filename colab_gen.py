@@ -1,0 +1,198 @@
+"""Generate ready-to-run Google Colab T4 (.ipynb) notebooks for zero-cost Vietnamese voice cloning."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+
+def build_colab_notebook(
+    voice_name: str = "Giong_Doc_Ban",
+    sample_script: str = "",
+    blend_notes: str = "",
+    ref_text: str = "",
+) -> str:
+    """Return an nbformat v4.5 JSON string configured for F5-TTS Vietnamese (ViVoice) on free Colab T4 GPU."""
+    safe_script = (
+        sample_script.strip()
+        or "Chào bạn, đây là bản thử nghiệm nhân bản giọng nói tiếng Việt chạy trên card GPU miễn phí của Google Colab."
+    )
+    safe_notes = blend_notes.strip() or "Giữ nhịp thở tự nhiên, phát âm rõ 6 thanh điệu tiếng Việt."
+    safe_ref_text = ref_text.strip()
+
+    cells: list[dict[str, Any]] = [
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
+                "# AI Voice Studio — Nhân Bản Giọng Tiếng Việt (F5-TTS ViVoice trên Colab T4)\n\n",
+                f"- **Hồ sơ giọng:** `{voice_name}`\n",
+                f"- **Mục tiêu âm thanh:** {safe_notes}\n\n",
+                "## Hướng dẫn 3 bước (Chạy được từ mọi laptop, không cần GPU rời):\n",
+                "1. Trên menu Colab chọn **Runtime → Change runtime type → T4 GPU**.\n",
+                "2. Chạy **Ô 1** (kiểm tra GPU) và **Ô 2** (tải bộ máy **F5-TTS-Vietnamese-ViVoice** chuẩn 6 thanh điệu).\n",
+                "3. Chạy **Ô 3** để tải file `Master_Voice_Reference_24k.wav` lên → tự tách câu kịch bản dài + chuẩn hóa chữ thường (chuẩn ViVoice) → ghép mượt và tải về file giọng clone hoàn chỉnh.\n",
+            ],
+        },
+        {
+            "cell_type": "code",
+            "execution_count": None,
+            "metadata": {},
+            "outputs": [],
+            "source": [
+                "# Ô 1: Kiểm tra GPU T4 miễn phí từ Google\n",
+                "!nvidia-smi\n",
+            ],
+        },
+        {
+            "cell_type": "code",
+            "execution_count": None,
+            "metadata": {},
+            "outputs": [],
+            "source": [
+                "# Ô 2: Cài đặt F5-TTS-Vietnamese & tải checkpoint chuẩn tiếng Việt (hynt/F5-TTS-Vietnamese-ViVoice)\n",
+                "import os, shutil\n",
+                "from huggingface_hub import hf_hub_download\n\n",
+                "if not os.path.exists('/content/F5-TTS-Vietnamese'):\n",
+                "    !git clone https://github.com/nguyenthienhy/F5-TTS-Vietnamese.git /content/F5-TTS-Vietnamese\n",
+                "!pip install -q -e /content/F5-TTS-Vietnamese huggingface_hub faster-whisper\n\n",
+                "ckpt_dir = '/content/vi_ckpt'\n",
+                "os.makedirs(ckpt_dir, exist_ok=True)\n",
+                "ckpt_path = hf_hub_download(repo_id='hynt/F5-TTS-Vietnamese-ViVoice', filename='model_last.pt', local_dir=ckpt_dir)\n",
+                "cfg_path = hf_hub_download(repo_id='hynt/F5-TTS-Vietnamese-ViVoice', filename='config.json', local_dir=ckpt_dir)\n",
+                "vocab_path = os.path.join(ckpt_dir, 'vocab.txt')\n",
+                "shutil.copy2(cfg_path, vocab_path)\n",
+                "print('Sẵn sàng checkpoint tiếng Việt:', ckpt_path)\n",
+            ],
+        },
+        {
+            "cell_type": "code",
+            "execution_count": None,
+            "metadata": {},
+            "outputs": [],
+            "source": [
+                "# Ô 3 (Khuyên dùng): Nạp Master_Voice_Reference_24k.wav, tách câu dài chuẩn ViVoice & ghép WAV mượt\n",
+                "import array, re, subprocess, wave\n",
+                "from pathlib import Path\n",
+                "from google.colab import files\n\n",
+                "print('Hãy chọn file Master_Voice_Reference_24k.wav từ máy của bạn:')\n",
+                "uploaded = files.upload()\n",
+                "ref_file = next(iter(uploaded.keys()))\n\n",
+                f"ref_text = {json.dumps(safe_ref_text, ensure_ascii=False)}\n",
+                f"gen_text = {json.dumps(safe_script, ensure_ascii=False)}\n\n",
+                "if not ref_text.strip():\n",
+                "    print('Đang tự chép lời file mẫu bằng Whisper tiếng Việt để giữ chuẩn 6 thanh điệu...')\n",
+                "    from faster_whisper import WhisperModel\n",
+                "    w_model = WhisperModel('small', device='cuda', compute_type='float16')\n",
+                "    segments, _ = w_model.transcribe(ref_file, language='vi')\n",
+                "    ref_text = ' '.join(seg.text.strip() for seg in segments).strip()\n",
+                "    print('Lời thoại nhận diện:', ref_text)\n\n",
+                "ref_text = re.sub(r'<[^>]+>', ' ', ref_text).strip().lower()\n\n",
+                "def split_vi_vivoice(text, max_chars=200):\n",
+                "    clean = re.sub(r'<\\s*long pause\\s*>', '. ', text, flags=re.I)\n",
+                "    clean = re.sub(r'<\\s*(?:short pause|pause|breath)\\s*>', ', ', clean, flags=re.I)\n",
+                "    clean = re.sub(r'<[^>]+>', ' ', clean).lower()\n",
+                "    chunks = []\n",
+                "    for para in re.split(r'\\n+', clean):\n",
+                "        para = re.sub(r'\\s+', ' ', para).strip()\n",
+                "        if not para:\n",
+                "            continue\n",
+                "        if len(para) <= max_chars:\n",
+                "            chunks.append(para)\n",
+                "            continue\n",
+                "        buf = ''\n",
+                "        for sent in re.split(r'(?<=[.!?;…])\\s+', para):\n",
+                "            cand = (buf + ' ' + sent).strip() if buf else sent\n",
+                "            if len(cand) <= max_chars:\n",
+                "                buf = cand\n",
+                "            else:\n",
+                "                if buf:\n",
+                "                    chunks.append(buf)\n",
+                "                buf = sent\n",
+                "        if buf:\n",
+                "            chunks.append(buf)\n",
+                "    return [c for c in chunks if c]\n\n",
+                "chunks = split_vi_vivoice(gen_text, max_chars=200)\n",
+                "print(f'Đã chia kịch bản thành {len(chunks)} đoạn chuẩn ViVoice (chữ thường giữ dấu).')\n\n",
+                "out_dir = Path('/content/ket_qua_giong')\n",
+                "out_dir.mkdir(exist_ok=True)\n",
+                "chunk_wavs = []\n",
+                "for idx, seg_text in enumerate(chunks):\n",
+                "    seg_dir = out_dir / f'seg_{idx}'\n",
+                "    seg_dir.mkdir(exist_ok=True)\n",
+                "    cmd = [\n",
+                "        'f5-tts_infer-cli',\n",
+                "        '--model', 'F5TTS_Base',\n",
+                "        '--ref_audio', ref_file,\n",
+                "        '--ref_text', ref_text,\n",
+                "        '--gen_text', seg_text,\n",
+                "        '--speed', '1.0',\n",
+                "        '--vocoder_name', 'vocos',\n",
+                "        '--vocab_file', '/content/vi_ckpt/vocab.txt',\n",
+                "        '--ckpt_file', '/content/vi_ckpt/model_last.pt',\n",
+                "        '--output_dir', str(seg_dir),\n",
+                "    ]\n",
+                "    subprocess.run(cmd, check=True)\n",
+                "    found = sorted(seg_dir.glob('*.wav'), key=lambda p: p.stat().st_mtime, reverse=True)\n",
+                "    if found:\n",
+                "        chunk_wavs.append(found[0])\n\n",
+                "if chunk_wavs:\n",
+                "    final_wav = out_dir / 'ket_qua_hoan_chinh.wav'\n",
+                "    if len(chunk_wavs) == 1:\n",
+                "        final_wav.write_bytes(chunk_wavs[0].read_bytes())\n",
+                "    else:\n",
+                "        with wave.open(str(chunk_wavs[0]), 'rb') as wf0:\n",
+                "            nch, sw, fr = wf0.getnchannels(), wf0.getsampwidth(), wf0.getframerate()\n",
+                "        silence = b'\\x00\\x00' * int(fr * 0.25) * nch\n",
+                "        fade_n = int(fr * 0.01)\n",
+                "        with wave.open(str(final_wav), 'wb') as out_wf:\n",
+                "            out_wf.setnchannels(nch); out_wf.setsampwidth(sw); out_wf.setframerate(fr)\n",
+                "            for i, wpath in enumerate(chunk_wavs):\n",
+                "                with wave.open(str(wpath), 'rb') as rwf:\n",
+                "                    pcm = array.array('h'); pcm.frombytes(rwf.readframes(rwf.getnframes()))\n",
+                "                fn = min(fade_n, len(pcm) // 4)\n",
+                "                for k in range(fn):\n",
+                "                    fac = k / float(fn)\n",
+                "                    pcm[k] = int(pcm[k] * fac)\n",
+                "                    pcm[len(pcm) - 1 - k] = int(pcm[len(pcm) - 1 - k] * fac)\n",
+                "                out_wf.writeframes(pcm.tobytes())\n",
+                "                if i < len(chunk_wavs) - 1:\n",
+                "                    out_wf.writeframes(silence)\n",
+                "    print('Hoàn tất:', final_wav)\n",
+                "    files.download(str(final_wav))\n",
+            ],
+        },
+        {
+            "cell_type": "markdown",
+            "metadata": {},
+            "source": [
+                "### (Tùy chọn) Ô 4: Mở giao diện WebUI kéo thả (Gradio)\n",
+                "Nếu muốn test nhiều câu liên tục trên trình duyệt, chạy ô dưới đây rồi mở link `gradio.live`.",
+            ],
+        },
+        {
+            "cell_type": "code",
+            "execution_count": None,
+            "metadata": {},
+            "outputs": [],
+            "source": [
+                "!f5-tts_infer-gradio --share\n",
+            ],
+        },
+    ]
+
+    notebook = {
+        "nbformat": 4,
+        "nbformat_minor": 5,
+        "metadata": {
+            "kernelspec": {
+                "display_name": "Python 3",
+                "language": "python",
+                "name": "python3",
+            },
+            "language_info": {"name": "python"},
+            "accelerator": "GPU",
+        },
+        "cells": cells,
+    }
+    return json.dumps(notebook, ensure_ascii=False, indent=2)

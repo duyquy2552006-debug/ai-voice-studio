@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Voice Studio v2 — Thiết Kế, Giải Mã Giọng Mẫu &amp; Khung Chat VS Code</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">🎙️</div>
+        <div>
+          <h1>AI Voice Studio v2 (Đa Laptop + VS Code Chat)</h1>
+          <p>Quét DNA Giọng Mẫu (Gemini Pro) + Biên Kịch (Claude Pro) + Rubberband DSP + F5-TTS Tiếng Việt</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="serverStatusChip" class="badge-chip">⏳ Đang kiểm tra máy chủ DSP...</span>
+        <button id="cleanupTempBtn" class="btn btn-sm" type="button" title="Dọn file upload &amp; output tạm, giữ nguyên Tủ Hồ Sơ">🧹 Dọn file tạm</button>
+        <button id="toggleChatBtn" class="btn btn-primary btn-sm" type="button">💬 Khung Chat AI</button>
+        <button id="themeToggleBtn" class="btn btn-sm" type="button">☀️ Sáng</button>
+      </div>
+    </header>
+
+    <div class="workspace-split">
+      <main class="studio-main">
+        <nav class="tabs-nav" aria-label="Chức năng chính">
+          <button class="tab-btn active" data-tab="tab-design" type="button">1. Thiết Kế &amp; Nghe Thử Ngay</button>
+          <button class="tab-btn" data-tab="tab-blend" type="button">2. Xưởng Giọng Mẫu &amp; Colab T4</button>
+          <button class="tab-btn" data-tab="tab-polish" type="button">3. Phòng Hậu Kỳ Giọng Độc Bản</button>
+          <button class="tab-btn" data-tab="tab-profiles" type="button">4. Tủ Hồ Sơ Giọng (<span id="profileCountBadge">0</span>)</button>
+        </nav>
+
+        <!-- TAB 1: DESIGN + DIRECT SYNTHESIS + PRO PROMPTS -->
+        <section id="tab-design" class="tab-panel active">
+          <div class="studio-grid">
+            <div>
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title"><span class="step-pill">BƯỚC 1</span> Form Nhân Vật Giọng Nói</h2>
+                  <div class="btn-row">
+                    <button id="toggleDnaBoxBtn" class="btn btn-sm" type="button">📥 Dán JSON Giọng Mẫu</button>
+                    <button id="updateProfileBtn" class="btn btn-primary btn-sm" type="button" style="display:none;">💾 Cập nhật</button>
+                    <button id="saveProfileBtn" class="btn btn-accent btn-sm" type="button">➕ Lưu vào Tủ</button>
+                  </div>
+                </div>
+
+                <!-- INLINE DNA IMPORT BOX -->
+                <div id="dnaImportBox" class="dna-import-box" style="display:none;">
+                  <div class="dna-import-head">
+                    <strong>🧬 Nạp DNA Giọng Mẫu từ Chat Gemini Pro (1 chạm)</strong>
+                    <div class="btn-row">
+                      <button id="copyDnaScanPromptBtn" class="btn btn-primary btn-sm" type="button">📋 Copy Lệnh Quét Mẫu</button>
+                      <button id="openGeminiFromDnaBtn" class="btn btn-sm" type="button">Mở Gemini Pro ↗</button>
+                    </div>
+                  </div>
+                  <p class="hint-text">B1: Bấm <em>Copy Lệnh Quét Mẫu</em> rồi thả kèm file âm thanh mẫu vào Gemini Pro. B2: Dán câu trả lời JSON của Gemini vào ô dưới đây:</p>
+                  <textarea id="dnaJsonTextarea" rows="4" placeholder='Dán khối JSON từ Gemini Pro vào đây ({"voiceName": "...", "ref_text": "...", "dsp": {...}})'></textarea>
+                  <div class="btn-row" style="margin-top:8px;">
+                    <button id="applyDnaJsonBtn" class="btn btn-accent btn-sm" type="button">✨ Áp Dụng Vào Form + DSP + Kịch Bản Mẫu</button>
+                    <button id="closeDnaBoxBtn" class="btn btn-sm" type="button">Đóng</button>
+                  </div>
+                </div>
+
+                <div id="presetRow" class="preset-row"></div>
+
+                <div class="field">
+                  <label for="voiceNameInput">
+                    <span>Tên hồ sơ giọng</span>
+                    <span id="activeProfileIndicator" class="hint-inline"></span>
+                  </label>
+                  <input id="voiceNameInput" type="text" value="Nam Kể Chuyện Đêm Khuya" />
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="genderSelect">Giới tính</label>
+                    <select id="genderSelect">
+                      <option value="male">Nam</option>
+                      <option value="female">Nữ</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="ageRange">Tuổi thanh quản <span id="ageBadge" class="val-badge">35 tuổi</span></label>
+                    <input id="ageRange" type="range" min="18" max="65" value="35" />
+                    <div class="range-scale"><span>18</span><span>35</span><span>65</span></div>
+                  </div>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="regionSelect">Vùng miền</label>
+                    <select id="regionSelect">
+                      <option value="north">Miền Bắc (Chuẩn Hà Nội)</option>
+                      <option value="south">Miền Nam (Sài Gòn ngọt ấm)</option>
+                      <option value="central">Miền Trung</option>
+                      <option value="standard">Chuẩn Phát Thanh Viên</option>
+                    </select>
+                    <div class="micro-note">Nghe thử 0đ dùng giọng Bắc + DSP; giọng Nam/Trung áp dụng ở AI Studio &amp; Colab.</div>
+                  </div>
+                  <div class="field">
+                    <label for="resonanceSelect">Độ vang (Timbre)</label>
+                    <select id="resonanceSelect">
+                      <option value="deep_chest">Trầm dày giọng ngực</option>
+                      <option value="balanced_baritone">Trung trầm cân bằng</option>
+                      <option value="warm_mid">Trung ấm dịu dàng</option>
+                      <option value="bright_clear">Thanh sáng rõ nét</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="textureSelect">Chất liệu giọng</label>
+                    <select id="textureSelect">
+                      <option value="slightly_raspy">Khàn nhẹ từng trải</option>
+                      <option value="clean_smooth">Trong trẻo mượt mà</option>
+                      <option value="soft_breathy">Mềm mại có hơi thở</option>
+                      <option value="crisp_articulate">Sắc nét dứt khoát</option>
+                      <option value="velvet_authoritative">Dày dặn uy lực</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="micStyleSelect">Không gian phòng thu</label>
+                    <select id="micStyleSelect">
+                      <option value="close_podcast">Thu sát mic Podcast</option>
+                      <option value="broadcast_studio">Phòng thu Phát thanh</option>
+                      <option value="modern_creator">Mic YouTuber / Creator</option>
+                      <option value="cinema_narration">Thu thuyết minh Điện ảnh</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="pacingSelect">Nhịp đọc</label>
+                    <select id="pacingSelect">
+                      <option value="slow_reflective">Chậm rãi sâu lắng</option>
+                      <option value="slow_measured">Chậm chắc, có khoảng lặng</option>
+                      <option value="medium_steady">Vừa phải ổn định</option>
+                      <option value="medium_dynamic">Linh hoạt cuốn hút</option>
+                      <option value="fast_punchy">Nhanh gọn năng lượng</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="emotionSelect">Cảm xúc chủ đạo</label>
+                    <select id="emotionSelect">
+                      <option value="warm_calm">Điềm tĩnh ấm áp</option>
+                      <option value="dramatic_engaging">Kịch tính cuốn hút</option>
+                      <option value="authoritative_trustworthy">Uy tín chuyên nghiệp</option>
+                      <option value="gentle_empathetic">Dịu dàng đồng cảm</option>
+                      <option value="upbeat_energetic">Vui tươi hào hứng</option>
+                      <option value="solemn_epic">Trang trọng hào hùng</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="roleInput">Vai diễn (Persona)</label>
+                  <input id="roleInput" type="text" value="late-night storyteller and psychology podcast host" />
+                </div>
+
+                <div class="field" style="margin-bottom:0;">
+                  <label for="extraNotesInput">Ghi chú riêng</label>
+                  <input id="extraNotesInput" type="text" value="Giọng ngực dày, nhấn nhẹ cuối câu, có khoảng lặng tinh tế." />
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title"><span class="step-pill">DSP UỐN GIỌNG</span> Thanh Quản Độc Bản</h2>
+                  <label class="check-label">
+                    <input id="autoDspCheck" type="checkbox" checked />
+                    <span>Tự động tính theo Form</span>
+                  </label>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="dFormantRange">Khoang họng (Formant) <span id="dFormantVal" class="val-badge">-1.1 st</span></label>
+                    <input id="dFormantRange" type="range" min="-3.5" max="3.5" step="0.1" value="-1.1" />
+                    <div class="range-scale"><span>Dày trầm</span><span>0</span><span>Mảnh trẻ</span></div>
+                  </div>
+                  <div class="field">
+                    <label for="dPitchRange">Cao độ (Pitch) <span id="dPitchVal" class="val-badge">-1.0 st</span></label>
+                    <input id="dPitchRange" type="range" min="-4" max="4" step="0.1" value="-1.0" />
+                    <div class="range-scale"><span>-4 st</span><span>0</span><span>+4 st</span></div>
+                  </div>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="field">
+                    <label for="dBassRange">Độ ấm ngực (Bass) <span id="dBassVal" class="val-badge">+4.0 dB</span></label>
+                    <input id="dBassRange" type="range" min="-6" max="9" step="0.5" value="4.0" />
+                  </div>
+                  <div class="field">
+                    <label for="dPresenceRange">Độ rõ chữ (Presence) <span id="dPresenceVal" class="val-badge">+1.5 dB</span></label>
+                    <input id="dPresenceRange" type="range" min="-6" max="8" step="0.5" value="1.5" />
+                  </div>
+                </div>
+
+                <div class="form-grid-2">
+                  <div class="field" style="margin-bottom:0;">
+                    <label for="dSpeedRange">Tốc độ nói <span id="dSpeedVal" class="val-badge">0.93x</span></label>
+                    <input id="dSpeedRange" type="range" min="0.80" max="1.25" step="0.01" value="0.93" />
+                  </div>
+                  <div class="field" style="margin-bottom:0;">
+                    <label for="dLufsSelect">Chuẩn âm lượng (Two-Pass)</label>
+                    <select id="dLufsSelect">
+                      <option value="-16">-16 LUFS (Podcast / Sách nói)</option>
+                      <option value="-14">-14 LUFS (YouTube / TikTok / Shorts)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- CỘT PHẢI: KỊCH BẢN + NGHE THỬ NGAY + LỆNH CLAUDE/GEMINI -->
+            <div>
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title"><span class="step-pill">TẦNG 1</span> Tạo &amp; Nghe Thử Trực Tiếp</h2>
+                  <div class="btn-row">
+                    <button id="insertGoldenBtn" class="btn btn-sm" type="button">Mẫu 6 thanh</button>
+                    <button id="insertStoryBtn" class="btn btn-sm" type="button">Tâm sự</button>
+                    <button id="insertTechBtn" class="btn btn-sm" type="button">Review</button>
+                  </div>
+                </div>
+
+                <div class="form-grid-2" style="margin-bottom:8px;">
+                  <div class="field" style="margin-bottom:0;">
+                    <label for="synthEngineSelect">Bộ máy đọc (TTS Engine)</label>
+                    <select id="synthEngineSelect">
+                      <option value="edge">Edge-TTS 0đ (Mọi máy, không cần Key)</option>
+                      <option value="gemini">Gemini 3.8 Flash TTS (Free Tier Key — Bắc/Trung/Nam)</option>
+                    </select>
+                  </div>
+                  <div id="geminiVoiceWrap" class="field" style="margin-bottom:0; display:none;">
+                    <label for="geminiVoiceSelect">Giọng Gemini 3.8 / Remix</label>
+                    <select id="geminiVoiceSelect">
+                      <option value="">Tự chọn theo giới tính</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div id="geminiVoiceDesignRow" class="gemini-voice-row" style="display:none;">
+                  <input id="geminiVoiceIdInput" type="text" placeholder="voice_... (tùy chọn — ID giọng cố định từ Voice Design / AI Studio)" />
+                  <button id="designGeminiVoiceBtn" class="btn btn-sm" type="button" title="Tạo giọng cố định (voice_...) bằng Gemini Voice Design / Remix">✨ Tạo ID Giọng</button>
+                </div>
+
+                <div class="tag-insert-bar">
+                  <span class="hint-text" style="margin:0;">Chèn thẻ nhịp thở:</span>
+                  <button id="insertShortPauseBtn" class="btn btn-xs" type="button">+ Nghỉ ngắn &lt;short pause&gt;</button>
+                  <button id="insertBreathBtn" class="btn btn-xs" type="button">+ Lấy hơi &lt;breath&gt;</button>
+                </div>
+
+                <div class="field">
+                  <textarea id="scriptInput" rows="4"></textarea>
+                </div>
+
+                <div class="btn-row">
+                  <button id="synthNowBtn" class="btn btn-primary" type="button">🎙️ Tạo &amp; Nghe Thử Ngay</button>
+                  <a id="synthDownloadLink" class="btn btn-accent download-Intercept" href="#" download="voice_preview.wav" style="display:none;">⬇️ Tải WAV</a>
+                </div>
+
+                <div id="synthResultBox" class="audio-result-box" style="display:none;">
+                  <div style="font-size:12.5px; color:var(--text-muted);" id="synthMetaLabel"></div>
+                  <audio id="synthAudioPlayer" controls></audio>
+                  <div class="btn-row" style="margin-top:8px;">
+                    <button id="promoteToPolishBtn" class="btn btn-sm" type="button">➡️ Đẩy sang Hậu kỳ (Tab 3)</button>
+                    <button id="promoteToBlendBtn" class="btn btn-sm" type="button">➡️ Đưa vào Xưởng Mẫu (Tab 2)</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title"><span class="step-pill">TẦNG 2</span> Cầu Nối Gói Pro Claude &amp; Gemini</h2>
+                </div>
+
+                <div class="sub-tabs">
+                  <button class="sub-tab-btn active" data-subtab="sub-onetime" type="button">⚡ Cài 1 Lần (Gem &amp; Project)</button>
+                  <button class="sub-tab-btn" data-subtab="sub-gemini" type="button">Google AI Studio</button>
+                  <button class="sub-tab-btn" data-subtab="sub-claude" type="button">Claude Pro</button>
+                  <button class="sub-tab-btn" data-subtab="sub-notebook" type="button">NotebookLM</button>
+                </div>
+
+                <div id="sub-onetime" class="sub-pane active">
+                  <div class="info-banner" style="margin-bottom:10px;">
+                    <strong>Mẹo tiết kiệm 80% thời gian:</strong> Cài cố định 1 Gem trên Gemini Pro (để quét mọi giọng mẫu) và 1 Project trên Claude Pro (để biên tập kịch bản cho kênh này). Từ lần sau không cần copy lệnh dài nữa!
+                  </div>
+                  <div class="field">
+                    <label>
+                      <span>1. Gemini Gem: "Quét DNA Giọng Mẫu" (cài 1 lần dùng mãi)</span>
+                      <button id="copyGemSetupBtn" class="btn btn-primary btn-sm" type="button">📋 Copy Gem</button>
+                    </label>
+                    <div id="gemSetupOutput" class="prompt-box" style="max-height:115px;"></div>
+                  </div>
+                  <div class="field">
+                    <label>
+                      <span>2. Claude Project: "Đạo Diễn Kịch Bản Kênh" (theo hồ sơ hiện tại)</span>
+                      <button id="copyProjectSetupBtn" class="btn btn-accent btn-sm" type="button">📋 Copy Project</button>
+                    </label>
+                    <div id="projectSetupOutput" class="prompt-box" style="max-height:115px;"></div>
+                  </div>
+                  <div class="btn-row">
+                    <button class="btn btn-sm pro-pop-btn" data-pro="gemini" type="button">✨ Mở Cửa Sổ Nhỏ Gemini Pro</button>
+                    <button class="btn btn-sm pro-pop-btn" data-pro="claude" type="button">💬 Mở Cửa Sổ Nhỏ Claude Pro</button>
+                  </div>
+                </div>
+
+                <div id="sub-gemini" class="sub-pane">
+                  <div class="field">
+                    <label>
+                      <span>Style Instructions (dán vào Google AI Studio)</span>
+                      <button id="copyGeminiStyleBtn" class="btn btn-primary btn-sm" type="button">📋 Copy Style</button>
+                    </label>
+                    <div id="geminiStyleOutput" class="prompt-box"></div>
+                  </div>
+                  <div class="field">
+                    <label>
+                      <span>Text cần đọc</span>
+                      <button id="copyGeminiTextBtn" class="btn btn-sm" type="button">📋 Copy Kịch Bản</button>
+                    </label>
+                    <div id="geminiScriptOutput" class="prompt-box" style="max-height:110px;"></div>
+                  </div>
+                  <div class="btn-row">
+                    <button id="copyGeminiAllBtn" class="btn btn-accent btn-sm" type="button">📋 Copy Trọn Bộ</button>
+                    <button class="btn btn-sm pro-pop-btn" data-pro="aistudio" type="button">Mở Google AI Studio ↗</button>
+                  </div>
+                </div>
+
+                <div id="sub-claude" class="sub-pane">
+                  <div class="field">
+                    <label>
+                      <span>Dán vào Claude Pro để làm mượt văn phong nói tiếng Việt</span>
+                      <button id="copyClaudeBtn" class="btn btn-primary btn-sm" type="button">📋 Copy Lệnh Claude</button>
+                    </label>
+                    <div id="claudePromptOutput" class="prompt-box" style="max-height:240px;"></div>
+                  </div>
+                  <button class="btn btn-sm pro-pop-btn" data-pro="claude" type="button">Mở Claude Pro ↗</button>
+                </div>
+
+                <div id="sub-notebook" class="sub-pane">
+                  <div class="field">
+                    <label>
+                      <span>Dán vào ô Customize Audio Overview trên NotebookLM Plus</span>
+                      <button id="copyNotebookBtn" class="btn btn-primary btn-sm" type="button">📋 Copy Lệnh NotebookLM</button>
+                    </label>
+                    <div id="notebookPromptOutput" class="prompt-box" style="max-height:220px;"></div>
+                  </div>
+                  <a class="btn btn-sm ext-link" href="https://notebooklm.google.com/" target="_blank" rel="noopener">Mở NotebookLM Plus ↗</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: MULTI-SAMPLE WORKSHOP + COLAB T4 GENERATOR -->
+        <section id="tab-blend" class="tab-panel">
+          <div class="studio-grid">
+            <div>
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title"><span class="step-pill">TẦNG 3</span> Nạp &amp; Lọc Giọng Mẫu (Chuẩn F5-TTS Việt)</h2>
+                  <button id="clearSourcesBtn" class="btn btn-danger btn-sm" type="button">Xóa hết</button>
+                </div>
+
+                <div id="blendDropzone" class="dropzone" tabindex="0">
+                  <strong>Kéo thả file giọng mẫu (.wav, .mp3, .m4a, .ogg) vào đây</strong>
+                  <p>Tự đo tần số F0 (Hz), lọc ồn FFT, cắt khoảng lặng chính xác và chuẩn hóa -16 LUFS.</p>
+                  <input id="blendFileInput" type="file" accept="audio/*" multiple hidden />
+                </div>
+
+                <div class="meter-wrap">
+                  <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:5px;">
+                    <span>Tổng thời lượng đoạn cắt: <strong id="totalDurationLabel">0.0s</strong></span>
+                    <span id="readinessLabel" style="color:var(--text-muted);">Khoảng vàng F5-TTS Zero-shot: 8s–15s</span>
+                  </div>
+                  <div class="meter-bar"><div id="durationMeterFill" class="meter-fill"></div></div>
+                </div>
+
+                <div class="check-row">
+                  <label class="check-label"><input id="trimSilenceCheck" type="checkbox" checked /> Tự cắt khoảng lặng thừa</label>
+                  <label class="check-label"><input id="blendDenoiseCheck" type="checkbox" checked /> Khử ồn nền FFT</label>
+                  <label class="check-label"><input id="blendLufsCheck" type="checkbox" checked /> Chuẩn hóa -16 LUFS</label>
+                </div>
+
+                <div class="btn-row">
+                  <button id="mergeExportBtn" class="btn btn-accent" type="button" disabled>⚡ Xuất Master WAV + Notebook F5-TTS Tiếng Việt</button>
+                </div>
+
+                <div id="masterResultBox" class="audio-result-box" style="display:none;">
+                  <div id="masterMetaLabel" style="font-size:12.5px; color:var(--accent); font-weight:600;"></div>
+                  <audio id="masterAudioPlayer" controls></audio>
+                  <div class="btn-row" style="margin-top:8px;">
+                    <a id="downloadMasterWavLink" class="btn btn-primary btn-sm download-Intercept" href="#" download="Master_Voice_Reference_24k.wav">⬇️ Tải Master WAV (24kHz)</a>
+                    <a id="downloadColabLink" class="btn btn-accent btn-sm download-Intercept" href="#" download="AI_Voice_Clone_Colab_T4.ipynb">📓 Tải Notebook Colab T4 (.ipynb)</a>
+                  </div>
+                </div>
+
+                <div id="sourceList" class="source-list"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title"><span class="step-pill">NHÂN BẢN 1:1</span> Lời Thoại Mẫu &amp; Colab GPU T4</h2>
+                </div>
+
+                <div class="info-banner">
+                  <strong>Chạy mượt trên mọi Laptop:</strong> Notebook sử dụng mô hình <code>hynt/F5-TTS-Vietnamese-ViVoice</code> chuẩn 6 thanh điệu tiếng Việt chạy miễn phí trên GPU T4 của Google Colab.
+                </div>
+
+                <div class="field">
+                  <label for="refTextInput">
+                    <span>Lời thoại chuẩn có trong file mẫu (<code>ref_text</code>)</span>
+                    <span class="hint-inline">Tự điền khi dán JSON từ Gemini Pro</span>
+                  </label>
+                  <textarea id="refTextInput" rows="3" placeholder="Điền nguyên văn câu nói trong file mẫu để giữ chuẩn 6 thanh điệu (nếu để trống, Colab sẽ tự nhận diện bằng Whisper tiếng Việt)."></textarea>
+                </div>
+
+                <div class="field">
+                  <label for="blendNotesInput">Mô tả chất giọng lai bạn muốn hướng tới</label>
+                  <input id="blendNotesInput" type="text" placeholder="VD: Lấy độ trầm của mẫu 1 pha với nhịp kể nhanh của mẫu 2..." />
+                </div>
+
+                <div class="field">
+                  <label>
+                    <span>Lệnh Phối Giọng (dùng cho Claude Pro / Voice Remixing — thanh Tỷ trọng % điều khiển ô này)</span>
+                    <button id="copyBlendPromptBtn" class="btn btn-primary btn-sm" type="button">📋 Copy Lệnh Phối</button>
+                  </label>
+                  <div id="blendPromptOutput" class="prompt-box" style="max-height:165px;"></div>
+                </div>
+
+                <div class="btn-row">
+                  <button id="quickColabBtn" class="btn btn-sm" type="button">📓 Tạo Nhanh File Colab T4 (.ipynb)</button>
+                  <button class="btn btn-sm pro-pop-btn" data-pro="colab" type="button">Mở Google Colab ↗</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: OFFLINE DSP POLISHER -->
+        <section id="tab-polish" class="tab-panel">
+          <div class="studio-grid">
+            <div>
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title"><span class="step-pill">HẬU KỲ</span> Biến File Giọng AI Thành Giọng Độc Bản</h2>
+                </div>
+
+                <div id="polishDropzone" class="dropzone" tabindex="0">
+                  <strong>Kéo thả 1 hoặc nhiều file .wav / .mp3 (từ Google AI Studio, Colab hoặc Tab 1) vào đây</strong>
+                  <p id="polishFileInfo">Chưa nạp file nào — 1 file để nghe so sánh A/B, từ 2 file trở lên để xử lý hàng loạt (.ZIP).</p>
+                  <input id="polishFileInput" type="file" accept="audio/*" multiple hidden />
+                </div>
+
+                <div id="polishPlayersBox" style="display:none; margin-top:14px;">
+                  <div class="audio-result-box">
+                    <div style="font-size:12.5px; font-weight:600; color:var(--text-muted);">Bản Gốc Chưa Chỉnh</div>
+                    <audio id="polishOriginalPlayer" controls></audio>
+                  </div>
+                  <div class="audio-result-box" id="polishOutputBox" style="display:none;">
+                    <div id="polishOutputMeta" style="font-size:12.5px; font-weight:600; color:var(--accent);"></div>
+                    <audio id="polishFinalPlayer" controls></audio>
+                    <div class="btn-row" style="margin-top:8px;">
+                      <a id="downloadPolishLink" class="btn btn-accent btn-sm download-Intercept" href="#" download="giong_doc_ban.wav">⬇️ Tải File WAV Độc Bản</a>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="polishBatchBox" class="audio-result-box" style="display:none; margin-top:14px;">
+                  <div class="card-header" style="margin-bottom:8px; padding-bottom:8px;">
+                    <strong id="polishBatchTitle" style="font-size:13px;">📦 Hàng đợi xử lý hàng loạt</strong>
+                    <button id="clearPolishBatchBtn" class="btn btn-danger btn-xs" type="button">Xóa danh sách</button>
+                  </div>
+                  <div id="polishBatchQueue" class="batch-list"></div>
+                  <div class="btn-row" style="margin-top:10px;">
+                    <button id="runBatchPolishBtn" class="btn btn-accent btn-sm" type="button">⚡ Xử Lý Hàng Loạt &amp; Tải Trọn Bộ (.ZIP)</button>
+                    <a id="downloadBatchZipLink" class="btn btn-primary btn-sm download-Intercept" href="#" download="AI_Voice_Studio_Batch_DocBan.zip" style="display:none;">📦 Tải File .ZIP Tổng Hợp</a>
+                  </div>
+                  <div id="polishBatchResults" class="batch-list" style="margin-top:10px;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title"><span class="step-pill">DSP</span> Uốn Khoang Họng &amp; EQ</h2>
+                  <div class="btn-row">
+                    <button id="syncDspFromDesignBtn" class="btn btn-primary btn-sm" type="button">🔄 Lấy DSP từ Tab 1 / Hồ sơ</button>
+                    <button id="resetPolishBtn" class="btn btn-sm" type="button">Mặc định</button>
+                  </div>
+                </div>
+
+                <div class="warn-banner">
+                  <strong>Mẹo giữ giọng tự nhiên:</strong> Giữ <em>Formant</em> và <em>Pitch</em> trong khoảng <code>-1.5 st</code> đến <code>+1.5 st</code>. Bấm <strong>Lấy DSP từ Tab 1 / Hồ sơ</strong> để đồng bộ chất giọng kênh trong 1 giây!
+                </div>
+
+                <div class="field">
+                  <label for="pFormantRange">Khoang họng (Formant Shift) <span id="pFormantVal" class="val-badge">-0.8 st</span></label>
+                  <input id="pFormantRange" type="range" min="-3.5" max="3.5" step="0.1" value="-0.8" />
+                  <div class="range-scale"><span>-3.5 (Họng lớn trầm)</span><span>0 (Gốc)</span><span>+3.5 (Họng thanh trẻ)</span></div>
+                </div>
+
+                <div class="field">
+                  <label for="pPitchRange">Cao độ (Pitch) <span id="pPitchVal" class="val-badge">-0.6 st</span></label>
+                  <input id="pPitchRange" type="range" min="-4" max="4" step="0.1" value="-0.6" />
+                </div>
+
+                <div class="field">
+                  <label for="pBassRange">Độ ấm ngực (Bass 135Hz) <span id="pBassVal" class="val-badge">+2.5 dB</span></label>
+                  <input id="pBassRange" type="range" min="-6" max="9" step="0.5" value="2.5" />
+                </div>
+
+                <div class="field">
+                  <label for="pPresenceRange">Độ sáng rõ chữ (Presence 3.4kHz) <span id="pPresenceVal" class="val-badge">+1.5 dB</span></label>
+                  <input id="pPresenceRange" type="range" min="-6" max="8" step="0.5" value="1.5" />
+                </div>
+
+                <div class="field">
+                  <label for="pSpeedRange">Tốc độ đọc <span id="pSpeedVal" class="val-badge">1.00x</span></label>
+                  <input id="pSpeedRange" type="range" min="0.80" max="1.25" step="0.01" value="1.00" />
+                </div>
+
+                <div class="check-row">
+                  <label class="check-label"><input id="pLowCutCheck" type="checkbox" checked /> Lọc ù nền &lt;80Hz</label>
+                  <label class="check-label"><input id="pDenoiseCheck" type="checkbox" /> Khử ồn nền FFT</label>
+                  <label class="check-label"><input id="pLufsCheck" type="checkbox" checked /> Chuẩn hóa LUFS (Two-Pass)</label>
+                </div>
+
+                <div class="field">
+                  <label for="pLufsTargetSelect">Đích âm lượng EBU R128</label>
+                  <select id="pLufsTargetSelect">
+                    <option value="-16">-16 LUFS (Podcast / Sách nói)</option>
+                    <option value="-14">-14 LUFS (YouTube / TikTok / Shorts)</option>
+                  </select>
+                </div>
+
+                <button id="runPolishBtn" class="btn btn-primary" type="button" disabled>✨ Xử Lý DSP &amp; Nghe So Sánh</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: PROFILES BANK -->
+        <section id="tab-profiles" class="tab-panel">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">🗂️ Tủ Hồ Sơ Giọng Cố Định (Mang sang mọi Laptop bằng JSON)</h2>
+              <div class="btn-row">
+                <button id="exportProfilesBtn" class="btn btn-sm" type="button">⬆️ Xuất JSON</button>
+                <label class="btn btn-sm" style="margin:0; cursor:pointer;">
+                  ⬇️ Nhập JSON
+                  <input id="importProfilesInput" type="file" accept=".json,application/json" hidden />
+                </label>
+              </div>
+            </div>
+            <div id="profilesGrid" class="profiles-grid"></div>
+          </div>
+        </section>
+      </main>
+
+      <!-- DOCKED / VS CODE SIDEBAR CHAT ASSISTANT -->
+      <aside id="chatDrawer" class="chat-drawer open" aria-label="Khung Chat Trợ Lý Giọng">
+        <div class="chat-header">
+          <div class="chat-title-wrap">
+            <strong>💬 Chat Đạo Diễn Giọng</strong>
+            <span id="chatModeBadge" class="mini-pill">0đ Pro Bridge</span>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-xs pro-pop-btn" data-pro="gemini" type="button" title="Mở cửa sổ nhỏ Gemini Pro">Gemini ↗</button>
+            <button class="btn btn-xs pro-pop-btn" data-pro="claude" type="button" title="Mở cửa sổ nhỏ Claude Pro">Claude ↗</button>
+            <button id="openFullStudioFromChatBtn" class="btn btn-xs" type="button" style="display:none;" title="Mở bảng Studio 4 Tab lớn trong VS Code">🎛️ Studio</button>
+            <button id="chatSettingsToggleBtn" class="btn btn-xs" type="button" title="Cài đặt Gem/Project &amp; API Key tùy chọn">⚙️</button>
+            <button id="closeChatBtn" class="btn btn-xs" type="button" title="Thu gọn khung chat">✕</button>
+          </div>
+        </div>
+
+        <div id="chatSettingsPanel" class="chat-settings-panel" style="display:none;">
+          <div class="field" style="margin-bottom:8px;">
+            <label>
+              <span>Gemini API Key miễn phí (tùy chọn — mở khóa Gemini 3.8 TTS &amp; Chat)</span>
+              <span id="apiKeyStatusLabel" class="hint-inline">Chưa cài (đang dùng 0đ Pro)</span>
+            </label>
+            <div style="display:flex; gap:6px;">
+              <input id="chatApiKeyInput" type="password" placeholder="AIza... (bỏ trống nếu chỉ dùng web Claude/Gemini Pro)" />
+              <button id="saveApiKeyBtn" class="btn btn-primary btn-sm" type="button">Lưu</button>
+            </div>
+          </div>
+          <div class="form-grid-2" style="margin-bottom:8px;">
+            <div class="field" style="margin-bottom:0;">
+              <label for="chatModelSelect">Model Chat / Quét mẫu</label>
+              <select id="chatModelSelect">
+                <option value="gemini-4-hydrogen">gemini-4-hydrogen (Cân bằng)</option>
+                <option value="gemini-4-argon">gemini-4-argon (Nhanh)</option>
+                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Siêu nhẹ)</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="chatTtsModelSelect">Model Đọc (TTS)</label>
+              <select id="chatTtsModelSelect">
+                <option value="gemini-3.8-flash-tts">gemini-3.8-flash-tts (Chuẩn Studio)</option>
+                <option value="gemini-3.8-flash-lite-tts">gemini-3.8-flash-lite-tts (Tốc độ cao)</option>
+              </select>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="chatCopyGemBtn" class="btn btn-xs" type="button">📋 Copy Gemini Gem</button>
+            <button id="chatCopyProjectBtn" class="btn btn-xs" type="button">📋 Copy Claude Project</button>
+            <button id="clearApiKeyBtn" class="btn btn-danger btn-xs" type="button">Xóa Key</button>
+          </div>
+        </div>
+
+        <div class="chat-quick-chips">
+          <button id="chipScanSample" class="chip-btn" type="button">🧬 Quét file mẫu</button>
+          <button id="chipCopyDnaPrompt" class="chip-btn" type="button">📋 Lệnh Gemini</button>
+          <button id="chipClaudeScript" class="chip-btn" type="button">✍️ Lệnh Claude</button>
+          <button id="chipPreviewNow" class="chip-btn" type="button">🎙️ Đọc thử ngay</button>
+        </div>
+
+        <div id="chatMessages" class="chat-messages"></div>
+
+        <div id="chatAttachBar" class="chat-attach-bar" style="display:none;">
+          <span id="chatAttachName"></span>
+          <button id="chatRemoveAttachBtn" class="btn btn-xs btn-danger" type="button">✕</button>
+        </div>
+
+        <div class="chat-composer">
+          <button id="chatAttachBtn" class="btn btn-sm" type="button" title="Đính kèm file giọng mẫu (.wav, .mp3)">📎</button>
+          <input id="chatFileInput" type="file" accept="audio/*" hidden />
+          <textarea id="chatInput" rows="2" placeholder="Gõ 'trầm ấm hơn', 'đọc thử: Xin chào...', hoặc dán JSON từ Gemini Pro..."></textarea>
+          <button id="chatSendBtn" class="btn btn-primary btn-sm" type="button">Gửi</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="presets.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

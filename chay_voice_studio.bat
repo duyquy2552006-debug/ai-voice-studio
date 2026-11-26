@@ -1,0 +1,95 @@
+@echo off
+setlocal EnableExtensions EnableDelayedExpansion
+cd /d "%~dp0"
+
+if exist "%~dp0bin" (
+    set "PATH=%~dp0bin;%PATH%"
+)
+
+set "VENV_PY=.venv\Scripts\python.exe"
+
+if exist "%VENV_PY%" (
+    "%VENV_PY%" -c "import sys" >nul 2>&1
+    if errorlevel 1 (
+        echo [AI Voice Studio] .venv khong tuong thich voi may nay, dang tao lai...
+        rmdir /s /q ".venv"
+    )
+)
+
+if not exist "%VENV_PY%" (
+    echo [AI Voice Studio] Dang tim Python 3 hop le tren may...
+    set "BASE_PY="
+    set "BASE_ARGS="
+
+    py -3 -c "import venv" >nul 2>&1
+    if not errorlevel 1 (
+        set "BASE_PY=py"
+        set "BASE_ARGS=-3"
+    )
+
+    if not defined BASE_PY (
+        python -c "import sys, venv; sys.exit(0 if sys.version_info[0] >= 3 else 1)" >nul 2>&1
+        if not errorlevel 1 (
+            set "BASE_PY=python"
+        )
+    )
+
+    if not defined BASE_PY (
+        for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*" "%LOCALAPPDATA%\Python\pythoncore-*") do (
+            if not defined BASE_PY (
+                if exist "%%~fD\python.exe" (
+                    "%%~fD\python.exe" -c "import venv" >nul 2>&1
+                    if not errorlevel 1 set "BASE_PY=%%~fD\python.exe"
+                )
+            )
+        )
+    )
+
+    if not defined BASE_PY (
+        echo.
+        echo [LOI] Khong tim thay Python 3 hop le tren may nay!
+        echo Hay cai Python 3.10+ tu https://www.python.org/downloads/
+        echo hoac chay: winget install Python.Python.3.12
+        echo.
+        pause
+        exit /b 1
+    )
+
+    echo [AI Voice Studio] Dang tao moi truong .venv bang !BASE_PY! !BASE_ARGS!...
+    if defined BASE_ARGS (
+        "!BASE_PY!" !BASE_ARGS! -m venv .venv
+    ) else (
+        "!BASE_PY!" -m venv .venv
+    )
+    if errorlevel 1 (
+        echo [LOI] Khong tao duoc .venv.
+        pause
+        exit /b 1
+    )
+)
+
+"%VENV_PY%" -c "import fastapi, uvicorn, edge_tts, httpx" >nul 2>&1
+if errorlevel 1 (
+    echo [AI Voice Studio] Dang cai dat cac thu vien can thiet...
+    "%VENV_PY%" -m pip install --upgrade pip >nul 2>&1
+    "%VENV_PY%" -m pip install -r requirements.txt
+    if errorlevel 1 (
+        echo [LOI] Cai thu vien that bai. Kiem tra ket noi mang hoac Python version.
+        pause
+        exit /b 1
+    )
+)
+
+where ffmpeg >nul 2>&1
+if errorlevel 1 (
+    echo [CANH BAO] May chua co ffmpeg trong PATH hoac thu muc .\bin\
+    echo Ban co the cai nhanh bang lenh: winget install Gyan.FFmpeg
+    echo Hoac chep ffmpeg.exe va ffprobe.exe vao thu muc "%~dp0bin\"
+)
+
+powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object { $_.CommandLine -like '*server:app*8765*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1
+
+echo [AI Voice Studio] Dang khoi dong tai http://127.0.0.1:8765 ...
+start "" cmd /c "timeout /t 2 /nobreak >nul && start http://127.0.0.1:8765"
+"%VENV_PY%" -m uvicorn server:app --host 127.0.0.1 --port 8765
+pause
