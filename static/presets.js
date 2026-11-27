@@ -445,6 +445,7 @@
             speed: Number(clampNum(rd.speed, 0.8, 1.25, autoD.speed).toFixed(2)),
             low_cut: true,
             denoise: Boolean(rd.denoise),
+            deess: Boolean(rd.deess),
             normalize_lufs: true,
             target_lufs: Number(clampNum(rd.target_lufs, -23.0, -12.0, autoD.target_lufs).toFixed(1))
           }

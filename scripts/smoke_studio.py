@@ -163,8 +163,17 @@ def main() -> int:
                               {"text": "Xin chào, đây là bài kiểm tra.", "engine": engine})
             if code != 200:
                 return False, f"{code} {raw.decode('utf-8', 'replace')[:160]}"
-            outputs.append(json.loads(raw)["filename"])
-            return True, "200"
+            body = json.loads(raw)
+            outputs.append(body["filename"])
+            # _synth_payload luôn có đủ khóa (giá trị mặc định) → kiểm giá trị thật từ engine.
+            bad = [k for k, ok in (
+                ("elapsed_sec", isinstance(body.get("elapsed_sec"), (int, float))),
+                ("normalized_text", bool(body.get("normalized_text"))),
+                ("warnings", isinstance(body.get("warnings"), list)),
+            ) if not ok]
+            if bad:
+                return False, f"200 nhưng sai/thiếu giá trị {bad}"
+            return True, f"200 xử lý {body['elapsed_sec']}s"
         return flow
 
     try:

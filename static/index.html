@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Voice Studio v2 — Thiết Kế, Giải Mã Giọng Mẫu &amp; Khung Chat VS Code</title>
+  <title>AI Voice Studio v2.1 — Thiết Kế, Giải Mã Giọng Mẫu &amp; Khung Chat VS Code</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -12,7 +12,7 @@
       <div class="brand">
         <div class="brand-icon">🎙️</div>
         <div>
-          <h1>AI Voice Studio v2 (Đa Laptop + VS Code Chat)</h1>
+          <h1>AI Voice Studio v2.1 (Đa Laptop + VS Code Chat)</h1>
           <p>Quét DNA Giọng Mẫu (Gemini Pro) + Biên Kịch (Claude Pro) + Rubberband DSP + F5-TTS Tiếng Việt</p>
         </div>
       </div>
@@ -212,6 +212,7 @@
                       <option value="-16">-16 LUFS (Podcast / Sách nói)</option>
                       <option value="-14">-14 LUFS (YouTube / TikTok / Shorts)</option>
                     </select>
+                    <label class="check-label" style="margin-top:6px;"><input id="dDeessCheck" type="checkbox" /> Khử xì (De-esser)</label>
                   </div>
                 </div>
               </div>
@@ -267,7 +268,12 @@
 
                 <div id="synthResultBox" class="audio-result-box" style="display:none;">
                   <div style="font-size:12.5px; color:var(--text-muted);" id="synthMetaLabel"></div>
+                  <div id="synthWarnBox" class="warn-banner" style="display:none;"></div>
                   <audio id="synthAudioPlayer" controls></audio>
+                  <details id="synthNormalizedBox" class="normalized-box">
+                    <summary>Văn bản sau chuẩn hóa (số, viết tắt → chữ)</summary>
+                    <pre id="synthNormalizedText"></pre>
+                  </details>
                   <div class="btn-row" style="margin-top:8px;">
                     <button id="promoteToPolishBtn" class="btn btn-sm" type="button">➡️ Đẩy sang Hậu kỳ (Tab 3)</button>
                     <button id="promoteToBlendBtn" class="btn btn-sm" type="button">➡️ Đưa vào Xưởng Mẫu (Tab 2)</button>
@@ -532,6 +538,7 @@
                 <div class="check-row">
                   <label class="check-label"><input id="pLowCutCheck" type="checkbox" checked /> Lọc ù nền &lt;80Hz</label>
                   <label class="check-label"><input id="pDenoiseCheck" type="checkbox" /> Khử ồn nền FFT</label>
+                  <label class="check-label"><input id="pDeessCheck" type="checkbox" /> Khử xì (De-esser)</label>
                   <label class="check-label"><input id="pLufsCheck" type="checkbox" checked /> Chuẩn hóa LUFS (Two-Pass)</label>
                 </div>
 
