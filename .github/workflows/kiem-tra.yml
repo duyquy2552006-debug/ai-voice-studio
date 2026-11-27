@@ -1,0 +1,46 @@
+# /kiem-tra trên GitHub: chạy scripts/kiem_tra.py cho mọi PR và mỗi lần main thay đổi.
+# Cùng một lệnh với laptop; trên CI (biến CI=true) thiếu kiểm tra V8 bị tính là KHÔNG ĐẠT.
+name: kiem-tra
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kiem-tra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kiem-tra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.10: bản thấp nhất code hỗ trợ (laptop cũ) · 3.14: bản đang dùng trong .venv
+        python-version: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Cài ffmpeg (gói Ubuntu có sẵn bộ lọc rubberband)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends ffmpeg
+          ffmpeg -hide_banner -filters | grep -E "rubberband|deesser|alimiter" || true
+
+      - name: Cài thư viện Python
+        run: python -m pip install -r requirements.txt
+
+      - name: Kiểm tra (scripts/kiem_tra.py)
+        run: python scripts/kiem_tra.py

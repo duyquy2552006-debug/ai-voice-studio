@@ -342,6 +342,14 @@ def test_server_synthesize_payload() -> None:
     assert defaults["deess"] is False and defaults["low_cut"] is True and defaults["normalize_lufs"] is True
 
 
+def _find_js_runtime() -> str | None:
+    """JS engine for the V8 syntax check: VS Code's Electron (Windows laptops), else `node` (CI, Linux/macOS)."""
+    code_exe = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Microsoft VS Code" / "Code.exe"
+    if code_exe.is_file():
+        return str(code_exe)
+    return shutil.which("node")
+
+
 def test_frontend_and_vsix_integrity() -> None:
     html_text = (ROOT_DIR / "static" / "index.html").read_text(encoding="utf-8")
     app_js = (ROOT_DIR / "static" / "app.js").read_text(encoding="utf-8")
@@ -367,8 +375,8 @@ def test_frontend_and_vsix_integrity() -> None:
         pkg = json.loads(zf.read("extension/package.json").decode("utf-8"))
         assert pkg["version"] == "2.1.0"
 
-    code_exe = Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Microsoft VS Code" / "Code.exe"
-    if code_exe.is_file():
+    js_runtime = _find_js_runtime()
+    if js_runtime:
         tmp_dir = Path(tempfile.mkdtemp(prefix="avs_v8_"))
         try:
             out_file = tmp_dir / "v8_result.txt"
@@ -384,7 +392,7 @@ def test_frontend_and_vsix_integrity() -> None:
                 f"fs.writeFileSync({json.dumps(str(out_file))},'V8_SYNTAX_OK');"
             )
             env = {**os.environ, "ELECTRON_RUN_AS_NODE": "1"}
-            proc = subprocess.run([str(code_exe), "-e", checker], env=env, capture_output=True, text=True, check=False, timeout=15)
+            proc = subprocess.run([js_runtime, "-e", checker], env=env, capture_output=True, text=True, check=False, timeout=15)
             assert proc.returncode == 0, f"V8 syntax check failed: {proc.stderr}"
             assert out_file.exists() and out_file.read_text(encoding="utf-8") == "V8_SYNTAX_OK"
             print("V8_SYNTAX_OK")
