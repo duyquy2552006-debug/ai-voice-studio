@@ -304,9 +304,16 @@
       speed: Number($("dSpeedRange").value),
       low_cut: true,
       denoise: false,
+      deess: $("dDeessCheck").checked,
       normalize_lufs: true,
       target_lufs: Number($("dLufsSelect") ? $("dLufsSelect").value : -16)
     };
+  }
+
+  // Output-finishing choices that auto DSP (computed from the Form) must not overwrite.
+  function readFinishingDsp() {
+    const d = readDesignDsp();
+    return { deess: d.deess, target_lufs: d.target_lufs };
   }
 
   function writeDesignDsp(d) {
@@ -319,6 +326,7 @@
     if ($("dLufsSelect")) {
       $("dLufsSelect").value = String(Math.round(Number(d.target_lufs ?? -16)) === -14 ? -14 : -16);
     }
+    $("dDeessCheck").checked = Boolean(d.deess);
     updateDesignDspBadges();
   }
 
@@ -359,12 +367,12 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ form })
         });
-        writeDesignDsp(suggested);
+        writeDesignDsp(Object.assign({}, suggested, readFinishingDsp()));
         broadcastStateSnapshot();
         return;
       } catch (e) {}
     }
-    writeDesignDsp(Presets.computeLocalAutoDsp(form));
+    writeDesignDsp(Object.assign({}, Presets.computeLocalAutoDsp(form), readFinishingDsp()));
     broadcastStateSnapshot();
   }
 
@@ -522,11 +530,10 @@
       });
     });
 
-    if ($("dLufsSelect")) {
-      $("dLufsSelect").addEventListener("change", function () {
-        broadcastStateSnapshot();
-      });
-    }
+    // Finishing controls: no need to turn off auto DSP, which keeps them (readFinishingDsp).
+    ["dLufsSelect", "dDeessCheck"].forEach(function (id) {
+      $(id).addEventListener("change", broadcastStateSnapshot);
+    });
 
     if ($("synthEngineSelect")) {
       $("synthEngineSelect").addEventListener("change", function () {
@@ -651,14 +658,21 @@
         const player = $("synthAudioPlayer");
         player.src = res.audio_url + "?t=" + Date.now();
         const lufsText = res.target_lufs ? `${res.target_lufs} LUFS (${res.loudnorm_mode || "two-pass"})` : "Raw";
+        const modelText = res.engine === "gemini" && res.tts_model ? ` • ${res.tts_model}` : "";
+        const elapsedText = res.elapsed_sec != null ? ` • xử lý ${res.elapsed_sec}s` : "";
         $("synthMetaLabel").textContent =
-          `Thành phẩm (${res.duration_sec}s • ${res.chunks_count || 1} đoạn) • Engine: ${res.engine || "edge"} (${res.base_voice}) • ${res.dsp_mode} • ${lufsText}`;
+          `Thành phẩm (${res.duration_sec}s • ${res.chunks_count || 1} đoạn) • Engine: ${res.engine || "edge"} (${res.base_voice})${modelText} • ${res.dsp_mode} • ${lufsText}${elapsedText}`;
+        const warnings = res.warnings || [];
+        $("synthWarnBox").textContent = warnings.length ? "⚠️ " + warnings.join(" · ") : "";
+        $("synthWarnBox").style.display = warnings.length ? "block" : "none";
+        $("synthNormalizedText").textContent = res.normalized_text || "";
+        $("synthNormalizedBox").style.display = res.normalized_text ? "block" : "none";
         $("synthResultBox").style.display = "block";
         $("synthDownloadLink").href = res.audio_url;
         $("synthDownloadLink").download = (form.voiceName || "voice_preview").replace(/\s+/g, "_") + ".wav";
         $("synthDownloadLink").style.display = "inline-flex";
         player.play().catch(() => {});
-        showToast("Tạo giọng nghe thử thành công!");
+        showToast(warnings.length ? "⚠️ " + warnings.join(" · ") : "Tạo giọng nghe thử thành công!");
       } catch (err) {
         showToast(err.message);
       } finally {
@@ -1015,6 +1029,7 @@
       speed: Number($("pSpeedRange").value),
       low_cut: $("pLowCutCheck").checked,
       denoise: $("pDenoiseCheck").checked,
+      deess: $("pDeessCheck").checked,
       normalize_lufs: $("pLufsCheck").checked,
       target_lufs: Number($("pLufsTargetSelect") ? $("pLufsTargetSelect").value : -16)
     };
@@ -1029,6 +1044,7 @@
     $("pSpeedRange").value = d.speed ?? 1.0;
     if (d.low_cut !== undefined) $("pLowCutCheck").checked = Boolean(d.low_cut);
     if (d.denoise !== undefined) $("pDenoiseCheck").checked = Boolean(d.denoise);
+    if (d.deess !== undefined) $("pDeessCheck").checked = Boolean(d.deess);
     if (d.normalize_lufs !== undefined) $("pLufsCheck").checked = Boolean(d.normalize_lufs);
     if ($("pLufsTargetSelect")) {
       $("pLufsTargetSelect").value = String(Math.round(Number(d.target_lufs ?? -16)) === -14 ? -14 : -16);

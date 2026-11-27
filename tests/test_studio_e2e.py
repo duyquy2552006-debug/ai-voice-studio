@@ -306,6 +306,42 @@ def test_server_routes_e2e() -> None:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+def test_server_synthesize_payload() -> None:
+    fake_res = {
+        "filename": "voice_fake.wav",
+        "output_path": "unused",
+        "duration_sec": 1.5,
+        "elapsed_sec": 0.42,
+        "base_voice": "Kore",
+        "tts_model": "gemini-3.8-flash-tts",
+        "dsp_mode": "rubberband",
+        "loudnorm_mode": "two-pass",
+        "target_lufs": -16.0,
+        "chunks_count": 1,
+        "engine": "gemini",
+        "normalized_text": "Giảm hai mươi phần trăm <short pause> nhé.",
+        "warnings": ["Style prompt quá dài, đã cắt."],
+    }
+
+    async def fake_synth(**kwargs: Any) -> dict[str, Any]:
+        return dict(fake_res)
+
+    with patch.object(server.tts_engine, "synthesize_with_dsp", fake_synth):
+        out = _drive_coro(server.synthesize(server.SynthesizeRequest(text="Giảm 20% nhé.", engine="gemini")))
+    assert out["audio_url"] == "/media/outputs/voice_fake.wav"
+    for key in ("elapsed_sec", "tts_model", "normalized_text", "warnings", "engine", "chunks_count"):
+        assert out[key] == fake_res[key], key
+
+    # Missing optional keys from an older engine must not break the response.
+    minimal = {"filename": "v.wav", "duration_sec": 1.0, "base_voice": "vi-VN-NamMinhNeural"}
+    payload = server._synth_payload(minimal, "edge")
+    assert payload["warnings"] == [] and payload["normalized_text"] == "" and payload["engine"] == "edge"
+
+    assert server._normalize_voice_dna({"dsp": {"deess": True}})["dsp"]["deess"] is True
+    defaults = server._normalize_voice_dna({})["dsp"]
+    assert defaults["deess"] is False and defaults["low_cut"] is True and defaults["normalize_lufs"] is True
+
+
 def test_frontend_and_vsix_integrity() -> None:
     html_text = (ROOT_DIR / "static" / "index.html").read_text(encoding="utf-8")
     app_js = (ROOT_DIR / "static" / "app.js").read_text(encoding="utf-8")
@@ -314,6 +350,12 @@ def test_frontend_and_vsix_integrity() -> None:
     app_dom_refs = set(re.findall(r'\$\("([^"]+)"\)', app_js))
     missing_ids = sorted(app_dom_refs - html_ids)
     assert not missing_ids, f"Missing DOM IDs in index.html: {missing_ids}"
+
+    # The app title must follow the extension version (bump both together).
+    src_version = json.loads((ROOT_DIR / "vscode-voice-studio" / "package.json").read_text(encoding="utf-8"))["version"]
+    short_version = "v" + ".".join(src_version.split(".")[:2])
+    title = re.search(r"<title>(.*?)</title>", html_text).group(1)
+    assert short_version in title, f"{short_version} missing from <title>: {title}"
 
     vsix_path = ROOT_DIR / "ai-voice-studio-vscode.vsix"
     assert vsix_path.exists()
@@ -726,6 +768,7 @@ def main() -> None:
     test_audio_core_quality_upgrades()
     test_dsp_pipeline()
     test_server_routes_e2e()
+    test_server_synthesize_payload()
     test_frontend_and_vsix_integrity()
     print("ALL TESTS PASSED")
 

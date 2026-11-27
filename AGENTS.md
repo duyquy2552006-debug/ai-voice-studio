@@ -19,7 +19,7 @@
 - **Lõi âm thanh chỉ Gemini sửa:** `dsp.py`, `tts_engine.py`, `vi_text.py`, test lõi (`test_vi_text`, `test_dsp_pipeline`, `test_audio_core_*`). Claude được **đọc** lõi để tích hợp, không sửa bằng bất kỳ cách nào (deny `Edit` trong `.claude/settings.json` + không dùng shell). Gemini không sửa phần còn lại (xem `GEMINI.md`).
 - **Gemini chỉ làm âm thanh:** sửa code + test lõi, commit/push code đó, ghi file kế hoạch của chính task lõi. **Mọi việc khác là của Claude**, kể cả trên nhánh của Gemini: cập nhật `docs/plans/README.md`/lộ trình, merge `main` vào nhánh, giải xung đột tài liệu, review, merge PR. Xung đột nằm *trong file lõi* → trả lại Gemini.
 - **Giao việc qua cột "Người làm"** (Claude ghi): việc của Claude cần đổi lõi → dòng `Gemini`, kèm đầu vào/đầu ra mong muốn và các ca test cụ thể, rồi báo người dùng chuyển Antigravity. Gemini thêm tính năng lõi cần API/UI → Gemini chỉ ghi vào **mô tả PR**, Claude chép thành dòng `Claude`.
-- **Review chéo:** PR lõi của Gemini → Claude chạy `/code-review` (chỉ báo lỗi, không sửa) → Gemini sửa → người dùng bảo "merge" → Claude merge.
+- **Review chéo:** PR lõi của Gemini → Claude chạy `/code-review` (chỉ báo lỗi, không sửa) và đăng kết quả lên PR bằng `gh pr comment` (Gemini không đọc được chat của Claude) → Gemini sửa → người dùng bảo "merge" → Claude merge.
 - **Không chạy song song:** một thư mục, một tác tử tại một thời điểm. Trước khi chuyển tác tử, cây phải sạch (đã commit/PR).
 
 ## Kiểm chứng (bắt buộc sau mọi lần sửa code) — mỗi lớp 1 lệnh, chỉ đọc dòng kết quả
@@ -47,7 +47,7 @@
 - **Merge (có remote `origin`):** `git merge origin/main` vào nhánh (không rebase vì cần force-push, bị chặn) → chạy lại `/kiem-tra` → `gh pr create` (tiêu đề Conventional tiếng Việt, vì nó thành commit squash) → `/code-review` → `gh pr merge --squash --delete-branch` → `git switch main && git pull --ff-only` → kế hoạch `Xong #PR`. Chưa có remote: `git merge --squash <nhánh>` rồi commit.
 - **Deny rule** (`.claude/settings.json`): chặn các dạng thường gặp của `push --force`/`-f`, `reset --hard`, `git clean` (kể cả cờ đặt sau, `git -C`), và mọi lệnh shell/Read nhắc tới `chat_config.json`. Đây là lưới an toàn khớp theo mẫu, không phải rào tuyệt đối: dù rule không bắt được thì vẫn **không** làm các việc đó. Ngoài ra không `checkout -- <file>` hay xóa nhánh chưa merge khi chưa hỏi; không đọc/in API key bằng script.
 - **Definition of Done:** `/kiem-tra` đạt; task đổi hành vi ở `server.py`/`dsp.py`/`tts_engine.py`/`static/` thêm `/verify`. Test đỏ → sửa, hoặc báo nguyên văn lỗi; không được báo "xong".
-- **Phiên bản:** `2.1.0` hard-code ở `vscode-voice-studio/package.json` và assert trong `tests/test_studio_e2e.py` — bump phải sửa đồng bộ cả hai + tiêu đề file này.
+- **Phiên bản:** `2.1.0` hard-code ở `vscode-voice-studio/package.json` và assert trong `tests/test_studio_e2e.py`; `<title>` của `static/index.html` phải chứa `v2.1` (test tự kiểm) — bump phải sửa đồng bộ cả ba + tiêu đề file này.
 - **Artifact không commit:** `*.vsix`, `vscode-voice-studio/studio_root.json` (do `build_vsix.py` sinh, chứa đường dẫn máy).
 - **Báo cáo cuối task (tiếng Việt):** đã đổi gì (link file) · lệnh kiểm chứng đã chạy + output thật · việc còn lại/rủi ro.
 - **Tài liệu liên quan:** `docs/LAM_VIEC_VOI_CLAUDE.md` (cheat sheet người dùng), `docs/SAN_XUAT_GIONG.md` (quy trình sản xuất giọng).

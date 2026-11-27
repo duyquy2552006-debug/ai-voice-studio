@@ -163,8 +163,12 @@ def main() -> int:
                               {"text": "Xin chào, đây là bài kiểm tra.", "engine": engine})
             if code != 200:
                 return False, f"{code} {raw.decode('utf-8', 'replace')[:160]}"
-            outputs.append(json.loads(raw)["filename"])
-            return True, "200"
+            body = json.loads(raw)
+            outputs.append(body["filename"])
+            missing = [k for k in ("warnings", "normalized_text", "elapsed_sec") if k not in body]
+            if missing:
+                return False, f"200 nhưng thiếu khóa {missing}"
+            return True, f"200 xử lý {body['elapsed_sec']}s"
         return flow
 
     try:

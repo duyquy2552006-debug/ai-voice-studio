@@ -251,6 +251,29 @@ def _clamp(val: Any, lo: float, hi: float, default: float) -> float:
     return max(lo, min(hi, num))
 
 
+# On/off DSP switches understood by dsp.apply_vocal_dsp, with their defaults.
+_DSP_BOOL_DEFAULTS: dict[str, bool] = {"low_cut": True, "denoise": False, "deess": False, "normalize_lufs": True}
+
+
+def _synth_payload(res: dict[str, Any], engine: str) -> dict[str, Any]:
+    """Single place that turns a tts_engine.synthesize_with_dsp result into the public API response."""
+    return {
+        "audio_url": f"/media/outputs/{res['filename']}",
+        "filename": res["filename"],
+        "duration_sec": res["duration_sec"],
+        "elapsed_sec": res.get("elapsed_sec"),
+        "base_voice": res["base_voice"],
+        "tts_model": res.get("tts_model"),
+        "dsp_mode": res.get("dsp_mode", "rubberband"),
+        "loudnorm_mode": res.get("loudnorm_mode", "two-pass"),
+        "target_lufs": res.get("target_lufs", -16.0),
+        "chunks_count": res.get("chunks_count", 1),
+        "engine": res.get("engine", engine),
+        "normalized_text": res.get("normalized_text", ""),
+        "warnings": list(res.get("warnings") or []),
+    }
+
+
 def _normalize_voice_dna(raw: dict[str, Any]) -> dict[str, Any]:
     """Normalize parsed Voice DNA JSON into safe Voice Studio form + DSP + ref_text payload."""
     gender = str(raw.get("gender") or "male").lower()
@@ -293,9 +316,7 @@ def _normalize_voice_dna(raw: dict[str, Any]) -> dict[str, Any]:
         "bass_db": round(_clamp(raw_dsp.get("bass_db"), -6.0, 9.0, auto_defaults["bass_db"]), 1),
         "presence_db": round(_clamp(raw_dsp.get("presence_db"), -6.0, 8.0, auto_defaults["presence_db"]), 1),
         "speed": round(_clamp(raw_dsp.get("speed"), 0.80, 1.25, auto_defaults["speed"]), 2),
-        "low_cut": bool(raw_dsp.get("low_cut", True)),
-        "denoise": bool(raw_dsp.get("denoise", False)),
-        "normalize_lufs": bool(raw_dsp.get("normalize_lufs", True)),
+        **{key: bool(raw_dsp.get(key, default)) for key, default in _DSP_BOOL_DEFAULTS.items()},
         "target_lufs": round(_clamp(raw_dsp.get("target_lufs"), -23.0, -12.0, auto_defaults.get("target_lufs", -16.0)), 1),
     }
 
@@ -733,17 +754,7 @@ async def synthesize(req: SynthesizeRequest) -> dict[str, Any]:
             style_prompt=req.style_prompt,
             region=req.region,
         )
-        return {
-            "audio_url": f"/media/outputs/{res['filename']}",
-            "filename": res["filename"],
-            "duration_sec": res["duration_sec"],
-            "base_voice": res["base_voice"],
-            "dsp_mode": res.get("dsp_mode", "rubberband"),
-            "loudnorm_mode": res.get("loudnorm_mode", "two-pass"),
-            "target_lufs": res.get("target_lufs", -16.0),
-            "chunks_count": res.get("chunks_count", 1),
-            "engine": res.get("engine", req.engine),
-        }
+        return _synth_payload(res, req.engine)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -1125,14 +1136,7 @@ async def chat_message(req: ChatMessageRequest) -> dict[str, Any]:
                     style_prompt=str(updated_state.get("customStylePrompt") or ""),
                     region=str(updated_state.get("region") or "north"),
                 )
-                audio_info = {
-                    "audio_url": f"/media/outputs/{res['filename']}",
-                    "filename": res["filename"],
-                    "duration_sec": res["duration_sec"],
-                    "base_voice": res["base_voice"],
-                    "dsp_mode": res.get("dsp_mode", "rubberband"),
-                    "engine": res.get("engine", use_engine),
-                }
+                audio_info = _synth_payload(res, use_engine)
             except (ValueError, RuntimeError) as exc:
                 return {
                     "reply": f"Đã cập nhật thông số ({', '.join(changes) or 'theo yêu cầu'}), nhưng không phát thử được: {exc}",
@@ -1143,6 +1147,8 @@ async def chat_message(req: ChatMessageRequest) -> dict[str, Any]:
         reply_text = f"Đã áp dụng: {change_summary}."
         if audio_info:
             reply_text += f" Đã tạo file nghe thử ({audio_info['duration_sec']}s • {audio_info['engine']}) ngay bên dưới:"
+            if audio_info["warnings"]:
+                reply_text += " ⚠️ " + " · ".join(audio_info["warnings"])
         return {
             "reply": reply_text,
             "audio": audio_info,
