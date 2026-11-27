@@ -33,13 +33,15 @@ NGUONG_CLEAR = 100_000
 TAIL = 30
 
 
-def _run(args: list[str], timeout: int | None = None) -> tuple[int, str]:
+def _run(args: list[str], timeout: int | None = None, chi_stdout: bool = False) -> tuple[int, str]:
+    """chi_stdout=True cho truy vấn `gh --jq`: gh có thể in `hint:` ra stderr làm hỏng giá trị."""
     try:
         p = subprocess.run(args, cwd=ROOT, capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired:
         return 124, f"timeout sau {timeout}s: {' '.join(args)}"
-    return p.returncode, ((p.stdout or "") + (p.stderr or "")).strip()
+    out = p.stdout or ""
+    return p.returncode, (out if chi_stdout else out + (p.stderr or "")).strip()
 
 
 def _tail(text: str) -> str:
@@ -50,8 +52,8 @@ class Dung(Exception):
     """Dừng có kiểm soát: in thông báo, mã thoát 1."""
 
 
-def _must(args: list[str], buoc: str, timeout: int | None = None) -> str:
-    code, out = _run(args, timeout)
+def _must(args: list[str], buoc: str, timeout: int | None = None, chi_stdout: bool = False) -> str:
+    code, out = _run(args, timeout, chi_stdout)
     if code != 0:
         raise Dung(f"- {buoc}: LOI (ma {code})\n{_tail(out)}")
     return out
@@ -115,7 +117,7 @@ def _branch_sach() -> str:
 def _so_pr_hien_tai() -> int | None:
     """PR đang OPEN của nhánh hiện tại (gh pr view trả cả PR đã đóng/merge → phải lọc state)."""
     code, out = _run(["gh", "pr", "view", "--json", "number,state",
-                      "--jq", 'select(.state == "OPEN") | .number'], 30)
+                      "--jq", 'select(.state == "OPEN") | .number'], 30, chi_stdout=True)
     return int(out) if code == 0 and out.isdigit() else None
 
 
@@ -221,13 +223,13 @@ def cmd_xong(a: argparse.Namespace) -> int:
     if _run(["git", "status", "--porcelain"])[1]:
         raise Dung("- cay: BAN — commit truoc khi merge")
     out = _must(["gh", "pr", "view", str(num), "--json", "state,headRefName",
-                 "--jq", '.state + " " + .headRefName'], "gh pr view", 30)
+                 "--jq", '.state + " " + .headRefName'], "gh pr view", 30, chi_stdout=True)
     state, _, head_ref = out.partition(" ")
     if state != "OPEN":
         raise Dung(f"- PR: #{num} dang {state or '?'}, khong merge")
 
     # Bản sửa sau review nằm ở commit local → phải lên PR trước khi chờ CI/merge.
-    if _run(["git", "branch", "--show-current"])[1] != head_ref:
+    if _run(["git", "branch", "--show-current"], chi_stdout=True)[1] != head_ref:
         _must(["gh", "pr", "checkout", str(num)], "gh pr checkout", 120)
     _must(["git", "push", "-u", "origin", "HEAD"], "push", 180)
     print(f"- nhanh: {head_ref} (da push)")
@@ -237,12 +239,12 @@ def cmd_xong(a: argparse.Namespace) -> int:
         _ghi_ke_hoach(plan_path, num, xong=True)
     else:
         print(f"- ke hoach: khong co file nao ghi 'PR: #{num}' (bo qua)")
-    sha = _must(["git", "rev-parse", "HEAD"], "rev-parse")
+    sha = _must(["git", "rev-parse", "HEAD"], "rev-parse", chi_stdout=True)
 
     # Ngay sau push, GitHub có thể vẫn coi HEAD cũ (CI đã xanh) là head của PR → chờ khớp sha
     # để `gh pr checks` báo đúng CI của bản vừa push.
     for _ in range(12):
-        if _run(["gh", "pr", "view", str(num), "--json", "headRefOid", "--jq", ".headRefOid"], 30)[1] == sha:
+        if _run(["gh", "pr", "view", str(num), "--json", "headRefOid", "--jq", ".headRefOid"], 30, True)[1] == sha:
             break
         time.sleep(5)
     else:
