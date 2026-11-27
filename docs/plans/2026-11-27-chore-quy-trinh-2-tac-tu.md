@@ -1,11 +1,11 @@
 # Quy trình 2 tác tử: Claude + Gemini (Antigravity)
-Trạng thái: Đang làm · Người làm: Claude
-Nhánh: chore/quy-trinh-2-tac-tu · PR: — · Tạo: 2026-11-27 · Cập nhật: 2026-11-27
+Trạng thái: Xong · Người làm: Claude
+Nhánh: chore/quy-trinh-2-tac-tu · PR: #5 · Tạo: 2026-11-27 · Cập nhật: 2026-11-27
 
 ## Nhật ký
 - 2026-11-27: Sửa xong AGENTS/GEMINI/settings/README/_MAU/session_brief/cheat sheet. Rào `Edit(dsp.py)` bị deny ngay trong phiên. `/code-review low`: thêm deny `Write` 3 file lõi, regex Người làm bỏ qua giá trị mẫu. `kiem_tra` DAT. Tạo PR #5.
 - 2026-11-27: Người dùng chỉnh: Gemini **chỉ làm âm thanh**. Sửa AGENTS/GEMINI/cheat sheet/C1: lộ trình, merge `main` vào nhánh, xung đột tài liệu, merge PR → Claude; Gemini ghi nhu cầu API/UI trong mô tả PR. 
-- 2026-11-27: Người dùng cho phép lâu dài: kiểm chứng xanh → Claude tự commit/push/PR/review/merge. Ghi vào AGENTS.md + allow rule (deny force-push vẫn ưu tiên). · Bước tiếp: tự merge PR #5; Gemini sửa PR #2 → Claude review → merge.
+- 2026-11-27: Người dùng cho phép lâu dài: kiểm chứng xanh → Claude tự commit/push/PR/review/merge. Ghi vào AGENTS.md + allow rule (deny force-push vẫn ưu tiên). `/code-review low` PR #5: không lỗi → tự merge. · Bước tiếp: Gemini sửa PR #2 → Claude review → merge → N1.
 
 ## Bối cảnh
 Người dùng chốt: lõi âm thanh do Gemini/Antigravity làm, Claude không sửa. Rà soát nhiều vòng có kiểm chứng tìm ra 4 lỗ hổng:
@@ -23,7 +23,7 @@ Người dùng chốt: lõi âm thanh do Gemini/Antigravity làm, Claude không 
 - [x] `.claude/settings.json`: deny `Edit(...)` + `Write(...)` cho `dsp.py`, `tts_engine.py`, `vi_text.py`.
 - [x] `docs/plans/README.md` (Người làm + kiểm kê), `_MAU.md`.
 - [x] `scripts/session_brief.py`: PR đang mở (timeout 5s, im lặng nếu lỗi) + Người làm.
-- [ ] Kiểm chứng + `/code-review low` → commit/PR khi người dùng bảo.
+- [x] Kiểm chứng + `/code-review low` (không lỗi) → tự merge PR #5.
 
 ## File ảnh hưởng
 - `AGENTS.md`, `GEMINI.md`, `.claude/settings.json`, `docs/plans/README.md`, `docs/plans/_MAU.md`, `docs/LAM_VIEC_VOI_CLAUDE.md`, `scripts/session_brief.py`
