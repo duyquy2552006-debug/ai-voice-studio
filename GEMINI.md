@@ -8,6 +8,7 @@
   - **Chỉ làm âm thanh:** sửa code + test lõi, commit/push code đó, ghi file kế hoạch của chính task lõi. **Không** sửa `docs/plans/README.md`/lộ trình, không merge `main` vào nhánh, không giải xung đột tài liệu, không merge PR. Những việc đó Claude làm. Gặp xung đột ngoài file lõi → dừng, báo người dùng chuyển Claude.
   - Tính năng lõi mới cần nối ra API/UI (field trả về mới, tham số DSP mới) → ghi rõ field/tham số trong **mô tả PR**. Claude sẽ chép vào lộ trình.
   - Mở PR xong → **chờ Claude `/code-review`**, sửa lỗi được báo, push lại. Không tự merge.
+  - Sau mỗi lần push, kiểm CI bằng `gh pr checks <PR> --watch`: đỏ do file lõi → tự sửa rồi push; đỏ ở chỗ khác → dừng, báo người dùng chuyển Claude.
   - Không làm việc cùng lúc với Claude trong thư mục này; kết thúc phiên với cây sạch (đã commit/push).
   - Việc dành cho Gemini: các dòng **Người làm = Gemini** trong lộ trình `docs/plans/README.md` (chỉ đọc).
 

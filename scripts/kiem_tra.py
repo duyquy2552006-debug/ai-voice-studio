@@ -1,17 +1,20 @@
-"""/kiem-tra trong 1 lệnh: test E2E + quét key + build VSIX khi extension đổi.
+"""/kiem-tra trong 1 lệnh: build lại VSIX + test E2E + quét key.
 
 Chỉ dùng thư viện chuẩn. Đạt → in ~4 dòng. Lỗi → in thêm 40 dòng cuối của bước hỏng.
 Mã thoát: 0 = ĐẠT / ĐẠT MỘT PHẦN, 1 = KHÔNG ĐẠT.
+Trên CI (CI=true, GitHub Actions tự đặt): thiếu kiểm tra V8 = KHÔNG ĐẠT.
 """
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PY = sys.executable
+ON_CI = os.environ.get("CI", "").strip().lower() in {"1", "true", "yes"}
 TAIL = 40
 
 
@@ -26,36 +29,27 @@ def _tail(text: str, n: int = TAIL) -> str:
     return "\n".join(text.rstrip().splitlines()[-n:])
 
 
-def _extension_changed() -> tuple[bool, str]:
-    """(có đổi trong vscode-voice-studio/ không, ghi chú). Tính cả staged/unstaged, untracked và so với main."""
-    paths: set[str] = set()
-    for args in (["git", "diff", "--name-only", "HEAD"],                       # staged + unstaged
-                 ["git", "ls-files", "--others", "--exclude-standard"]):       # untracked
-        _, out = _run(args)
-        paths.update(line.strip() for line in out.splitlines())
-    note = ""
-    for base in ("main", "origin/main"):  # CI/clone có thể không có nhánh main cục bộ
-        code, out = _run(["git", "diff", "--name-only", f"{base}...HEAD"])
-        if code == 0:
-            paths.update(line.strip() for line in out.splitlines())
-            break
-    else:
-        note = " (không tìm thấy main/origin/main — chỉ xét thay đổi chưa commit)"
-    changed = any(
-        p.startswith("vscode-voice-studio/") and not p.endswith("studio_root.json") for p in paths
-    )
-    return changed, note
-
-
 def main() -> int:
     lines: list[str] = []
     failures: list[str] = []
     partial = False
 
+    # Luôn build lại VSIX trước test (rẻ, chỉ thư viện chuẩn): test kiểm nội dung .vsix nên phải là bản
+    # khớp code hiện tại — kể cả clone mới/CI chưa có file hay vừa `git pull` đổi extension.
+    code, out = _run([PY, "scripts/build_vsix.py"])
+    if code == 0:
+        lines.append("- vsix: da build lai")
+    else:
+        lines.append(f"- vsix: LOI (ma {code})")
+        failures.append("=== build VSIX ===\n" + _tail(out))
+
     code, out = _run([PY, "-u", "tests/test_studio_e2e.py"])
     has_v8 = "V8_SYNTAX_OK" in out
     passed = code == 0 and "ALL TESTS PASSED" in out
-    if passed:
+    if passed and not has_v8 and ON_CI:
+        lines.append("- test: ALL TESTS PASSED nhung THIEU V8 (CI phai co node)")
+        failures.append("=== test E2E: thieu V8_SYNTAX_OK tren CI ===\n" + _tail(out))
+    elif passed:
         partial = not has_v8
         lines.append("- test: " + ("V8_SYNTAX_OK + " if has_v8 else "(bo qua V8) ") + "ALL TESTS PASSED")
     else:
@@ -68,17 +62,6 @@ def main() -> int:
     else:
         lines.append("- key: SECRET_SCAN_FAIL")
         failures.append("=== quet key ===\n" + _tail(out))
-
-    ext_changed, note = _extension_changed()
-    if ext_changed:
-        code, out = _run([PY, "scripts/build_vsix.py"])
-        if code == 0:
-            lines.append("- vsix: da build lai")
-        else:
-            lines.append(f"- vsix: LOI (ma {code})")
-            failures.append("=== build VSIX ===\n" + _tail(out))
-    else:
-        lines.append("- vsix: khong can" + note)
 
     verdict = "KHONG_DAT" if failures else ("DAT_MOT_PHAN (thieu V8)" if partial else "DAT")
     print(f"KIEM_TRA: {verdict}")
