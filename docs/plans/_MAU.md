@@ -1,5 +1,5 @@
 # <Tiêu đề kế hoạch>
-Trạng thái: Nháp | Đang làm | Hoãn | Xong
+Trạng thái: Nháp | Đang làm | Hoãn | Xong · Người làm: Claude | Gemini
 Nhánh: <feat/...> · PR: <#> · Tạo: <YYYY-MM-DD> · Cập nhật: <YYYY-MM-DD>
 
 ## Nhật ký

@@ -15,6 +15,12 @@
 3. **Thẻ cảm xúc & Kịch bản (`vi_text.py`):** Luôn lọc `<short pause>`, `<breath>`, `<sigh>`, `<laugh>` qua `prepare_text_for_edge_tts()` trước khi gửi `edge-tts`; giữ nguyên thẻ cho `gemini-3.8-flash-tts`; lowercase giữ dấu cho `F5-TTS ViVoice`.
 4. **Bảo mật:** Tuyệt đối không commit `workspace_data/chat_config.json`, `workspace_data/uploads/*`, `workspace_data/outputs/*`, hay file nhị phân trong `bin/`. Không bao giờ chép API key vào code, tài liệu, file kế hoạch hay câu trả lời — kể cả key "thử". Key Gemini chỉ nằm trong `chat_config.json` (nhập qua ⚙️). `scripts/scan_secrets.py` phải in `SECRET_SCAN_OK` trước mọi commit; git hook `.githooks/pre-commit` tự chặn (bật bằng `git config core.hooksPath .githooks`, `chay_voice_studio.bat` tự làm).
 
+## Phân công Claude ↔ Gemini (Antigravity)
+- **Lõi âm thanh chỉ Gemini sửa:** `dsp.py`, `tts_engine.py`, `vi_text.py`, test lõi (`test_vi_text`, `test_dsp_pipeline`, `test_audio_core_*`). Claude được **đọc** lõi để tích hợp, không sửa bằng bất kỳ cách nào (deny `Edit` trong `.claude/settings.json` + không dùng shell). Gemini không sửa phần còn lại (xem `GEMINI.md`).
+- **Giao việc qua cột "Người làm"** trong `docs/plans/README.md`: việc của Claude cần đổi lõi → ghi dòng `Gemini` (đầu vào/đầu ra mong muốn) rồi báo người dùng chuyển Antigravity; Gemini thêm tính năng lõi cần API/UI → ghi dòng `Claude`.
+- **Review chéo:** PR lõi của Gemini → Claude chạy `/code-review` (chỉ báo lỗi, không sửa) → Gemini sửa → người dùng bảo "merge".
+- **Không chạy song song:** một thư mục, một tác tử tại một thời điểm. Trước khi chuyển tác tử, cây phải sạch (đã commit/PR).
+
 ## Kiểm chứng (bắt buộc sau mọi lần sửa code) — mỗi lớp 1 lệnh, chỉ đọc dòng kết quả
 - **`/kiem-tra`** = `.venv\Scripts\python.exe scripts\kiem_tra.py` → `KIEM_TRA: DAT`. Script gộp test E2E (`V8_SYNTAX_OK` + `ALL TESTS PASSED`), quét key và build VSIX khi `vscode-voice-studio/` đổi.
 - **`/verify`** (skill `run-studio`) = `.venv\Scripts\python.exe scripts\smoke_studio.py [--tts] [--keep]` → `SMOKE_OK`. Chạy port 8799, không bao giờ đụng 8765.

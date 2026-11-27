@@ -64,7 +64,13 @@
       "Bash(git -C * reset *--hard*)",
       "Bash(git -C * push *--force*)",
       "Bash(*chat_config.json*)",
-      "Read(workspace_data/chat_config.json)"
+      "Read(workspace_data/chat_config.json)",
+      "Edit(**/dsp.py)",
+      "Edit(**/tts_engine.py)",
+      "Edit(**/vi_text.py)",
+      "Write(**/dsp.py)",
+      "Write(**/tts_engine.py)",
+      "Write(**/vi_text.py)"
     ]
   },
   "hooks": {
