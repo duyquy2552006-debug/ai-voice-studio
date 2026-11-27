@@ -1,5 +1,5 @@
 # Tối ưu token & quy trình làm việc với Claude
-Trạng thái: Đang làm · Người làm: Claude
+Trạng thái: Xong #8 · Người làm: Claude
 Nhánh: chore/toi-uu-token · PR: #8 · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
 
 ## Nhật ký
