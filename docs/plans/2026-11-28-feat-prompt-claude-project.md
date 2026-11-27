@@ -1,6 +1,6 @@
 # C2 — Cải tiến prompt Claude Project (thẻ XML, ví dụ, 2 khối copy)
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/prompt-claude-project · PR: <#> · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
+Nhánh: feat/prompt-claude-project · PR: #9 · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
 
 ## Nhật ký
 - 2026-11-28: lập kế hoạch (đọc presets.js, vi_text.GEMINI_VOCAL_TAGS, tts_engine, app.js) · Bước tiếp: duyệt → lưu thành `docs/plans/2026-11-28-feat-prompt-claude-project.md`, tạo nhánh.
