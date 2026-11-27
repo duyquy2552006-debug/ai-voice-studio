@@ -28,12 +28,12 @@ Từ một giọng mẫu đến file âm thanh chuẩn phát sóng. Công cụ: 
 
 ## Quy tắc thẻ (đã đối chiếu tài liệu Gemini 3.8 TTS)
 - **Chỉ dùng ngoặc nhọn.** Ngoặc vuông `[...]` là cú pháp của các model cũ.
-- **Thẻ hợp lệ:** `<short pause>` · `<long pause>` · `<breath>` · `<heavy breath>` · `<sigh>` · `<laugh>` · `<cough>` · `<gasp>`
+- **Thẻ ưu tiên:** `<short pause>` · `<long pause>` · `<breath>` · `<heavy breath>` · `<sigh>` · `<laugh>` · `<cough>` · `<gasp>`. Các thẻ chính thức khác của Gemini 3.8 (`<chuckle>`, `<whispering>`, `<throat-clearing>`…; danh sách đầy đủ nằm trong prompt Claude Project) chỉ dùng khi cảnh thật sự cần.
 - Không dùng thẻ hiệu ứng âm thanh (vỗ tay, tiếng động…), cũng không tự chế thẻ cảm xúc.
 - **Thẻ dành cho khoảnh khắc, style dành cho tông chung.** Đừng nhồi thẻ vào mọi câu.
 - **Không viết chỉ dẫn trong ngoặc đơn** kiểu `(nghỉ nhẹ)`, vì model sẽ đọc thành tiếng.
 - **Style ngắn gọn, cụ thể, cùng hướng với nội dung.** Style dài làm giọng "trôi", và app cắt style ở 380 ký tự, nên giữ ≤ 300. Mô tả gợi hình ("ấm áp như kể chuyện bên tai") hiệu quả hơn tính từ chung chung ("ấm").
-- ⚠️ Edge-TTS: hiện app chỉ đổi `short pause / long pause / pause / breath / sigh / laugh / cough` thành dấu ngắt. Các thẻ `<heavy breath>`, `<gasp>` có thể bị đọc thành tiếng, nên tránh dùng chúng khi đọc bằng Edge cho tới khi xong mục **C1** trong [plans/README.md](plans/README.md).
+- Edge-TTS và F5-TTS: app tự lọc mọi thẻ chính thức. Thẻ nghỉ/hơi thở thành dấu ngắt, thẻ khác (`<sigh>`, `<laugh>`…) bị bỏ hẳn, nên chỗ cần ngắt vẫn phải có dấu câu. Giữ được điều đó thì cùng một kịch bản dùng được cho cả 3 engine.
 
 ## Checklist QC (nghe trước khi xuất bản)
 - [ ] Không có thẻ hay chỉ dẫn nào bị đọc thành tiếng
@@ -52,4 +52,4 @@ Từ một giọng mẫu đến file âm thanh chuẩn phát sóng. Công cụ: 
 | Giọng mỏng / chói / đục | Chỉnh DSP ở Tab 3 (`bass_db`, `presence_db`, formant trong khoảng ±1.8) |
 | Âm lượng lệch giữa các video | Luôn hậu kỳ qua Tab 3 với cùng mức LUFS |
 
-Cải tiến prompt Claude Project ngay trong app (thẻ XML, ví dụ trước/sau, khối copy 1 chạm) là mục **C2** của lộ trình.
+Prompt Claude Project trong app (từ C2) có cấu trúc thẻ XML, 2 ví dụ trước/sau, và bắt Claude trả đúng 2 khối code: kịch bản và style ≤ 300 ký tự. Project tạo trước C2 nên dán lại Project Instructions mới.
