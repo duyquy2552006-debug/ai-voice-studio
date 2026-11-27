@@ -135,6 +135,17 @@ def test_vi_text() -> None:
     for kept in ("x<5 và y>3", "<rẻ nhất>"):
         chained_kept = edge(vi_text.normalize_vietnamese_for_tts(f"Gói {kept} giá 50k."))
         assert kept in chained_kept and "năm mươi nghìn" in chained_kept, (kept, chained_kept)
+    f5 = vi_text.prepare_chunks_for_f5_vivoice
+    # 1. Tags with inner spaces must be stripped (invariant 3).
+    assert edge("Xin chào < laugh > bạn") == "Xin chào bạn"
+    # 2. <long pause> after comma must upgrade comma rather than vanish.
+    assert edge("Xin chào, <long pause> bạn") == "Xin chào... bạn"
+    assert f5("Xin chào, <long pause> bạn") == ["xin chào. bạn"]
+    # 3. No stray comma when another tag sits before a pause tag.
+    assert edge("<laugh> <breath> Xin chào") == "Xin chào"
+    assert edge("Xin chào. <laugh> <breath> bạn") == "Xin chào. bạn"
+    # 4. Pause tag immediately before punctuation.
+    assert edge("Xin chào <breath>.") == "Xin chào."
 
     f5_chunks = vi_text.prepare_chunks_for_f5_vivoice("ĐÂY LÀ CÂU Tiếng Việt Có Dấu <short pause> Ngắt Nhịp!", max_chars=200)
     assert len(f5_chunks) == 1
