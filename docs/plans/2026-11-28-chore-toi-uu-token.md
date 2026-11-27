@@ -1,10 +1,11 @@
 # Tối ưu token & quy trình làm việc với Claude
-Trạng thái: Xong #8 · Người làm: Claude
+Trạng thái: Đang làm · Người làm: Claude
 Nhánh: chore/toi-uu-token · PR: #8 · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
 
 ## Nhật ký
 - 2026-11-28: kế hoạch rà 3 vòng (đo transcript, đọc bundle Claude Code 2.1.332) · Bước tiếp: tạo nhánh, làm bước 1.
 - 2026-11-28: xong 10 bước. `do_token.py` phát hiện số đo ban đầu đếm trùng `message.id` (~2,5×), đã sửa Bối cảnh. `/kiem-tra` → `DAT` (2 file test); phá tạm 1 assert → `KHONG_DAT` + tên file. · Bước tiếp: `pr.py mo` (dogfood) → `/code-review` → `pr.py xong`.
+- 2026-11-28: `/code-review` PR #8: 3 important (`xong` không push bản sửa; `mo` ghi `Xong` khi PR mới mở; lấy nhầm PR đã đóng) + 5 nit — sửa hết: `mo` chỉ ghi `PR: #N`, `xong` push → ghi `Xong #N` → CI → merge `--match-head-commit`. · Bước tiếp: `pr.py xong 8`.
 
 ## Bối cảnh
 4 phiên lớn nhất (`do_token.py`, đã khử trùng `message.id`; số ban đầu đếm trùng ~2,5×): 60–129 lượt, ngữ cảnh đỉnh 190–314k, **10–22 triệu token đọc lại cache/phiên**; output tool chỉ ~100k ký tự. Chi phí ≈ số lượt × độ dài ngữ cảnh. Chỗ tốn nhất: đoạn cuối phiên (PR → review → CI → merge → cập nhật kế hoạch ≈ 10+ lượt lệnh lẻ ở ~200k), kế hoạch bị trả lại 2–7 lần, review chạy lại 3–5 lần.
@@ -23,11 +24,11 @@ Mục tiêu: cắt phiên ở 2 mốc, gộp đoạn cuối thành 2 lệnh scri
 ## Các bước
 - [x] 1. `scripts/do_token.py` (stdlib, chỉ đọc `~/.claude/projects/<slug repo>/`): `ngu_canh_hien_tai()` lấy `usage` lượt assistant cuối của transcript mới nhất (đọc ~256KB cuối file, lỗi → None); CLI `[N]` in bảng N phiên lớn nhất: lượt, ngữ cảnh đỉnh, cache_read, output.
 - [x] 2. `scripts/pr.py` (stdlib, không force/reset, mỗi bước 1 dòng, lỗi thì dừng kèm 30 dòng cuối):
-  - `mo --title T --body-file F [--ke-hoach <file.md>]`: cây phải sạch và không ở `main` → `fetch` + `merge origin/main` (xung đột thì **để nguyên**, in file và đánh dấu file lõi để trả Gemini, thoát 1) → `kiem_tra.py` phải `DAT` → `push -u` → PR đã có thì lấy số, chưa có thì `gh pr create` → có `--ke-hoach` thì ghi `Xong #N` vào file kế hoạch + dòng README, commit `docs(plans)`, push → in `PR #N` + `ngữ cảnh ~Xk` (từ bước 1).
-  - `xong [N]`: chờ check của commit HEAD xuất hiện (≤2 phút) → `gh pr checks --watch`, chỉ in kết quả cuối; đỏ thì dừng → `gh pr merge --squash --delete-branch` → `switch main` + `pull --ff-only`. Điều kiện review vẫn do Claude bảo đảm.
-  - Hàm thuần `danh_dau_xong(text_ke_hoach, text_readme, ten, so_pr)` tách riêng để test.
+  - `mo --title T --body-file F [--ke-hoach <file.md>]`: cây phải sạch và không ở `main` → `fetch` + `merge origin/main` (xung đột thì **để nguyên**, in file và đánh dấu file lõi để trả Gemini, thoát 1) → `kiem_tra.py` phải `DAT` → `push -u` → PR đã có thì lấy số, chưa có thì `gh pr create` → có `--ke-hoach` thì ghi `PR: #N` (vẫn `Đang làm`) vào file kế hoạch + dòng README, commit `docs(plans)`, push → in `PR #N` + `ngữ cảnh ~Xk` (từ bước 1).
+  - `xong [N]`: PR phải `OPEN` → về nhánh PR, push bản sửa sau review → kế hoạch có `PR: #N` thì ghi `Xong #N` → chờ GitHub nhận đúng HEAD + check xuất hiện → `gh pr checks --watch`; đỏ thì dừng → `gh pr merge --squash --delete-branch --match-head-commit` → `switch main` + `pull --ff-only`. Điều kiện review vẫn do Claude bảo đảm.
+  - Hàm thuần `ghi_pr_ke_hoach(..., xong)` + `tim_ke_hoach(so_pr)` tách riêng để test.
 - [x] 3. `scripts/kiem_tra.py`: chạy lần lượt mọi `tests/test_*.py`, mỗi file phải mã 0 + `ALL TESTS PASSED`; `V8_SYNTAX_OK` xét trên output gộp; khối lỗi ghi tên file.
-- [x] 4. `tests/test_scripts.py` (stdlib, chạy được trên Ubuntu): `danh_dau_xong` (đúng dòng, idempotent, không có dòng README thì báo); `ngu_canh_hien_tai` với transcript giả trong thư mục tạm (dòng hỏng, không có usage → None).
+- [x] 4. `tests/test_scripts.py` (stdlib, chạy được trên Ubuntu): `ghi_pr_ke_hoach` + `tim_ke_hoach` (đúng dòng header, idempotent, không có dòng README thì báo); `ngu_canh_hien_tai` với transcript giả trong thư mục tạm (dòng hỏng, không có usage → None).
 - [x] 5. `.claude/settings.json`: `"showClearContextOnPlanAccept": true`; allow `scripts/pr.py *`, `scripts/do_token.py *` (PowerShell + Bash).
 - [x] 6. AGENTS.md (thay chữ, file không dài thêm):
   - "Tiết kiệm token": chi phí ≈ lượt × ngữ cảnh. Mốc (a): duyệt kế hoạch thì chọn "clear context". Mốc (b): `pr.py mo` in ngữ cảnh ≥100k → dừng, đề xuất `/clear` rồi "review và merge PR #N".

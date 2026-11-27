@@ -15,7 +15,7 @@
 ## 2. Đối chiếu bộ quy tắc & kế hoạch của Claude trước mỗi lần làm việc
 - **Đầu phiên:** chạy `.venv\Scripts\python.exe scripts\session_brief.py` để nắm nhánh hiện tại, kế hoạch đang làm và Nhật ký mới nhất.
 - **`AGENTS.md` là nguồn quy tắc duy nhất** (file này không chép lại): mục "Ranh giới bất biến", "Kiểm chứng", "Tiết kiệm token", "Quy trình" (nhánh, commit, Deny rule, Definition of Done).
-- **Tối thiểu phải nhớ:** không `push --force`/`reset --hard`/`git clean`; không đọc/in `workspace_data/chat_config.json` hay API key.
+- **Tối thiểu phải nhớ:** không `push --force`/`-f`, `reset --hard`, `git clean`; không chạy bất kỳ lệnh shell nào nhắc tới `workspace_data/chat_config.json`; không đọc/in API key.
 - **Đọc ngữ cảnh kế hoạch:** đối chiếu `docs/plans/README.md`, `docs/plans/_MAU.md`, các kế hoạch đang `Đang làm`, và `docs/SAN_XUAT_GIONG.md` trước khi lập kế hoạch hay sửa code.
 
 ## 3. Chuẩn lập kế hoạch & kiểm chứng

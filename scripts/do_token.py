@@ -39,14 +39,16 @@ def _usage_ctx(u: dict) -> int:
 
 def _assistant_usages(lines):
     """(message_id, usage) của từng dòng assistant hợp lệ; bỏ qua dòng hỏng."""
-    for line in lines:
+    for i, line in enumerate(lines):
         try:
             o = json.loads(line)
         except (ValueError, TypeError):
             continue
-        m = o.get("message") if isinstance(o, dict) else None
+        if not isinstance(o, dict):
+            continue
+        m = o.get("message")
         if o.get("type") == "assistant" and isinstance(m, dict) and isinstance(m.get("usage"), dict):
-            yield m.get("id") or id(line), m["usage"]
+            yield m.get("id") or f"#dong{i}", m["usage"]
 
 
 def ngu_canh_hien_tai(thu_muc: Path | None = None) -> int | None:
