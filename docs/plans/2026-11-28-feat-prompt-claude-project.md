@@ -5,6 +5,7 @@ Nhánh: feat/prompt-claude-project · PR: #9 · Tạo: 2026-11-28 · Cập nhậ
 ## Nhật ký
 - 2026-11-28: lập kế hoạch (đọc presets.js, vi_text.GEMINI_VOCAL_TAGS, tts_engine, app.js) · Bước tiếp: duyệt → lưu thành `docs/plans/2026-11-28-feat-prompt-claude-project.md`, tạo nhánh.
 - 2026-11-28: xong bước 1–6. `/kiem-tra` → `DAT` (3 file test), `/verify` → `SMOKE_OK`. · Bước tiếp: `pr.py mo` → `/code-review` → `pr.py xong`.
+- 2026-11-28: `pr.py mo` mở PR #9 (kiem_tra DAT), ngữ cảnh 174k → dừng. · Bước tiếp: phiên mới `/code-review 9` → sửa → `pr.py xong 9`.
 
 ## Bối cảnh
 `buildClaudeProjectSetup` và `buildClaudeDirectorPrompt` ([static/presets.js:215](static/presets.js#L215), [:333](static/presets.js#L333)) là văn bản thuần, mỗi hàm chỉ gợi ý 2 thẻ, không có ví dụ, không quy định định dạng đầu ra. Vì vậy kịch bản Claude trả về khó copy và hay lệch văn phong. Lõi đã lọc đủ 43 thẻ (`vi_text.GEMINI_VOCAL_TAGS`, PR #2) và cắt style ở 380 ký tự (`tts_engine.GEMINI_STYLE_MAX_CHARS`). Prompt chưa phản ánh cả hai điều này.
