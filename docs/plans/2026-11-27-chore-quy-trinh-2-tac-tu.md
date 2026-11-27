@@ -3,7 +3,8 @@ Trạng thái: Đang làm · Người làm: Claude
 Nhánh: chore/quy-trinh-2-tac-tu · PR: — · Tạo: 2026-11-27 · Cập nhật: 2026-11-27
 
 ## Nhật ký
-- 2026-11-27: Sửa xong AGENTS/GEMINI/settings/README/_MAU/session_brief/cheat sheet. Rào `Edit(dsp.py)` bị deny ngay trong phiên. `/code-review low`: thêm deny `Write` 3 file lõi, regex Người làm bỏ qua giá trị mẫu. `kiem_tra` DAT. · Bước tiếp: người dùng bảo commit/PR → merge → chuyển C1 (PR #2) cho Antigravity.
+- 2026-11-27: Sửa xong AGENTS/GEMINI/settings/README/_MAU/session_brief/cheat sheet. Rào `Edit(dsp.py)` bị deny ngay trong phiên. `/code-review low`: thêm deny `Write` 3 file lõi, regex Người làm bỏ qua giá trị mẫu. `kiem_tra` DAT. Tạo PR #5.
+- 2026-11-27: Người dùng chỉnh: Gemini **chỉ làm âm thanh**. Sửa AGENTS/GEMINI/cheat sheet/C1: lộ trình, merge `main` vào nhánh, xung đột tài liệu, merge PR → Claude; Gemini ghi nhu cầu API/UI trong mô tả PR. · Bước tiếp: người dùng bảo merge PR #5; Gemini sửa PR #2 → Claude review.
 
 ## Bối cảnh
 Người dùng chốt: lõi âm thanh do Gemini/Antigravity làm, Claude không sửa. Rà soát nhiều vòng có kiểm chứng tìm ra 4 lỗ hổng:

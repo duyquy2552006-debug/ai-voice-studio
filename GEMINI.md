@@ -5,10 +5,11 @@
 - **Tuyệt đối KHÔNG sửa, tạo hoặc đụng tới:** `server.py`, `static/`, `vscode-voice-studio/`, `colab_gen.py`, `requirements.txt` (giữ Zero-Bloat), `.claude/`, `.githooks/`, hay bất kỳ thành phần nào ngoài lõi âm thanh.
 - Nếu yêu cầu vượt ngoài lõi âm thanh → **dừng lại**, báo rõ giới hạn phạm vi để người dùng hoặc Claude xử lý, tuyệt đối không tự ý làm.
 - **Phối hợp với Claude** (chi tiết: mục "Phân công Claude ↔ Gemini" trong `AGENTS.md`):
-  - Tính năng lõi mới cần nối ra API/UI (field trả về mới, tham số DSP mới) → thêm 1 dòng vào lộ trình `docs/plans/README.md` với cột **Người làm = Claude**, ghi rõ field/tham số.
-  - Mở PR xong → **chờ Claude `/code-review`** và sửa lỗi được báo trước khi người dùng merge.
-  - Không làm việc cùng lúc với Claude trong thư mục này; kết thúc phiên với cây sạch (đã commit/PR).
-  - Việc dành cho Gemini: các dòng **Người làm = Gemini** trong lộ trình.
+  - **Chỉ làm âm thanh:** sửa code + test lõi, commit/push code đó, ghi file kế hoạch của chính task lõi. **Không** sửa `docs/plans/README.md`/lộ trình, không merge `main` vào nhánh, không giải xung đột tài liệu, không merge PR. Những việc đó Claude làm. Gặp xung đột ngoài file lõi → dừng, báo người dùng chuyển Claude.
+  - Tính năng lõi mới cần nối ra API/UI (field trả về mới, tham số DSP mới) → ghi rõ field/tham số trong **mô tả PR**. Claude sẽ chép vào lộ trình.
+  - Mở PR xong → **chờ Claude `/code-review`**, sửa lỗi được báo, push lại. Không tự merge.
+  - Không làm việc cùng lúc với Claude trong thư mục này; kết thúc phiên với cây sạch (đã commit/push).
+  - Việc dành cho Gemini: các dòng **Người làm = Gemini** trong lộ trình `docs/plans/README.md` (chỉ đọc).
 
 ## 2. Đối chiếu bộ quy tắc & kế hoạch của Claude trước mỗi lần làm việc
 - **Đầu phiên:** chạy `.venv\Scripts\python.exe scripts\session_brief.py` để nắm nhánh hiện tại, kế hoạch đang làm và Nhật ký mới nhất.

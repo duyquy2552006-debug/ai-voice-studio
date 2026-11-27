@@ -17,8 +17,9 @@
 
 ## Phân công Claude ↔ Gemini (Antigravity)
 - **Lõi âm thanh chỉ Gemini sửa:** `dsp.py`, `tts_engine.py`, `vi_text.py`, test lõi (`test_vi_text`, `test_dsp_pipeline`, `test_audio_core_*`). Claude được **đọc** lõi để tích hợp, không sửa bằng bất kỳ cách nào (deny `Edit` trong `.claude/settings.json` + không dùng shell). Gemini không sửa phần còn lại (xem `GEMINI.md`).
-- **Giao việc qua cột "Người làm"** trong `docs/plans/README.md`: việc của Claude cần đổi lõi → ghi dòng `Gemini` (đầu vào/đầu ra mong muốn) rồi báo người dùng chuyển Antigravity; Gemini thêm tính năng lõi cần API/UI → ghi dòng `Claude`.
-- **Review chéo:** PR lõi của Gemini → Claude chạy `/code-review` (chỉ báo lỗi, không sửa) → Gemini sửa → người dùng bảo "merge".
+- **Gemini chỉ làm âm thanh:** sửa code + test lõi, commit/push code đó, ghi file kế hoạch của chính task lõi. **Mọi việc khác là của Claude**, kể cả trên nhánh của Gemini: cập nhật `docs/plans/README.md`/lộ trình, merge `main` vào nhánh, giải xung đột tài liệu, review, merge PR. Xung đột nằm *trong file lõi* → trả lại Gemini.
+- **Giao việc qua cột "Người làm"** (Claude ghi): việc của Claude cần đổi lõi → dòng `Gemini`, kèm đầu vào/đầu ra mong muốn và các ca test cụ thể, rồi báo người dùng chuyển Antigravity. Gemini thêm tính năng lõi cần API/UI → Gemini chỉ ghi vào **mô tả PR**, Claude chép thành dòng `Claude`.
+- **Review chéo:** PR lõi của Gemini → Claude chạy `/code-review` (chỉ báo lỗi, không sửa) → Gemini sửa → người dùng bảo "merge" → Claude merge.
 - **Không chạy song song:** một thư mục, một tác tử tại một thời điểm. Trước khi chuyển tác tử, cây phải sạch (đã commit/PR).
 
 ## Kiểm chứng (bắt buộc sau mọi lần sửa code) — mỗi lớp 1 lệnh, chỉ đọc dòng kết quả
