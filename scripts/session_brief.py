@@ -64,16 +64,38 @@ def main() -> int:
         except OSError:
             continue
         if re.search(r"^Trạng thái:\s*Đang làm", text, re.M):
-            active.append((f.name, _last_log(text)))
+            # Ignore the unfilled template value "Claude | Gemini".
+            m_owner = re.search(r"Người làm:\s*(Claude|Gemini)\b(?!\s*\|)", text)
+            active.append((f.name, m_owner.group(1) if m_owner else "", _last_log(text)))
     if active:
-        for name, log in active[:2]:
-            out.append(f"[kế hoạch đang làm] docs/plans/{name}")
+        for name, owner, log in active[:2]:
+            out.append(f"[kế hoạch đang làm] docs/plans/{name}" + (f" · {owner}" if owner else ""))
             if log:
                 out.append(f"  nhật ký mới nhất: {log}")
     else:
         out.append("[kế hoạch đang làm] không có")
+    out.extend(_open_prs())
     print("\n".join(out))
     return 0
+
+
+def _open_prs() -> list[str]:
+    """Open PRs show what the other agent (Gemini/Claude) is doing; silent on no gh/network."""
+    try:
+        proc = subprocess.run(
+            ["gh", "pr", "list", "--state", "open", "--limit", "3",
+             "--json", "number,title,headRefName",
+             "--template", "{{range .}}#{{.number}} {{.headRefName}} — {{.title}}\n{{end}}"],
+            cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5,
+        )
+    except Exception:
+        return []
+    if proc.returncode != 0:
+        return []
+    rows = [ln.strip() for ln in proc.stdout.splitlines() if ln.strip()]
+    if not rows:
+        return ["[PR đang mở] không có"]
+    return ["[PR đang mở] " + rows[0]] + [f"  {r}" for r in rows[1:]]
 
 
 if __name__ == "__main__":

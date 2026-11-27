@@ -31,6 +31,8 @@ Bạn yêu cầu ─► Claude phân loại
 ```
 Quy tắc chi tiết (kế hoạch, nhánh, commit, merge) nằm trong [AGENTS.md](../AGENTS.md). Claude đọc file đó mỗi phiên.
 
+**Việc lõi âm thanh** (`dsp.py`, `tts_engine.py`, `vi_text.py`) → mở **Antigravity (Gemini)**, không giao Claude. Gemini *chỉ* sửa code âm thanh. Tài liệu, lộ trình, giải xung đột, review và merge đều do Claude làm. Xem việc của ai ở cột "Người làm" trong [docs/plans/README.md](plans/README.md). Gemini push xong → nói với Claude *"review PR #N"*. Không chạy hai bên cùng lúc.
+
 **Tự động, bạn không cần nhớ:**
 - **Đầu phiên:** Claude tự thấy nhánh hiện tại, kế hoạch đang làm và "Bước tiếp" (hook SessionStart).
 - **Mỗi `git commit`** (kể cả bạn tự commit): git hook quét API key, có key thì chặn commit.
@@ -38,9 +40,9 @@ Quy tắc chi tiết (kế hoạch, nhánh, commit, merge) nằm trong [AGENTS.m
 ## 3. Câu lệnh ngắn bạn có thể nói
 | Bạn nói | Claude làm |
 |---|---|
-| `commit` | commit trên nhánh hiện tại, message Conventional tiếng Việt |
-| `push` / `mở PR` | đẩy nhánh lên GitHub, tạo PR |
-| `merge` | squash PR vào `main`, xóa nhánh, kéo `main` về |
+| *(không cần nói)* | test + review xanh thì Claude **tự** commit, push, mở PR và merge; có lỗi thì dừng và báo |
+| `commit` / `push` / `merge` | làm ngay bước đó (dùng khi muốn ép, ví dụ merge PR của Gemini) |
+| `đừng merge` | Claude dừng ở PR, chờ bạn xem |
 | `bỏ nhánh này` | hỏi xác nhận rồi quay về `main`, xóa nhánh |
 | `lưu làm sau` | đặt file kế hoạch ở trạng thái **Hoãn** + ghi Nhật ký |
 | `làm tiếp kế hoạch <tên file>` | đọc Nhật ký trong file rồi làm tiếp từ đó |
