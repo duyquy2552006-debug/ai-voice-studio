@@ -13,7 +13,8 @@ permissions:
 
 concurrency:
   group: kiem-tra-${{ github.ref }}
-  cancel-in-progress: true
+  # Chỉ hủy lượt cũ của PR; mỗi commit trên main phải có kết quả CI riêng.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   kiem-tra:
