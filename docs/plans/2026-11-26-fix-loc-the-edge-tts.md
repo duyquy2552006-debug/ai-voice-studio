@@ -1,10 +1,11 @@
 # Lọc thẻ cảm xúc Gemini 3.8 trước edge-tts / F5 (C1)
-Trạng thái: Đang làm
-Nhánh: fix/loc-the-edge-tts · PR: #2 · Tạo: 2026-11-26 · Cập nhật: 2026-11-26
+Trạng thái: Đang làm · Người làm: Gemini
+Nhánh: fix/loc-the-edge-tts · PR: #2 · Tạo: 2026-11-26 · Cập nhật: 2026-11-27
 
 ## Nhật ký
 - 2026-11-26: Bản nháp đầu chỉ thêm 4 thẻ. Đối chiếu docs Gemini thấy có ~45 thẻ khuyến nghị → đổi sang lọc tổng quát. `kiem_tra` DAT, `smoke_studio` SMOKE_OK. Tạo PR #2.
 - 2026-11-26: `/code-review` tìm 5 lỗi, đã sửa hết (regex ASCII, không khoảng trắng ở biên, bỏ thẻ nghỉ thừa) + test. `kiem_tra` DAT. · Bước tiếp: người dùng bảo "merge" → squash-merge → đặt `Xong #2` → C4.
+- 2026-11-27: Merge `main` (`1595ceb`) vào `fix/loc-the-edge-tts`, giải xung đột `docs/plans/README.md`, gộp `_TAG_PROTECT_RE = INLINE_TAG_PATTERN` trong `vi_text.py`, thêm test nối tiếp `prepare_text_for_edge_tts(normalize_vietnamese_for_tts(...))`, kiểm chứng `kiem_tra` + `smoke_studio`. · Bước tiếp: người dùng bảo commit/push → Claude `/code-review` → merge.
 
 ## Bối cảnh
 `vi_text.py` chỉ biết 7 thẻ (`short pause|long pause|pause|breath|sigh|laugh|cough`). Các thẻ khác của Gemini 3.8 lọt sang edge-tts/F5 và bị đọc thành tiếng. Gemini vẫn phải nhận nguyên thẻ (invariant 3).

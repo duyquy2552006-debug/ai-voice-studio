@@ -6,6 +6,8 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | Kế hoạch | Trạng thái | Nhánh / PR |
 |---|---|---|
 | [2026-11-26-chore-quy-trinh-v2](2026-11-26-chore-quy-trinh-v2.md) | Xong | PR #1 |
+| [2026-11-27-feat-loi-am-thanh-tts](2026-11-27-feat-loi-am-thanh-tts.md) | Xong | PR #3 |
+| [2026-11-27-feat-nang-cap-loi-am-thanh](2026-11-27-feat-nang-cap-loi-am-thanh.md) | Xong | PR #4 |
 | [2026-11-26-fix-loc-the-edge-tts](2026-11-26-fix-loc-the-edge-tts.md) (C1) | Đang làm | `fix/loc-the-edge-tts` |
 
 ## Lộ trình (chưa làm)
