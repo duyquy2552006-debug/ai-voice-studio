@@ -1,6 +1,6 @@
 ---
 name: kiem-tra
-description: Cổng DoD của AI Voice Studio — test E2E + quét key + build VSIX nếu extension đổi, gộp trong 1 lệnh. Dùng trước khi báo một task là xong, hoặc khi người dùng gõ /kiem-tra.
+description: Cổng DoD của AI Voice Studio — build lại VSIX + mọi tests/test_*.py + quét key, gộp trong 1 lệnh. Dùng trước khi báo một task là xong, hoặc khi người dùng gõ /kiem-tra.
 ---
 
 # /kiem-tra — Definition of Done (lớp 1)
@@ -9,7 +9,7 @@ Chạy 1 lệnh từ gốc repo (tool PowerShell):
 ```
 .venv\Scripts\python.exe scripts\kiem_tra.py
 ```
-Script tự chạy `tests/test_studio_e2e.py`, `scripts/scan_secrets.py` và `scripts/build_vsix.py` (luôn build lại trước test). Trên CI (`CI=true`) thiếu V8 = `KHONG_DAT`.
+Script tự chạy mọi `tests/test_*.py` (mỗi file phải in `ALL TESTS PASSED`), `scripts/scan_secrets.py` và `scripts/build_vsix.py` (luôn build lại trước test). Trên CI (`CI=true`) thiếu V8 = `KHONG_DAT`.
 
 - `KIEM_TRA: DAT` → đạt.
 - `DAT_MOT_PHAN` → máy thiếu VS Code nên bỏ qua kiểm tra cú pháp V8. Báo nguyên văn.
