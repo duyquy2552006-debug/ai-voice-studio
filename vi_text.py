@@ -5,14 +5,69 @@ from __future__ import annotations
 import re
 import unicodedata
 
-INLINE_TAG_PATTERN = re.compile(
-    r"<\s*(short pause|long pause|pause|breath|sigh|laugh|cough)\s*>",
-    re.IGNORECASE,
+# Official Gemini 3.8 recommended vocal tags + pause tags (shared by spaced-tag matching and tests).
+GEMINI_VOCAL_TAGS: tuple[str, ...] = (
+    "argh",
+    "breath",
+    "heavy breath",
+    "exhale",
+    "exhales",
+    "cackle",
+    "cheer",
+    "chuckle",
+    "chuckles",
+    "cough",
+    "cry",
+    "gasp",
+    "giggle",
+    "groan",
+    "growl",
+    "grunt",
+    "grr",
+    "hiss",
+    "laugh",
+    "laughs",
+    "laughter",
+    "moan",
+    "pant",
+    "pff",
+    "phew",
+    "scream",
+    "shout",
+    "shriek",
+    "sigh",
+    "sighs",
+    "sneeze",
+    "snicker",
+    "snort",
+    "sob",
+    "throat-clearing",
+    "tsk",
+    "whimper",
+    "whispers",
+    "whispering",
+    "yawn",
+    "pause",
+    "short pause",
+    "long pause",
+)
+_KNOWN_TAG_ALT = "|".join(
+    r"[ \t]+".join(re.escape(part) for part in tag.split())
+    for tag in sorted(GEMINI_VOCAL_TAGS, key=len, reverse=True)
 )
 
-_PAUSE_SHORT_RE = re.compile(r"<\s*(?:short pause|pause|breath)\s*>", re.IGNORECASE)
+# Gemini 3.8 TTS uses English inline tags in angle brackets (<laugh>, <throat-clearing>, <whispering>...).
+# Tight tags match any ASCII tag-shaped token (without commas, keeping "a<b, c>d"); tags with spaces next to
+# brackets (e.g. "< laugh >") match only GEMINI_VOCAL_TAGS so English comparisons like "giá < max and min > 0" stay intact.
+INLINE_TAG_PATTERN = re.compile(
+    r"</?[A-Za-z](?:[A-Za-z0-9 .'’\-]{0,78}[A-Za-z0-9.'’\-])?>"
+    rf"|<[ \t]*/?(?:{_KNOWN_TAG_ALT})[ \t]*>",
+    re.IGNORECASE | re.ASCII,
+)
+
+# Tags that mark a breathing pause become punctuation so edge-tts/F5 still pause naturally.
+_PAUSE_SHORT_RE = re.compile(r"<\s*(?:short pause|pause|heavy breath|breath|exhales?)\s*>", re.IGNORECASE)
 _PAUSE_LONG_RE = re.compile(r"<\s*long pause\s*>", re.IGNORECASE)
-_VOCAL_EVENT_RE = re.compile(r"<\s*(?:sigh|laugh|cough)\s*>", re.IGNORECASE)
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?;…])\s+")
 
 
@@ -97,17 +152,34 @@ def split_vietnamese_chunks(text: str, max_chars: int = 240, pack_paragraphs: bo
     return packed
 
 
+def _strip_tags_with_pauses(text: str, long_pause: str) -> str:
+    """Replace inline tags with pauses and drop redundant pauses around line starts or punctuation."""
+    out = _PAUSE_LONG_RE.sub("\x00LP\x00", text)
+    out = _PAUSE_SHORT_RE.sub("\x00SP\x00", out)
+    out = INLINE_TAG_PATTERN.sub(" ", out)
+    out = re.sub(r"(?:\x00(?:SP|LP)\x00[ \t]*)*\x00LP\x00(?:[ \t]*\x00(?:SP|LP)\x00)*", "\x00LP\x00", out)
+    out = re.sub(r"\x00SP\x00(?:[ \t]*\x00SP\x00)+", "\x00SP\x00", out)
+    out = re.sub(r"(?m)^[ \t]*\x00SP\x00[ \t]*", "", out)
+    out = re.sub(r"([.!?…,;:])[ \t]*\x00SP\x00", r"\1 ", out)
+    out = re.sub(r"\x00SP\x00(?=[ \t]*[.!?…,;:])", "", out)
+    out = re.sub(r"(?m)^[ \t]*\x00LP\x00[ \t]*", "", out)
+    out = re.sub(r"([.!?…;:])[ \t]*\x00LP\x00", r"\1 ", out)
+    out = re.sub(r",[ \t]*\x00LP\x00", "\x00LP\x00", out)
+    out = re.sub(r"\x00LP\x00[ \t]*,", "\x00LP\x00", out)
+    out = re.sub(r"\x00LP\x00(?=[ \t]*[.!?…;:])", "", out)
+    out = out.replace("\x00LP\x00", long_pause).replace("\x00SP\x00", ", ")
+    out = re.sub(r"[ \t]+([,.;!?…])", r"\1", out)
+    out = re.sub(r"(?:,\s*){2,}", ", ", out)
+    return out
+
+
 def prepare_text_for_edge_tts(text: str) -> str:
     """Convert Gemini 3.8 inline tags into natural Vietnamese punctuation pauses for edge-tts."""
     if not text:
         return ""
-    out = _PAUSE_LONG_RE.sub("... ", text)
-    out = _PAUSE_SHORT_RE.sub(", ", out)
-    out = _VOCAL_EVENT_RE.sub(" ", out)
-    out = INLINE_TAG_PATTERN.sub(" ", out)
-    out = re.sub(r"[ \t]+([,.;!?…])", r"\1", out)
-    out = re.sub(r"(?:,\s*){2,}", ", ", out)
+    out = _strip_tags_with_pauses(text, long_pause="... ")
     out = re.sub(r"[ \t]{2,}", " ", out)
+    out = re.sub(r"[ \t]+\n", "\n", out)
     out = re.sub(r"\n{3,}", "\n\n", out)
     return out.strip()
 
@@ -116,13 +188,7 @@ def prepare_chunks_for_f5_vivoice(text: str, max_chars: int = 200) -> list[str]:
     """Normalize text to lowercase with punctuation preserved and split for F5-TTS ViVoice."""
     if not text:
         return []
-    out = _PAUSE_LONG_RE.sub(". ", text)
-    out = _PAUSE_SHORT_RE.sub(", ", out)
-    out = _VOCAL_EVENT_RE.sub(" ", out)
-    out = INLINE_TAG_PATTERN.sub(" ", out)
-    out = re.sub(r"[ \t]+([,.;!?…])", r"\1", out)
-    out = re.sub(r"(?:,\s*){2,}", ", ", out)
-    out = out.lower()
+    out = _strip_tags_with_pauses(text, long_pause=". ").lower()
     return split_vietnamese_chunks(out, max_chars=max_chars)
 
 
@@ -158,7 +224,7 @@ DEFAULT_VI_ABBREVIATIONS: dict[str, str] = {
     "PDF": "pê đê ép",
 }
 
-_TAG_PROTECT_RE = re.compile(r"</?[A-Za-z](?:[A-Za-z0-9 ,.'’\-]{0,78}[A-Za-z0-9.'’\-])?>")
+_TAG_PROTECT_RE = INLINE_TAG_PATTERN
 _VI_DIGITS = ("không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín")
 _VI_SCALES = ("", "nghìn", "triệu", "tỷ", "nghìn tỷ", "triệu tỷ")
 

@@ -96,6 +96,60 @@ def test_vi_text() -> None:
     assert "<" not in edge_clean and ">" not in edge_clean
     assert "Xin chào, mọi người" in edge_clean
 
+    # Official Gemini 3.8 "recommended vocal tags" (aistudio.google.com/docs/speech-generation, 2026-11)
+    # plus unknown/future ones: none may reach edge-tts or F5 as spoken text.
+    assert vi_text._TAG_PROTECT_RE is vi_text.INLINE_TAG_PATTERN
+    gemini_tags = (*vi_text.GEMINI_VOCAL_TAGS, "excited tone", "Laughs")
+    for tag in gemini_tags:
+        edge_out = vi_text.prepare_text_for_edge_tts(f"Xin chào <{tag}> mọi người.")
+        f5_out = " ".join(vi_text.prepare_chunks_for_f5_vivoice(f"Xin chào <{tag}> mọi người.", max_chars=200))
+        for out in (edge_out, f5_out):
+            assert "<" not in out and tag.split()[-1].lower() not in out.lower(), (tag, out)
+            assert "mọi người" in out.lower(), (tag, out)
+        chained_out = vi_text.prepare_text_for_edge_tts(
+            vi_text.normalize_vietnamese_for_tts(f"Xin chào <{tag}> 50k mọi người.")
+        )
+        assert "<" not in chained_out and tag.split()[-1].lower() not in chained_out.lower(), (tag, chained_out)
+        assert "năm mươi nghìn" in chained_out and "mọi người" in chained_out.lower(), (tag, chained_out)
+    edge = vi_text.prepare_text_for_edge_tts
+    assert edge("Anh ấy <heavy breath> chạy tới.") == "Anh ấy, chạy tới."
+    # Long free-form / punctuated English tags are stripped too.
+    assert edge("Tag <speaking very softly and slowly in a calm voice> xong <don't laugh> nhé.") == "Tag xong nhé."
+    # Not tags: comparisons and Vietnamese words in brackets must be kept verbatim.
+    for kept in ("x<5 và y>3", "a < b, c > d", "x < y và z > w", "x<y và z>w", "<rẻ nhất>"):
+        assert kept in edge(f"Nếu {kept} thì sao."), (kept, edge(f"Nếu {kept} thì sao."))
+    # A pause at line start / after punctuation must not leave a stray comma or "..".
+    assert edge("<heavy breath> Xin chào") == "Xin chào"
+    assert edge("Câu một. <exhales> Câu hai.") == "Câu một. Câu hai."
+    assert vi_text.prepare_chunks_for_f5_vivoice("Câu một! <long pause> Câu hai.") == ["câu một! câu hai."]
+    assert (
+        edge(vi_text.normalize_vietnamese_for_tts("Hôm nay 05/09/2026 <heavy breath> tăng 15% <throat-clearing> nhé."))
+        == "Hôm nay ngày năm tháng chín năm hai nghìn không trăm hai mươi sáu, tăng mười lăm phần trăm nhé."
+    )
+    assert edge(vi_text.normalize_vietnamese_for_tts("<heavy breath> Chốt 50k. <exhales> Xong!")) == "Chốt năm mươi nghìn. Xong!"
+    for kept in ("x<5 và y>3", "<rẻ nhất>"):
+        chained_kept = edge(vi_text.normalize_vietnamese_for_tts(f"Gói {kept} giá 50k."))
+        assert kept in chained_kept and "năm mươi nghìn" in chained_kept, (kept, chained_kept)
+    f5 = vi_text.prepare_chunks_for_f5_vivoice
+    # 1. Tags with inner spaces must be stripped (invariant 3).
+    assert edge("Xin chào < laugh > bạn") == "Xin chào bạn"
+    # 2. <long pause> after comma must upgrade comma rather than vanish.
+    assert edge("Xin chào, <long pause> bạn") == "Xin chào... bạn"
+    assert f5("Xin chào, <long pause> bạn") == ["xin chào. bạn"]
+    # 3. No stray comma when another tag sits before a pause tag.
+    assert edge("<laugh> <breath> Xin chào") == "Xin chào"
+    assert edge("Xin chào. <laugh> <breath> bạn") == "Xin chào. bạn"
+    # 4. Pause tag immediately before punctuation.
+    assert edge("Xin chào <breath>.") == "Xin chào."
+    # Round 2 review cases: no glued words/sentences, English comparisons & comma-in-brackets kept, no ",.".
+    assert edge("Câu một.<long pause>Câu hai.") == "Câu một. Câu hai."
+    assert f5("Câu một.<long pause>Câu hai.") == ["câu một. câu hai."]
+    assert edge("Xin chào,<breath>bạn") == "Xin chào, bạn"
+    assert "giá < max and min > 0" in edge("nếu giá < max and min > 0 thì")
+    assert edge("Xin chào < heavy breath > bạn") == "Xin chào, bạn"
+    assert "a<b, c>d" in edge("Công thức a<b, c>d nhé")
+    assert edge("Xin chào, <long pause>.") == "Xin chào."
+
     f5_chunks = vi_text.prepare_chunks_for_f5_vivoice("ĐÂY LÀ CÂU Tiếng Việt Có Dấu <short pause> Ngắt Nhịp!", max_chars=200)
     assert len(f5_chunks) == 1
     assert f5_chunks[0] == f5_chunks[0].lower()

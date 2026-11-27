@@ -10,13 +10,14 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | [2026-11-27-feat-loi-am-thanh-tts](2026-11-27-feat-loi-am-thanh-tts.md) | Gemini | Xong | PR #3 |
 | [2026-11-27-feat-nang-cap-loi-am-thanh](2026-11-27-feat-nang-cap-loi-am-thanh.md) | Gemini | Xong | PR #4 |
 | [2026-11-27-chore-quy-trinh-2-tac-tu](2026-11-27-chore-quy-trinh-2-tac-tu.md) | Claude | Xong | PR #5 |
+| [2026-11-26-fix-loc-the-edge-tts](2026-11-26-fix-loc-the-edge-tts.md) (C1) | Gemini | Xong | #2 |
 
 ## Lộ trình (chưa làm)
 Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhánh + một PR. Trạng thái kiểm kê theo code `main` ngày 2026-11-27.
 
 | # | Ưu tiên | Người làm | Việc | Lý do / hiện trạng |
 |---|---|---|---|---|
-| C1 | P1 | Gemini | **PR #2** (`fix/loc-the-edge-tts`): chỉ sửa `vi_text.py` + `test_vi_text` theo review của Claude: thẻ có khoảng trắng `< laugh >` phải bị lọc; `<long pause>` sau dấu phẩy không được mất; không còn dấu phẩy thừa khi có thẻ chen giữa (`<laugh> <breath> Xin chào`) hoặc thẻ đứng trước dấu câu (`Xin chào <breath>.`). Đã xong: gộp `_TAG_PROTECT_RE`, test nối tiếp normalize → edge (`48f86e2`). Phần merge `main`/xung đột README: Claude | Thẻ Gemini 3.8 ngoài 7 thẻ cũ bị edge-tts/F5 đọc thành tiếng. Kế hoạch: `2026-11-26-fix-loc-the-edge-tts.md` trên nhánh PR #2 |
+| C9 | P3 | Gemini | Lỗi nhỏ còn lại sau PR #2 (`vi_text.py` + `test_vi_text`): `<heavy  breath>`/`<long  pause>` nhiều khoảng trắng mất nhịp nghỉ (dùng `[ 	]+` trong `_PAUSE_*_RE`), mong đợi `edge("Xin chào <long  pause> bạn") == "Xin chào... bạn"`; `<long pause>` trước `;`/`:` bị hạ thành nghỉ ngắn, mong đợi `edge("Ngắt <long pause>; tiếp") == "Ngắt... tiếp"`; tùy chọn: lọc thẻ có dấu phẩy `<whispering, excited>` mà vẫn giữ `a<b, c>d` | Review lượt 3 PR #2 |
 | N1 | P1 | Claude | Nối lõi mới ra app: `/api/synthesize` trả `warnings`, `normalized_text`, `elapsed_sec`, `tts_model`; toast cảnh báo; khối "Văn bản máy đọc"; checkbox khử xì (`deess`) + sanitizer `server.py` cho đi qua; tiêu đề v2.1 (gộp C3, C7) | Engine trả các field này (`tts_engine.py` ~366-380) nhưng `server.py` bỏ đi; `dsp.py` có `deess`, UI chưa có nút |
 | C4 | P1 | Claude | GitHub Actions gọi `scripts/kiem_tra.py` mỗi PR (ubuntu + `ffmpeg`, `rubberband-cli`); test V8 dùng `node` khi không có `Code.exe` | 2 tác tử sửa song song → cần một chỗ kiểm chứng chung. Chưa kiểm chứng test chạy trên Ubuntu |
 | C2 | P1 | Claude | Cải tiến prompt Claude Project (`buildClaudeProjectSetup` / `buildClaudeDirectorPrompt` trong `static/presets.js`): thẻ XML, 2 ví dụ trước/sau, 2 khối code để copy, ~45 thẻ chính thức của Gemini 3.8 (tiếng Anh), style ≤ 300 ký tự | Chất lượng kịch bản đầu vào; prompt hiện chỉ liệt kê 4 thẻ |
