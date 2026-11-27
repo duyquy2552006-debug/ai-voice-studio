@@ -165,9 +165,14 @@ def main() -> int:
                 return False, f"{code} {raw.decode('utf-8', 'replace')[:160]}"
             body = json.loads(raw)
             outputs.append(body["filename"])
-            missing = [k for k in ("warnings", "normalized_text", "elapsed_sec") if k not in body]
-            if missing:
-                return False, f"200 nhưng thiếu khóa {missing}"
+            # _synth_payload luôn có đủ khóa (giá trị mặc định) → kiểm giá trị thật từ engine.
+            bad = [k for k, ok in (
+                ("elapsed_sec", isinstance(body.get("elapsed_sec"), (int, float))),
+                ("normalized_text", bool(body.get("normalized_text"))),
+                ("warnings", isinstance(body.get("warnings"), list)),
+            ) if not ok]
+            if bad:
+                return False, f"200 nhưng sai/thiếu giá trị {bad}"
             return True, f"200 xử lý {body['elapsed_sec']}s"
         return flow
 

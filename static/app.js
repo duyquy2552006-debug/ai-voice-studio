@@ -667,6 +667,7 @@
         $("synthWarnBox").style.display = warnings.length ? "block" : "none";
         $("synthNormalizedText").textContent = res.normalized_text || "";
         $("synthNormalizedBox").style.display = res.normalized_text ? "block" : "none";
+        $("synthNormalizedBox").open = false;
         $("synthResultBox").style.display = "block";
         $("synthDownloadLink").href = res.audio_url;
         $("synthDownloadLink").download = (form.voiceName || "voice_preview").replace(/\s+/g, "_") + ".wav";
@@ -1243,6 +1244,7 @@
         speed: 1.0,
         low_cut: true,
         denoise: false,
+        deess: false,
         normalize_lufs: true
       });
     });

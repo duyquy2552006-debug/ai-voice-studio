@@ -11,7 +11,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | [2026-11-27-feat-nang-cap-loi-am-thanh](2026-11-27-feat-nang-cap-loi-am-thanh.md) | Gemini | Xong | PR #4 |
 | [2026-11-27-chore-quy-trinh-2-tac-tu](2026-11-27-chore-quy-trinh-2-tac-tu.md) | Claude | Xong | PR #5 |
 | [2026-11-26-fix-loc-the-edge-tts](2026-11-26-fix-loc-the-edge-tts.md) (C1) | Gemini | Xong | #2 |
-| [2026-11-28-feat-noi-loi-ra-ui](2026-11-28-feat-noi-loi-ra-ui.md) (N1) | Claude | Đang làm | `feat/noi-loi-ra-ui` |
+| [2026-11-28-feat-noi-loi-ra-ui](2026-11-28-feat-noi-loi-ra-ui.md) (N1) | Claude | Xong | PR #6 |
 
 ## Lộ trình (chưa làm)
 Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhánh + một PR. Trạng thái kiểm kê theo code `main` ngày 2026-11-27.

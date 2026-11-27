@@ -1,10 +1,11 @@
 # Nối lõi âm thanh mới ra app (N1)
-Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/noi-loi-ra-ui · PR: – · Tạo: 2026-11-27 · Cập nhật: 2026-11-28
+Trạng thái: Xong #6 · Người làm: Claude
+Nhánh: feat/noi-loi-ra-ui · PR: #6 · Tạo: 2026-11-27 · Cập nhật: 2026-11-28
 
 ## Nhật ký
 - 2026-11-28: Lập kế hoạch sau khi merge PR #2, rà 2 vòng trên code thật. · Bước tiếp: duyệt → tạo nhánh, sửa `server.py`.
 - 2026-11-28: Làm xong server/static/test/smoke/AGENTS. `kiem_tra` DAT; `smoke_studio --tts` SMOKE_OK (tts-edge 200, gemini BLOCKED vì chưa có key). · Bước tiếp: PR → `/code-review` → merge.
+- 2026-11-28: PR #6, `/code-review` 1 lỗi quan trọng (nút reset Tab 3 không tắt khử xì) + 3 lỗi nhỏ (smoke luôn đạt, thứ tự cảnh báo trong chat, khối chuẩn hóa không thu lại) — đã sửa hết. `kiem_tra` DAT, `smoke --tts` SMOKE_OK → squash-merge. · Bước tiếp: C4 hoặc C2 theo lộ trình.
 
 ## Bối cảnh
 `tts_engine.synthesize_with_dsp` (`tts_engine.py:366-380`) trả `elapsed_sec`, `tts_model`, `normalized_text`, `warnings` nhưng `/api/synthesize` (`server.py:735-745`) bỏ đi → người dùng không thấy cảnh báo (style prompt bị cắt…) hay văn bản sau chuẩn hóa. `dsp.apply_vocal_dsp` có `deess` (`dsp.py:339`) nhưng UI không có nút và `_normalize_voice_dna` (`server.py:290-300`) làm rơi khóa này. Tiêu đề app còn "v2" dù phiên bản là 2.1.0.
@@ -36,7 +37,7 @@ Nhánh: feat/noi-loi-ra-ui · PR: – · Tạo: 2026-11-27 · Cập nhật: 2026
 - [x] `tests/test_studio_e2e.py`, hàm mới `test_server_synthesize_payload` (không đụng test lõi): thay tạm `server.tts_engine.synthesize_with_dsp` bằng hàm giả (khôi phục trong `finally`) → `server.synthesize(...)` trả đủ 4 khóa; `_normalize_voice_dna` giữ `deess=True`, mặc định `False`. `test_frontend_and_vsix_integrity` thêm: tiêu đề chứa `v{major.minor}` lấy từ `package.json` (bump quên sửa tiêu đề → đỏ). Test DOM ID có sẵn bắt ID thiếu.
 - [x] `smoke_studio.py` `f_tts`: kiểm phản hồi có `warnings` và `normalized_text`.
 - [x] `AGENTS.md`; xóa memory `project-handoff-pr2`.
-- [ ] Kiểm chứng → commit → PR → `/code-review` → merge → `Xong #PR`.
+- [x] Kiểm chứng → commit → PR → `/code-review` → merge → `Xong #PR`.
 
 ## Kiểm tra
 - `/kiem-tra` → `KIEM_TRA: DAT`.

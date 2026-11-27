@@ -1146,9 +1146,9 @@ async def chat_message(req: ChatMessageRequest) -> dict[str, Any]:
         change_summary = ", ".join(changes) if changes else "giữ nguyên thông số hiện tại"
         reply_text = f"Đã áp dụng: {change_summary}."
         if audio_info:
-            reply_text += f" Đã tạo file nghe thử ({audio_info['duration_sec']}s • {audio_info['engine']}) ngay bên dưới:"
             if audio_info["warnings"]:
                 reply_text += " ⚠️ " + " · ".join(audio_info["warnings"])
+            reply_text += f" Đã tạo file nghe thử ({audio_info['duration_sec']}s • {audio_info['engine']}) ngay bên dưới:"
         return {
             "reply": reply_text,
             "audio": audio_info,
