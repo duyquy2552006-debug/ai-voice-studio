@@ -1,6 +1,6 @@
 # Tối ưu token & quy trình làm việc với Claude
-Trạng thái: Đang làm · Người làm: Claude
-Nhánh: chore/toi-uu-token · PR: <#> · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
+Trạng thái: Xong #8 · Người làm: Claude
+Nhánh: chore/toi-uu-token · PR: #8 · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
 
 ## Nhật ký
 - 2026-11-28: kế hoạch rà 3 vòng (đo transcript, đọc bundle Claude Code 2.1.332) · Bước tiếp: tạo nhánh, làm bước 1.
