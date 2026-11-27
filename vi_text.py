@@ -5,14 +5,64 @@ from __future__ import annotations
 import re
 import unicodedata
 
+# Official Gemini 3.8 recommended vocal tags + pause tags (shared by spaced-tag matching and tests).
+GEMINI_VOCAL_TAGS: tuple[str, ...] = (
+    "argh",
+    "breath",
+    "heavy breath",
+    "exhale",
+    "exhales",
+    "cackle",
+    "cheer",
+    "chuckle",
+    "chuckles",
+    "cough",
+    "cry",
+    "gasp",
+    "giggle",
+    "groan",
+    "growl",
+    "grunt",
+    "grr",
+    "hiss",
+    "laugh",
+    "laughs",
+    "laughter",
+    "moan",
+    "pant",
+    "pff",
+    "phew",
+    "scream",
+    "shout",
+    "shriek",
+    "sigh",
+    "sighs",
+    "sneeze",
+    "snicker",
+    "snort",
+    "sob",
+    "throat-clearing",
+    "tsk",
+    "whimper",
+    "whispers",
+    "whispering",
+    "yawn",
+    "pause",
+    "short pause",
+    "long pause",
+)
+_KNOWN_TAG_ALT = "|".join(
+    r"[ \t]+".join(re.escape(part) for part in tag.split())
+    for tag in sorted(GEMINI_VOCAL_TAGS, key=len, reverse=True)
+)
+
 # Gemini 3.8 TTS uses English inline tags in angle brackets (<laugh>, <throat-clearing>, <whispering>...).
-# Its official list is long and non-exhaustive, so edge-tts/F5 strip ANY tag-shaped token instead of a whitelist.
-# A tag is ASCII only (Gemini tags are always English). Tight tags allow punctuation/digits up to 80 chars;
-# tags with spaces inside brackets (e.g. "< laugh >") require 2+ letter words without commas, so Vietnamese text
-# like "<rẻ nhất>" and comparisons like "x<5 và y>3", "a < b, c > d", "x < y và z > w" stay untouched.
+# Tight tags match any ASCII tag-shaped token (without commas, keeping "a<b, c>d"); tags with spaces next to
+# brackets (e.g. "< laugh >") match only GEMINI_VOCAL_TAGS so English comparisons like "giá < max and min > 0" stay intact.
 INLINE_TAG_PATTERN = re.compile(
-    r"</?[A-Za-z](?:[A-Za-z0-9 ,.'’\-]{0,78}[A-Za-z0-9.'’\-])?>"
-    r"|<[ \t]*/?[A-Za-z][A-Za-z'’\-]{0,28}[A-Za-z](?:[ \t]+[A-Za-z][A-Za-z'’\-]{0,28}[A-Za-z]){0,5}[ \t]*>"
+    r"</?[A-Za-z](?:[A-Za-z0-9 .'’\-]{0,78}[A-Za-z0-9.'’\-])?>"
+    rf"|<[ \t]*/?(?:{_KNOWN_TAG_ALT})[ \t]*>",
+    re.IGNORECASE | re.ASCII,
 )
 
 # Tags that mark a breathing pause become punctuation so edge-tts/F5 still pause naturally.
@@ -110,13 +160,13 @@ def _strip_tags_with_pauses(text: str, long_pause: str) -> str:
     out = re.sub(r"(?:\x00(?:SP|LP)\x00[ \t]*)*\x00LP\x00(?:[ \t]*\x00(?:SP|LP)\x00)*", "\x00LP\x00", out)
     out = re.sub(r"\x00SP\x00(?:[ \t]*\x00SP\x00)+", "\x00SP\x00", out)
     out = re.sub(r"(?m)^[ \t]*\x00SP\x00[ \t]*", "", out)
-    out = re.sub(r"([.!?…,;:])[ \t]*\x00SP\x00", r"\1", out)
+    out = re.sub(r"([.!?…,;:])[ \t]*\x00SP\x00", r"\1 ", out)
     out = re.sub(r"\x00SP\x00(?=[ \t]*[.!?…,;:])", "", out)
     out = re.sub(r"(?m)^[ \t]*\x00LP\x00[ \t]*", "", out)
-    out = re.sub(r"([.!?…;:])[ \t]*\x00LP\x00", r"\1", out)
-    out = re.sub(r"\x00LP\x00(?=[ \t]*[.!?…;:])", "", out)
+    out = re.sub(r"([.!?…;:])[ \t]*\x00LP\x00", r"\1 ", out)
     out = re.sub(r",[ \t]*\x00LP\x00", "\x00LP\x00", out)
     out = re.sub(r"\x00LP\x00[ \t]*,", "\x00LP\x00", out)
+    out = re.sub(r"\x00LP\x00(?=[ \t]*[.!?…;:])", "", out)
     out = out.replace("\x00LP\x00", long_pause).replace("\x00SP\x00", ", ")
     out = re.sub(r"[ \t]+([,.;!?…])", r"\1", out)
     out = re.sub(r"(?:,\s*){2,}", ", ", out)
@@ -129,6 +179,7 @@ def prepare_text_for_edge_tts(text: str) -> str:
         return ""
     out = _strip_tags_with_pauses(text, long_pause="... ")
     out = re.sub(r"[ \t]{2,}", " ", out)
+    out = re.sub(r"[ \t]+\n", "\n", out)
     out = re.sub(r"\n{3,}", "\n\n", out)
     return out.strip()
 

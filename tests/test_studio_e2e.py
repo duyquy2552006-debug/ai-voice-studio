@@ -99,12 +99,7 @@ def test_vi_text() -> None:
     # Official Gemini 3.8 "recommended vocal tags" (aistudio.google.com/docs/speech-generation, 2026-11)
     # plus unknown/future ones: none may reach edge-tts or F5 as spoken text.
     assert vi_text._TAG_PROTECT_RE is vi_text.INLINE_TAG_PATTERN
-    gemini_tags = (
-        "argh|breath|heavy breath|exhales|cackle|cheer|chuckle|chuckles|cough|cry|gasp|giggle|groan|growl|"
-        "grunt|grr|hiss|laugh|laughter|moan|pant|pff|phew|scream|shout|shriek|sigh|sighs|sneeze|snicker|"
-        "snort|sob|throat-clearing|tsk|whimper|whispers|whispering|yawn|short pause|long pause|"
-        "excited tone|Laughs"
-    ).split("|")
+    gemini_tags = (*vi_text.GEMINI_VOCAL_TAGS, "excited tone", "Laughs")
     for tag in gemini_tags:
         edge_out = vi_text.prepare_text_for_edge_tts(f"Xin chào <{tag}> mọi người.")
         f5_out = " ".join(vi_text.prepare_chunks_for_f5_vivoice(f"Xin chào <{tag}> mọi người.", max_chars=200))
@@ -146,6 +141,14 @@ def test_vi_text() -> None:
     assert edge("Xin chào. <laugh> <breath> bạn") == "Xin chào. bạn"
     # 4. Pause tag immediately before punctuation.
     assert edge("Xin chào <breath>.") == "Xin chào."
+    # Round 2 review cases: no glued words/sentences, English comparisons & comma-in-brackets kept, no ",.".
+    assert edge("Câu một.<long pause>Câu hai.") == "Câu một. Câu hai."
+    assert f5("Câu một.<long pause>Câu hai.") == ["câu một. câu hai."]
+    assert edge("Xin chào,<breath>bạn") == "Xin chào, bạn"
+    assert "giá < max and min > 0" in edge("nếu giá < max and min > 0 thì")
+    assert edge("Xin chào < heavy breath > bạn") == "Xin chào, bạn"
+    assert "a<b, c>d" in edge("Công thức a<b, c>d nhé")
+    assert edge("Xin chào, <long pause>.") == "Xin chào."
 
     f5_chunks = vi_text.prepare_chunks_for_f5_vivoice("ĐÂY LÀ CÂU Tiếng Việt Có Dấu <short pause> Ngắt Nhịp!", max_chars=200)
     assert len(f5_chunks) == 1
