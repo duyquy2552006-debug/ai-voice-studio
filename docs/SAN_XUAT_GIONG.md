@@ -33,7 +33,7 @@ Từ một giọng mẫu đến file âm thanh chuẩn phát sóng. Công cụ: 
 - **Thẻ dành cho khoảnh khắc, style dành cho tông chung.** Đừng nhồi thẻ vào mọi câu.
 - **Không viết chỉ dẫn trong ngoặc đơn** kiểu `(nghỉ nhẹ)`, vì model sẽ đọc thành tiếng.
 - **Style ngắn gọn, cụ thể, cùng hướng với nội dung.** Style dài làm giọng "trôi", và app cắt style ở 380 ký tự, nên giữ ≤ 300. Mô tả gợi hình ("ấm áp như kể chuyện bên tai") hiệu quả hơn tính từ chung chung ("ấm").
-- Edge-TTS và F5-TTS: app tự lọc mọi thẻ chính thức (thẻ nghỉ đổi thành dấu ngắt, thẻ khác bị bỏ), nên cùng một kịch bản dùng được cho cả 3 engine.
+- Edge-TTS và F5-TTS: app tự lọc mọi thẻ chính thức. Thẻ nghỉ/hơi thở thành dấu ngắt, thẻ khác (`<sigh>`, `<laugh>`…) bị bỏ hẳn, nên chỗ cần ngắt vẫn phải có dấu câu. Giữ được điều đó thì cùng một kịch bản dùng được cho cả 3 engine.
 
 ## Checklist QC (nghe trước khi xuất bản)
 - [ ] Không có thẻ hay chỉ dẫn nào bị đọc thành tiếng

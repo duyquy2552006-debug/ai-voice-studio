@@ -93,8 +93,10 @@ def test_noi_dung_prompt() -> None:
     for ex in r["examples"]:
         assert len(ex["style"]) < STYLE_MAX, f"style vi du dai {len(ex['style'])}"
         assert "(" not in ex["script"] and "[" not in ex["script"], "vi du khong duoc co chi dan trong ngoac"
-        used = set(re.findall(r"<([^<>]+)>", ex["script"]))
-        assert used and used <= set(r["rec"]), f"vi du dung the ngoai danh sach uu tien: {used}"
+        found = re.findall(r"<([^<>]+)>", ex["script"])
+        assert found and set(found) <= set(r["rec"]), f"vi du dung the ngoai danh sach uu tien: {found}"
+        sentences = len(re.findall(r"[.!?…]", ex["script"]))
+        assert len(found) <= max(1, sentences // 2), "vi du pham quy tac ~1 the / 2-3 cau"
     assert all(f"<{t}>" in r["studio"] for t in r["rec"]), "ghi chu Gemini Studio phai liet ke the uu tien"
     print("[OK] noi dung 2 prompt Claude + ghi chu Gemini Studio")
 

@@ -199,6 +199,7 @@
   const RECOMMENDED_TAGS = ["short pause", "long pause", "breath", "heavy breath", "sigh", "laugh", "cough", "gasp"];
   // App cắt style ở 380 ký tự (tts_engine.GEMINI_STYLE_MAX_CHARS) → yêu cầu Claude chừa lề.
   const CLAUDE_STYLE_MAX = 300;
+  const DEFAULT_VOICE_NAME = "Giọng tùy chỉnh";
 
   function tagList(tags) {
     return tags.map((t) => `<${t}>`).join(" ");
@@ -207,7 +208,7 @@
   function buildClaudeCharacterXml(s) {
     return [
       "<nhan_vat>",
-      `Tên hồ sơ: ${s.voiceName || "Giọng tùy chỉnh"}`,
+      `Tên hồ sơ: ${s.voiceName || DEFAULT_VOICE_NAME}`,
       `Giới tính & tuổi: ${getLabel("gender", s.gender, "vi")}, ${s.age} tuổi`,
       `Vùng miền: ${getLabel("region", s.region, "vi")}`,
       `Chất giọng: ${getLabel("resonance", s.resonance, "vi")}, ${getLabel("texture", s.texture, "vi")}`,
@@ -223,7 +224,7 @@
     {
       before: "Theo báo cáo Q3/2025, doanh thu mảng AI của công ty tăng 35%, đạt 1,2 tỷ USD (gấp đôi cùng kỳ).",
       script:
-        "Theo báo cáo quý ba năm hai nghìn không trăm hai mươi lăm, <short pause> doanh thu mảng trí tuệ nhân tạo của công ty tăng ba mươi lăm phần trăm. <short pause> Con số đạt một phẩy hai tỷ đô la Mỹ, gấp đôi cùng kỳ năm ngoái.",
+        "Theo báo cáo quý ba năm hai nghìn không trăm hai mươi lăm, doanh thu mảng trí tuệ nhân tạo của công ty tăng ba mươi lăm phần trăm. <short pause> Doanh thu đạt một phẩy hai tỷ đô la Mỹ, gấp đôi cùng kỳ.",
       style:
         "Confident Vietnamese news anchor, clear and steady, medium pace, light emphasis on the numbers, warm but professional studio tone."
     },
@@ -231,7 +232,7 @@
       before:
         "Mẹ tôi mất năm tôi mười tuổi, tôi nhớ nhất là mùi bếp củi mỗi sáng và giọng mẹ gọi dậy đi học (đoạn này đọc chậm, buồn).",
       script:
-        "Mẹ tôi mất năm tôi mười tuổi. <breath> Điều tôi nhớ nhất, là mùi bếp củi mỗi sáng. <sigh> Và giọng mẹ gọi, dậy đi học con ơi.",
+        "Mẹ tôi mất năm tôi mười tuổi. <sigh> Điều tôi nhớ nhất, là mùi bếp củi mỗi sáng, và giọng mẹ gọi dậy đi học.",
       style:
         "Gentle, intimate storyteller speaking softly close to the mic, slow reflective pace, tender and slightly sorrowful, natural pauses, never theatrical."
     }
@@ -255,6 +256,7 @@
       "- TUYỆT ĐỐI không viết chỉ dẫn trong ngoặc đơn hay ngoặc vuông như (nghỉ nhẹ), [cười]: TTS sẽ đọc thành tiếng. Ý đồ diễn xuất chung đưa vào style.",
       "- Thẻ chỉ dùng ngoặc nhọn, chữ thường, tiếng Anh, đúng như danh sách trong <the_hop_le>.",
       "- Thẻ dành cho khoảnh khắc, style dành cho tông chung: trung bình không quá 1 thẻ cho mỗi 2–3 câu, không mở đầu kịch bản bằng thẻ.",
+      "- Thẻ không thay được dấu câu: Edge-TTS và F5-TTS chỉ đổi thẻ nghỉ/hơi thở thành dấu ngắt và bỏ các thẻ khác, nên chỗ cần ngắt vẫn phải có dấu phẩy hoặc dấu chấm.",
       "- Giữ nguyên ý và thông tin của bản gốc; không thêm lời dẫn hay bình luận.",
       "</quy_tac>",
       "",
@@ -269,9 +271,10 @@
       "</vi_du>",
       "",
       "<dinh_dang>",
-      `Trả lời ĐÚNG 2 khối code ${fence}text, không viết gì trước, giữa hay sau 2 khối:`,
+      `Khi nhận nội dung cần viết lại: trả lời ĐÚNG 2 khối code ${fence}text, không viết gì trước, giữa hay sau 2 khối:`,
       "1. Khối 1: kịch bản đọc hoàn chỉnh.",
       `2. Khối 2: đúng 1 dòng Style Instructions tiếng Anh, tối đa ${CLAUDE_STYLE_MAX} ký tự (app tự cắt ở 380), mô tả giọng, nhịp, cảm xúc hợp với nhân vật và nội dung.`,
+      "Khi tôi hỏi hoặc góp ý (không gửi nội dung mới): trả lời ngắn bằng văn bản thường.",
       "</dinh_dang>"
     ].join("\n");
   }
@@ -303,7 +306,7 @@
 
   function buildClaudeDirectorPrompt(s) {
     return [
-      "Hãy đóng vai Đạo diễn Âm thanh & Biên kịch Giọng đọc tiếng Việt. Kịch bản được đọc bằng Gemini 3.8 TTS (giữ thẻ), Edge-TTS và F5-TTS (app tự đổi thẻ thành dấu ngắt).",
+      "Hãy đóng vai Đạo diễn Âm thanh & Biên kịch Giọng đọc tiếng Việt. Kịch bản được đọc bằng Gemini 3.8 TTS (giữ thẻ), Edge-TTS và F5-TTS (xem <quy_tac>).",
       "Viết lại <kich_ban_goc> cho nhân vật trong <nhan_vat>: làm theo <quy_tac>, chỉ dùng thẻ trong <the_hop_le>, học cách làm từ <vi_du> và trả lời theo <dinh_dang>.",
       "",
       buildClaudeCharacterXml(s),
@@ -413,9 +416,9 @@
 
   function buildClaudeProjectSetup(s) {
     return [
-      `=== DÁN VÀO 'PROJECT INSTRUCTIONS' TRÊN CLAUDE PRO (Kênh / Hồ sơ: ${s.voiceName || "Giọng Độc Bản"}) ===`,
+      `=== DÁN VÀO 'PROJECT INSTRUCTIONS' TRÊN CLAUDE PRO (Kênh / Hồ sơ: ${s.voiceName || DEFAULT_VOICE_NAME}) ===`,
       "",
-      "Bạn là Biên kịch & Đạo diễn Nhịp thở tiếng Việt chuyên trách cho nhân vật giọng đọc trong <nhan_vat>. Kịch bản được đọc bằng Gemini 3.8 TTS (giữ thẻ), Edge-TTS và F5-TTS (app tự đổi thẻ thành dấu ngắt).",
+      "Bạn là Biên kịch & Đạo diễn Nhịp thở tiếng Việt chuyên trách cho nhân vật giọng đọc trong <nhan_vat>. Kịch bản được đọc bằng Gemini 3.8 TTS (giữ thẻ), Edge-TTS và F5-TTS (xem <quy_tac>).",
       "Mỗi khi tôi gửi nội dung hoặc ý tưởng thô, hãy viết lại theo <quy_tac>, chỉ dùng thẻ trong <the_hop_le>, học cách làm từ <vi_du> và trả lời theo <dinh_dang>.",
       "",
       buildClaudeCharacterXml(s),
