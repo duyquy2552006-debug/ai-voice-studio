@@ -1,8 +1,13 @@
 {
   "plansDirectory": "docs/plans",
+  "showClearContextOnPlanAccept": true,
   "permissions": {
     "allow": [
       "PowerShell(.venv\\Scripts\\python.exe -u tests\\test_studio_e2e.py)",
+      "PowerShell(.venv\\Scripts\\python.exe -u tests\\test_scripts.py)",
+      "PowerShell(.venv\\Scripts\\python.exe scripts\\pr.py *)",
+      "PowerShell(.venv\\Scripts\\python.exe scripts\\do_token.py)",
+      "PowerShell(.venv\\Scripts\\python.exe scripts\\do_token.py *)",
       "PowerShell(.venv\\Scripts\\python.exe scripts\\build_vsix.py)",
       "PowerShell(.venv\\Scripts\\python.exe scripts\\scan_secrets.py)",
       "PowerShell(.venv\\Scripts\\python.exe scripts\\kiem_tra.py)",
@@ -59,7 +64,11 @@
       "Bash(git pull --ff-only *)",
       "Bash(gh pr view *)",
       "Bash(gh pr diff *)",
-      "Bash(gh pr checks *)"
+      "Bash(gh pr checks *)",
+      "Bash(.venv/Scripts/python.exe -u tests/test_scripts.py)",
+      "Bash(.venv/Scripts/python.exe scripts/pr.py *)",
+      "Bash(.venv/Scripts/python.exe scripts/do_token.py)",
+      "Bash(.venv/Scripts/python.exe scripts/do_token.py *)"
     ],
     "deny": [
       "PowerShell(git push --force *)",

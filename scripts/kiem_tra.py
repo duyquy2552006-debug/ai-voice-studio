@@ -1,4 +1,4 @@
-"""/kiem-tra trong 1 lệnh: build lại VSIX + test E2E + quét key.
+"""/kiem-tra trong 1 lệnh: build lại VSIX + mọi tests/test_*.py + quét key.
 
 Chỉ dùng thư viện chuẩn. Đạt → in ~4 dòng. Lỗi → in thêm 40 dòng cuối của bước hỏng.
 Mã thoát: 0 = ĐẠT / ĐẠT MỘT PHẦN, 1 = KHÔNG ĐẠT.
@@ -43,18 +43,29 @@ def main() -> int:
         lines.append(f"- vsix: LOI (ma {code})")
         failures.append("=== build VSIX ===\n" + _tail(out))
 
-    code, out = _run([PY, "-u", "tests/test_studio_e2e.py"])
-    has_v8 = "V8_SYNTAX_OK" in out
-    passed = code == 0 and "ALL TESTS PASSED" in out
-    if passed and not has_v8 and ON_CI:
-        lines.append("- test: ALL TESTS PASSED nhung THIEU V8 (CI phai co node)")
-        failures.append("=== test E2E: thieu V8_SYNTAX_OK tren CI ===\n" + _tail(out))
-    elif passed:
-        partial = not has_v8
-        lines.append("- test: " + ("V8_SYNTAX_OK + " if has_v8 else "(bo qua V8) ") + "ALL TESTS PASSED")
+    # Mọi tests/test_*.py, mỗi file tự chạy được và phải in ALL TESTS PASSED (C10 tách test lõi ra file riêng).
+    test_files = sorted((ROOT / "tests").glob("test_*.py"))
+    all_out = ""
+    bad: list[str] = []
+    for tf in test_files:
+        code, out = _run([PY, "-u", f"tests/{tf.name}"])
+        all_out += out
+        if code != 0 or "ALL TESTS PASSED" not in out:
+            bad.append(tf.name)
+            failures.append(f"=== test {tf.name} (ma {code}) ===\n" + _tail(out))
+    has_v8 = "V8_SYNTAX_OK" in all_out
+    if not test_files:
+        lines.append("- test: LOI (khong co tests/test_*.py)")
+        failures.append("=== test ===\nkhong tim thay tests/test_*.py")
+    elif bad:
+        lines.append(f"- test: LOI ({', '.join(bad)})")
+    elif not has_v8 and ON_CI:
+        lines.append(f"- test: {len(test_files)} file ALL TESTS PASSED nhung THIEU V8 (CI phai co node)")
+        failures.append("=== test E2E: thieu V8_SYNTAX_OK tren CI ===\n" + _tail(all_out))
     else:
-        lines.append(f"- test: LOI (ma {code})")
-        failures.append("=== test E2E ===\n" + _tail(out))
+        partial = not has_v8
+        lines.append(f"- test: {len(test_files)} file " + ("V8_SYNTAX_OK + " if has_v8 else "(bo qua V8) ")
+                     + "ALL TESTS PASSED")
 
     code, out = _run([PY, "scripts/scan_secrets.py"])
     if code == 0 and "SECRET_SCAN_OK" in out:

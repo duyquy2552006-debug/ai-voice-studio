@@ -16,24 +16,26 @@
 4. **Bảo mật:** Tuyệt đối không commit `workspace_data/chat_config.json`, `workspace_data/uploads/*`, `workspace_data/outputs/*`, hay file nhị phân trong `bin/`. Không bao giờ chép API key vào code, tài liệu, file kế hoạch hay câu trả lời — kể cả key "thử". Key Gemini chỉ nằm trong `chat_config.json` (nhập qua ⚙️). `scripts/scan_secrets.py` phải in `SECRET_SCAN_OK` trước mọi commit; git hook `.githooks/pre-commit` tự chặn (bật bằng `git config core.hooksPath .githooks`, `chay_voice_studio.bat` tự làm).
 
 ## Phân công Claude ↔ Gemini (Antigravity)
-- **Lõi âm thanh chỉ Gemini sửa:** `dsp.py`, `tts_engine.py`, `vi_text.py`, test lõi (`test_vi_text`, `test_dsp_pipeline`, `test_audio_core_*`). Claude được **đọc** lõi để tích hợp, không sửa bằng bất kỳ cách nào (deny `Edit` trong `.claude/settings.json` + không dùng shell). Gemini không sửa phần còn lại (xem `GEMINI.md`).
+- **Lõi âm thanh chỉ Gemini sửa:** `dsp.py`, `tts_engine.py`, `vi_text.py`, test lõi (`test_vi_text`, `test_dsp_pipeline`, `test_audio_core_*`, sau C10 nằm ở `tests/test_loi_am_thanh.py`). Claude được **đọc** lõi để tích hợp, không sửa bằng bất kỳ cách nào (deny `Edit` trong `.claude/settings.json` + không dùng shell). Gemini không sửa phần còn lại (xem `GEMINI.md`).
 - **Gemini chỉ làm âm thanh:** sửa code + test lõi, commit/push code đó, ghi file kế hoạch của chính task lõi. **Mọi việc khác là của Claude**, kể cả trên nhánh của Gemini: cập nhật `docs/plans/README.md`/lộ trình, merge `main` vào nhánh, giải xung đột tài liệu, review, merge PR. Xung đột nằm *trong file lõi* → trả lại Gemini.
 - **Giao việc qua cột "Người làm"** (Claude ghi): việc của Claude cần đổi lõi → dòng `Gemini`, kèm đầu vào/đầu ra mong muốn và các ca test cụ thể, rồi báo người dùng chuyển Antigravity. Gemini thêm tính năng lõi cần API/UI → Gemini chỉ ghi vào **mô tả PR**, Claude chép thành dòng `Claude`.
 - **Review chéo:** PR lõi của Gemini → Claude chạy `/code-review` (chỉ báo lỗi, không sửa) và đăng kết quả lên PR bằng `gh pr comment` (Gemini không đọc được chat của Claude) → Gemini sửa → người dùng bảo "merge" → Claude merge.
 - **Không chạy song song:** một thư mục, một tác tử tại một thời điểm. Trước khi chuyển tác tử, cây phải sạch (đã commit/PR).
 
 ## Kiểm chứng (bắt buộc sau mọi lần sửa code) — mỗi lớp 1 lệnh, chỉ đọc dòng kết quả
-- **`/kiem-tra`** = `.venv\Scripts\python.exe scripts\kiem_tra.py` → `KIEM_TRA: DAT`. Script gộp test E2E (`V8_SYNTAX_OK` + `ALL TESTS PASSED`), quét key và luôn build lại VSIX trước test.
+- **`/kiem-tra`** = `.venv\Scripts\python.exe scripts\kiem_tra.py` → `KIEM_TRA: DAT`. Script chạy mọi `tests/test_*.py` (mỗi file tự chạy được, in `ALL TESTS PASSED`; E2E in thêm `V8_SYNTAX_OK`), quét key và luôn build lại VSIX trước test.
 - **CI** (`.github/workflows/kiem-tra.yml`): GitHub chạy đúng lệnh `/kiem-tra` trên Ubuntu, Python 3.10 + 3.14, cho mọi PR và mỗi lần `main` đổi. Trên CI thiếu V8 = `KHONG_DAT`. Xem kết quả: `gh pr checks <PR> --watch`.
 - **`/verify`** (skill `run-studio`) = `.venv\Scripts\python.exe scripts\smoke_studio.py [--tts] [--keep]` → `SMOKE_OK`. Chạy port 8799, không bao giờ đụng 8765.
 - Đầu phiên, hook SessionStart (`scripts/session_brief.py`) in nhánh + kế hoạch đang làm + Nhật ký mới nhất. Dùng thông tin đó, đừng dò lại.
 
 ## Tiết kiệm token
+- **Chi phí ≈ số lượt × độ dài ngữ cảnh** (mỗi lượt đọc lại cả ngữ cảnh; đo bằng `scripts/do_token.py`). Cắt phiên ở 2 mốc: (a) duyệt kế hoạch → chọn "clear context" trong hộp thoại; (b) `pr.py mo` báo ngữ cảnh ≥100k → dừng, đề xuất `/clear` rồi "review và merge PR #N". Gom các Edit cùng file, gửi song song lệnh độc lập.
+- **Model:** Sonnet cho tài liệu/merge/hỏi nhanh; Opus cho DSP, bug khó, thiết kế.
 - **Không gọi subagent** (Explore/Plan/general-purpose) cho task nhỏ/vừa, kể cả trong plan mode. Repo nhỏ, đọc thẳng là đủ. Chỉ gọi khi người dùng yêu cầu hoặc khi phải quét >15 file.
 - **File >500 dòng** (`static/app.js`, `server.py`, `static/presets.js`, test): `Grep` tìm trước, `Read` theo `offset/limit`. Không đọc nguyên file.
-- **Kế hoạch mới ≤ 60 dòng** (áp dụng từ 2026-11-26, file cũ giữ làm lịch sử), tự phản biện 1 vòng có kiểm chứng (đọc code thật, tìm lỗ hổng, cắt thừa). Không chép lại nội dung đã có trong file này.
+- **Kế hoạch mới ≤ 60 dòng** (áp dụng từ 2026-11-26, file cũ giữ làm lịch sử), rà 2–3 vòng có kiểm chứng trước khi trình (đọc code thật, tìm lỗ hổng/chép lặp, cắt thừa; rẻ hơn bị trả lại). Không chép lại nội dung đã có trong file này.
 - **`/verify` chỉ khi hành vi đổi** (API, DSP, logic JS). Sửa CSS/chữ/tài liệu → bỏ qua, ghi lý do trong báo cáo.
-- **`/code-review low`** cho PR chỉ có tài liệu/cấu hình. PR đụng DSP/API dùng mức mặc định.
+- **`/code-review low`** cho PR chỉ có tài liệu/cấu hình. PR đụng DSP/API dùng mức mặc định. Sửa xong lỗi review → chỉ review lại khi phần sửa có logic mới.
 - Bước kiểm chứng lặp lại nhiều lần → thêm vào script, đừng gõ tay từng lệnh.
 
 ## Quy trình làm việc với Claude
@@ -44,8 +46,10 @@
   - PR merge xong → `Xong` + số PR. Người dùng nói "lưu làm sau" → `Hoãn`.
 - **Nhánh:** đầu mỗi task sửa code, nếu đang ở `main` và cây sạch → tạo nhánh `feat|fix|refactor|docs|chore/<mo-ta-ngan>`; cây bẩn → hỏi trước.
 - **Commit:** `type(scope): mô tả tiếng Việt` (Conventional Commits), scope ∈ `server, dsp, tts, vi_text, colab, ui, vscode, tests, scripts, docs`.
-- **Tự động khi kiểm chứng xanh** (người dùng cho phép lâu dài, 2026-11-27): Claude **tự** commit → push → `gh pr create` → `/code-review` → sửa lỗi → **tự merge**, không cần hỏi, khi đủ 4 điều kiện: `/kiem-tra` ra `KIEM_TRA: DAT`; `/verify` ra `SMOKE_OK` (nếu DoD yêu cầu); CI xanh (`gh pr checks <PR> --watch`); `/code-review` không còn lỗi "important" chưa xử lý. Thiếu 1 điều kiện → dừng, báo nguyên văn. Vẫn phải hỏi: đổi API key/bí mật, xóa nhánh chưa merge, mọi việc ngoài repo. PR lõi của Gemini: Claude merge khi review lại không còn lỗi quan trọng và CI xanh.
-- **Merge (có remote `origin`):** `git merge origin/main` vào nhánh (không rebase vì cần force-push, bị chặn) → chạy lại `/kiem-tra` → `gh pr create` (tiêu đề Conventional tiếng Việt, vì nó thành commit squash) → `/code-review` → `gh pr checks <PR> --watch` xanh → `gh pr merge --squash --delete-branch` → `git switch main && git pull --ff-only` → kế hoạch `Xong #PR`. Chưa có remote: `git merge --squash <nhánh>` rồi commit.
+- **Tự động khi kiểm chứng xanh** (người dùng cho phép lâu dài, 2026-11-27): Claude **tự** commit → `pr.py mo` → `/code-review` → sửa lỗi → `pr.py xong` (**tự merge**), không cần hỏi, khi đủ 4 điều kiện: `/kiem-tra` ra `KIEM_TRA: DAT`; `/verify` ra `SMOKE_OK` (nếu DoD yêu cầu); CI xanh (`pr.py xong` tự chờ); `/code-review` không còn lỗi "important" chưa xử lý. Thiếu 1 điều kiện → dừng, báo nguyên văn. Vẫn phải hỏi: đổi API key/bí mật, xóa nhánh chưa merge, mọi việc ngoài repo. PR lõi của Gemini: Claude merge khi review lại không còn lỗi quan trọng và CI xanh.
+- **PR & merge = 2 lệnh** (`scripts/pr.py`, mỗi bước 1 dòng, không force/rebase):
+  - `pr.py mo --title "<Conventional tiếng Việt, thành commit squash>" --body-file <file> --ke-hoach docs/plans/<file>.md`: merge `origin/main` (xung đột để nguyên; file lõi → trả Gemini) → `/kiem-tra` → push → mở PR → ghi `Xong #N` vào kế hoạch + README.
+  - `pr.py xong [N]`: chờ CI xanh → merge squash, xóa nhánh → `main` + `pull --ff-only`. Dùng được cho PR của Gemini.
 - **Deny rule** (`.claude/settings.json`): chặn các dạng thường gặp của `push --force`/`-f`, `reset --hard`, `git clean` (kể cả cờ đặt sau, `git -C`), và mọi lệnh shell/Read nhắc tới `chat_config.json`. Đây là lưới an toàn khớp theo mẫu, không phải rào tuyệt đối: dù rule không bắt được thì vẫn **không** làm các việc đó. Ngoài ra không `checkout -- <file>` hay xóa nhánh chưa merge khi chưa hỏi; không đọc/in API key bằng script.
 - **Definition of Done:** `/kiem-tra` đạt; task đổi hành vi ở `server.py`/`dsp.py`/`tts_engine.py`/`static/` thêm `/verify`. Test đỏ → sửa, hoặc báo nguyên văn lỗi; không được báo "xong".
 - **Phiên bản:** `2.1.0` hard-code ở `vscode-voice-studio/package.json` và assert trong `tests/test_studio_e2e.py`; `<title>` của `static/index.html` phải chứa `v2.1` (test tự kiểm) — bump phải sửa đồng bộ cả ba + tiêu đề file này.

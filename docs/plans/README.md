@@ -13,6 +13,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | [2026-11-26-fix-loc-the-edge-tts](2026-11-26-fix-loc-the-edge-tts.md) (C1) | Gemini | Xong | #2 |
 | [2026-11-28-feat-noi-loi-ra-ui](2026-11-28-feat-noi-loi-ra-ui.md) (N1) | Claude | Xong | PR #6 |
 | [2026-11-28-chore-ci-kiem-tra](2026-11-28-chore-ci-kiem-tra.md) (C4) | Claude | Xong | PR #7 |
+| [2026-11-28-chore-toi-uu-token](2026-11-28-chore-toi-uu-token.md) | Claude | Đang làm | chore/toi-uu-token |
 
 ## Lộ trình (chưa làm)
 Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhánh + một PR. Trạng thái kiểm kê theo code `main` ngày 2026-11-27.
@@ -24,6 +25,8 @@ Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhán
 | C8 | P3 | Gemini | Lọc thẻ `[...]` kiểu Gemini 3.1 và backchannel `\|…\|` của 3.8 trước edge-tts/F5 | Phát hiện khi làm C1; chưa có bằng chứng người dùng gặp |
 | G3 | P3 | Claude | Kiểm định QA (`dsp.inspect_audio_quality`) dạng checkbox tùy chọn trên UI | Lõi có sẵn (PR #4), mới dùng qua CLI `--qa`; tốn thêm 1 lượt ffmpeg |
 | G4 | P3 | Claude | Từ điển viết tắt riêng: UI + lưu cấu hình → truyền `abbreviations` | `normalize_vietnamese_for_tts` đã nhận tham số này, server chưa truyền |
-| C6 | P3 | Claude | Tách dần `static/app.js` theo tab, `server.py` bằng `APIRouter`, chỉ khi đụng tới | Giảm ngữ cảnh mỗi task, giữ invariant zero-bloat |
+| C10 | P2 | Gemini | Chuyển `test_vi_text`, `test_dsp_pipeline`, `test_audio_core_*` từ `tests/test_studio_e2e.py` sang `tests/test_loi_am_thanh.py` (tự chạy được, `main()` in `ALL TESTS PASSED`), chép helper cần thiết; **giữ** `_make_synthetic_voice_wav` ở e2e (`scripts/smoke_studio.py` import). Đầu ra: `KIEM_TRA: DAT` (đã tự chạy mọi `tests/test_*.py`), tổng số ca không đổi. Sau đó Claude bỏ chú thích "sau C10" trong AGENTS/GEMINI | File test chung → Claude/Gemini dễ xung đột; mỗi bên đọc file nhỏ hơn |
+| C6a | P2 | Claude | `server.py` (~1.2k dòng) → `APIRouter` theo nhóm endpoint (synthesize, polish, chat, gemini), giữ nguyên URL | Giảm ngữ cảnh mỗi task, giữ zero-bloat |
+| C6b | P2 | Claude | `static/app.js` (~1.7k dòng) → ES module theo tab, không bundler; kiểm webview VSIX tải được module | Như trên |
 
 Đã xong ngoài kế hoạch: C3 phía engine và C5 (model `gemini-3.8-flash-lite-tts`) trong PR #3.

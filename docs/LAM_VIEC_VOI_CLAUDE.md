@@ -27,8 +27,9 @@ Bạn yêu cầu ─► Claude phân loại
 ─► Sửa code ─► /kiem-tra (1 lệnh: test + quét key + VSIX)
            ─► /verify (1 lệnh: chạy app thật ở 8799, chỉ khi hành vi đổi)
 ─► Claude báo: đã đổi gì · lệnh + output thật · rủi ro
-─► "push" + "mở PR" ─► /code-review ─► bạn xem ─► "merge"
+─► pr.py mo (merge main, kiểm tra, push, mở PR) ─► /code-review ─► pr.py xong (chờ CI, merge)
 ```
+Ngữ cảnh đã lớn thì Claude sẽ dừng ở 2 mốc và đề xuất `/clear` (xem mục 5).
 Quy tắc chi tiết (kế hoạch, nhánh, commit, merge) nằm trong [AGENTS.md](../AGENTS.md). Claude đọc file đó mỗi phiên.
 
 **Việc lõi âm thanh** (`dsp.py`, `tts_engine.py`, `vi_text.py`) → mở **Antigravity (Gemini)**, không giao Claude. Gemini *chỉ* sửa code âm thanh. Tài liệu, lộ trình, giải xung đột, review và merge đều do Claude làm. Xem việc của ai ở cột "Người làm" trong [docs/plans/README.md](plans/README.md). Gemini push xong → nói với Claude *"review PR #N"*. Không chạy hai bên cùng lúc.
@@ -46,7 +47,8 @@ Quy tắc chi tiết (kế hoạch, nhánh, commit, merge) nằm trong [AGENTS.m
 | `bỏ nhánh này` | hỏi xác nhận rồi quay về `main`, xóa nhánh |
 | `lưu làm sau` | đặt file kế hoạch ở trạng thái **Hoãn** + ghi Nhật ký |
 | `làm tiếp kế hoạch <tên file>` | đọc Nhật ký trong file rồi làm tiếp từ đó |
-| `/kiem-tra` | test E2E + build VSIX nếu sửa extension |
+| `/kiem-tra` | mọi `tests/test_*.py` + quét key + build lại VSIX |
+| `review và merge PR #N` | (phiên mới sau `/clear`) `/code-review` → sửa → `pr.py xong` |
 | `/verify` | chạy app thật ở port 8799 và kiểm chứng thay đổi |
 | `cho tôi xem UI` | chạy `smoke_studio.py --keep`, bạn mở `http://127.0.0.1:8799` để xem |
 | `nhớ rằng …` | lưu vào memory cho các phiên sau |
@@ -55,16 +57,20 @@ Quy tắc chi tiết (kế hoạch, nhánh, commit, merge) nằm trong [AGENTS.m
 Trong [docs/plans/](plans/), bảng tổng hợp ở [docs/plans/README.md](plans/README.md). Nhật ký nằm ngay đầu mỗi file, nên dừng giữa chừng hay đổi laptop vẫn làm tiếp được: chỉ cần nói *"làm tiếp"*.
 
 ## 5. Tiết kiệm token & giữ ngữ cảnh gọn
-- **1 task = 1 nhánh = 1 phiên.** Merge xong thì `/clear` ngay.
-- **Nêu tên file/hàm** nếu bạn biết. Claude đỡ phải tìm, mà tìm là việc tốn token nhất.
+- **Chi phí ≈ số lượt × độ dài ngữ cảnh.** Mỗi lượt Claude đọc lại cả ngữ cảnh, nên một lượt ở 200k tốn gấp 4 lần một lượt ở 50k. Đo lại: `.venv\Scripts\python.exe scripts\do_token.py`.
+- **2 mốc nên `/clear`:**
+  - (a) Khi duyệt kế hoạch, chọn **"Yes, clear context…"**. Kế hoạch đã nằm trong file nên không mất gì.
+  - (b) Khi Claude báo `PR_MO: #N · ngu canh ~120k → nen /clear`, gõ `/clear` rồi nói *"review và merge PR #N"*.
+  - Merge xong thì luôn `/clear`.
+- **Xem ngữ cảnh:** chỉ báo ngữ cảnh ở khung chat VS Code, hoặc gõ `/context`.
+- **Nêu tên file/hàm** nếu bạn biết, Claude đỡ phải tìm.
 - **Chọn model theo việc:**
-  - `/model sonnet`: tài liệu, sửa nhỏ, hỏi nhanh;
+  - `/model sonnet`: tài liệu, sửa nhỏ, hỏi nhanh, phiên "review và merge" của PR tài liệu;
   - Opus + `/effort high`: DSP, bug khó, thiết kế.
 - **Phiên dài mà chưa xong:** `/compact` (giữ ý chính, bỏ chi tiết cũ), hoặc ghi Nhật ký → `/clear` → "làm tiếp".
 - **Sửa hướng 2 lần mà vẫn sai:** `/clear` rồi viết lại yêu cầu rõ hơn, thay vì sửa lần thứ 3.
 - **Việc kéo dài nhiều ngày:** `/rename <tên>`, quay lại bằng `claude --resume <tên>`.
 - **Dừng và quay lui:** `Esc` để dừng Claude đang làm; `Esc Esc` hoặc `/rewind` để quay lui. Checkpoint không hoàn tác lệnh shell, nên Git vẫn là chỗ dựa chính.
-- **Kiểm tra ngữ cảnh:** `/context` để xem ngữ cảnh đang dùng bao nhiêu.
 
 ## 6. Bật Plan mode khi nào (Shift+Tab)
 - Sửa từ 2 module trở lên, đổi API `server.py`, đụng chuỗi DSP (`rubberband`, `loudnorm`).
