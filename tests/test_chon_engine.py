@@ -41,8 +41,9 @@ RESTORE_CASES = [
      {"engine": "edge", "manual": True, "auto": False}, True, "edge"),
     ("reload: gemini tu chon + khong key -> edge (loi 2)", {"engine": "gemini", "engineManual": False}, False,
      {"engine": "gemini", "manual": False, "auto": True}, False, "edge"),
-    ("sync: cua so moi nhan edge chon tay -> giu (loi 3)", {"engine": "edge", "engineManual": True}, False,
-     {"engine": "edge", "manual": True, "auto": False}, True, "edge"),
+    ("sync: cua so dang chon tay nhan gemini tu chon -> theo co cua snapshot (loi 3)",
+     {"engine": "gemini", "engineManual": False}, True,
+     {"engine": "gemini", "manual": False, "auto": True}, False, "edge"),
     ("snapshot thieu co + dang chon tay -> van chon tay", {"engine": "gemini"}, True,
      {"engine": "gemini", "manual": True, "auto": False}, False, "gemini"),
     ("snapshot cu edge thieu co + co key -> gemini 1 lan", {"engine": "edge"}, False,
@@ -97,7 +98,9 @@ def test_app_noi_dung() -> None:
     src = APP.read_text(encoding="utf-8")
     assert "engineManual: state.engineTouched" in src, "readFormState phai luu co engineManual"
     assert "Presets.decideEngine(" in src and "Presets.restoreEngineFlags(" in src, "app.js phai dung ham thuan"
-    boot = re.search(r'addEventListener\("DOMContentLoaded".*', src, re.S).group(0)
+    m = re.search(r'addEventListener\("DOMContentLoaded".*', src, re.S)
+    assert m, "khong tim thay DOMContentLoaded trong app.js"
+    boot = m.group(0)
     i_sync, i_chat = boot.find("initCrossViewSync();"), boot.find("await initChatDrawer();")
     assert 0 <= i_sync < i_chat, "phai khoi phuc state (initCrossViewSync) truoc khi xet key lan cuoi (initChatDrawer)"
     print("[OK] app.js luu co + thu tu khoi dong")

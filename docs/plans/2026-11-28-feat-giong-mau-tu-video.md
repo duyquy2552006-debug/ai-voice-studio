@@ -3,7 +3,7 @@ Trạng thái: Nháp · Người làm: Claude
 Nhánh: feat/giong-mau-tu-video · PR: <#> · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
 
 ## Nhật ký
-- 2026-11-28: kế hoạch đã duyệt, chờ xong `fix-test-chon-engine` · Bước tiếp: tạo nhánh, làm B1.
+- 2026-11-28: kế hoạch đã duyệt, giữ `Nháp` đến khi bắt đầu (chờ xong `fix-test-chon-engine`) · Bước tiếp: tạo nhánh, đặt `Đang làm`, làm B1.
 
 ## Bối cảnh
 Người dùng có video (TikTok/YouTube tải về) muốn đọc kịch bản mới bằng giọng người nói trong đó. Luồng giọng mẫu đã có:
