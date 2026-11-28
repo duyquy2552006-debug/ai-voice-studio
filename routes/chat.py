@@ -10,6 +10,7 @@ from typing import Any
 
 import httpx
 from fastapi import APIRouter, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 import dsp
@@ -145,10 +146,11 @@ async def chat_message(req: ChatMessageRequest) -> dict[str, Any]:
             raise HTTPException(status_code=404, detail="Không tìm thấy file âm thanh đính kèm.")
 
         try:
-            acoustic = dsp.analyze_voice_sample(src)
+            acoustic = await run_in_threadpool(dsp.analyze_voice_sample, src)
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"Lỗi phân tích âm thanh: {exc}") from exc
 
+        gemini_note = ""
         if api_key:
             try:
                 gemini_reply = await _call_gemini_api(
@@ -168,9 +170,10 @@ async def chat_message(req: ChatMessageRequest) -> dict[str, Any]:
                         "acoustic": acoustic,
                         "action": {"type": "apply_dna", "data": ai_dna},
                     }
+                gemini_note = "⚠️ Gemini không trả JSON DNA hợp lệ → dùng phân tích local.\n"
             except Exception as exc:
-                # Fall back cleanly to local acoustic analysis + Pro copy prompt
-                pass
+                # Fall back to local acoustic analysis + Pro copy prompt, but tell the user why.
+                gemini_note = f"⚠️ Không dùng được Gemini ({exc}) → dùng phân tích local.\n"
 
         local_dna = _normalize_voice_dna(
             {
@@ -183,7 +186,8 @@ async def chat_message(req: ChatMessageRequest) -> dict[str, Any]:
         )
         return {
             "reply": (
-                f"Đã đo âm học file mẫu: **{acoustic['summary_vi']}**.\n"
+                gemini_note
+                + f"Đã đo âm học file mẫu: **{acoustic['summary_vi']}**.\n"
                 "Đã tự áp thông số gợi ý vào Form & DSP. "
                 "Để lấy luôn **`ref_text` chuẩn xác + sắc thái vùng miền/cảm xúc**, hãy bấm copy lệnh bên dưới rồi thả kèm file mẫu này vào **Chat Gemini Pro**, sau đó dán JSON Gemini trả lời ngược lại vào đây!"
             ),

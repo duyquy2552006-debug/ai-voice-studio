@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 import colab_gen
@@ -73,7 +74,7 @@ async def upload_audio(request: Request) -> dict[str, Any]:
     dest = UPLOADS_DIR / file_id
     dest.write_bytes(raw_bytes)
     try:
-        info = dsp.probe_audio_info(dest)
+        info = await run_in_threadpool(dsp.probe_audio_info, dest)
     except Exception as exc:
         dest.unlink(missing_ok=True)
         raise HTTPException(status_code=400, detail=f"Không đọc được file âm thanh: {exc}") from exc
@@ -146,42 +147,51 @@ def polish_batch(req: PolishBatchRequest) -> dict[str, Any]:
     if not req.file_ids:
         raise HTTPException(status_code=400, detail="Danh sách file xử lý hàng loạt đang trống.")
 
+    safe_fids = [Path(raw_fid).name for raw_fid in req.file_ids]
+    for safe_fid in safe_fids:  # fail before creating any output file
+        if not (UPLOADS_DIR / safe_fid).exists():
+            raise HTTPException(status_code=404, detail=f"Không tìm thấy file đã tải lên: {safe_fid}")
+
     items_out: list[dict[str, Any]] = []
     zip_name = f"Batch_DocBan_{uuid.uuid4().hex[:8]}.zip"
     zip_path = OUTPUTS_DIR / zip_name
+    created: list[Path] = [zip_path]
 
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for idx, raw_fid in enumerate(req.file_ids, start=1):
-            safe_fid = Path(raw_fid).name
-            src = UPLOADS_DIR / safe_fid
-            if not src.exists():
-                raise HTTPException(status_code=404, detail=f"Không tìm thấy file đã tải lên: {safe_fid}")
+    try:
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for idx, safe_fid in enumerate(safe_fids, start=1):
+                src = UPLOADS_DIR / safe_fid
+                stem = src.stem
+                # Strip random 10-char upload prefix if present
+                if "_" in stem and len(stem.split("_", 1)[0]) in (8, 10):
+                    stem = stem.split("_", 1)[1]
+                clean_arc_name = f"{idx:02d}_{_safe_filename(stem)}_docban.wav"
+                out_name = f"batch_{uuid.uuid4().hex[:8]}.wav"
+                out_path = OUTPUTS_DIR / out_name
+                created.append(out_path)
 
-            stem = src.stem
-            # Strip random 10-char upload prefix if present
-            if "_" in stem and len(stem.split("_", 1)[0]) in (8, 10):
-                stem = stem.split("_", 1)[1]
-            clean_arc_name = f"{idx:02d}_{_safe_filename(stem)}_docban.wav"
-            out_name = f"batch_{uuid.uuid4().hex[:8]}.wav"
-            out_path = OUTPUTS_DIR / out_name
+                try:
+                    res = dsp.apply_vocal_dsp(src, out_path, req.dsp)
+                except Exception as exc:
+                    raise HTTPException(status_code=500, detail=f"Lỗi xử lý DSP file {safe_fid}: {exc}") from exc
 
-            try:
-                res = dsp.apply_vocal_dsp(src, out_path, req.dsp)
-            except Exception as exc:
-                raise HTTPException(status_code=500, detail=f"Lỗi xử lý DSP file {safe_fid}: {exc}") from exc
-
-            zf.write(out_path, arcname=clean_arc_name)
-            items_out.append(
-                {
-                    "file_id": safe_fid,
-                    "filename": clean_arc_name,
-                    "audio_url": f"/media/outputs/{out_name}",
-                    "duration_sec": res["duration_sec"],
-                    "dsp_mode": res.get("dsp_mode", "rubberband"),
-                    "loudnorm_mode": res.get("loudnorm_mode", "two-pass"),
-                    "target_lufs": res.get("target_lufs", -16.0),
-                }
-            )
+                zf.write(out_path, arcname=clean_arc_name)
+                items_out.append(
+                    {
+                        "file_id": safe_fid,
+                        "filename": clean_arc_name,
+                        "audio_url": f"/media/outputs/{out_name}",
+                        "duration_sec": res["duration_sec"],
+                        "dsp_mode": res.get("dsp_mode", "rubberband"),
+                        "loudnorm_mode": res.get("loudnorm_mode", "two-pass"),
+                        "target_lufs": res.get("target_lufs", -16.0),
+                    }
+                )
+    except BaseException:
+        # The zip is closed here (Windows cannot delete an open file): drop the partial batch.
+        for path in created:
+            path.unlink(missing_ok=True)
+        raise
 
     return {
         "count": len(items_out),

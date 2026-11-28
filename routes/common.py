@@ -134,13 +134,19 @@ def _load_profiles() -> list[dict[str, Any]]:
         return _ensure_starter_profiles()
     try:
         data = json.loads(PROFILES_FILE.read_text(encoding="utf-8"))
-        return data if isinstance(data, list) else []
     except Exception:
-        return []
+        data = None
+    if isinstance(data, list):
+        return data
+    # Damaged file: keep it as a backup instead of letting the next save overwrite it with [].
+    PROFILES_FILE.replace(PROFILES_FILE.with_name(f"profiles.corrupt-{int(time.time())}.json"))
+    return _ensure_starter_profiles()
 
 
 def _save_profiles(profiles: list[dict[str, Any]]) -> None:
-    PROFILES_FILE.write_text(json.dumps(profiles, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp = PROFILES_FILE.with_name(PROFILES_FILE.name + ".tmp")
+    tmp.write_text(json.dumps(profiles, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(PROFILES_FILE)  # atomic: a crash never leaves a half-written profiles.json
 
 
 def _load_chat_config() -> dict[str, Any]:
