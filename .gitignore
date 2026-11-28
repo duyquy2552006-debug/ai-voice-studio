@@ -8,6 +8,8 @@ bin/ffmpeg*
 bin/ffprobe*
 workspace_data/uploads/*
 workspace_data/outputs/*
+workspace_data/profiles.corrupt-*.json
+workspace_data/profiles.json.tmp
 workspace_data/chat_config.json
 *.vsix
 vscode-voice-studio/studio_root.json

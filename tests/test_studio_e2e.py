@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import builtins
+import contextlib
 import json
 import math
 import os
@@ -37,6 +38,17 @@ def _drive_coro(coro: Any) -> Any:
     finally:
         coro.close()
     raise RuntimeError("Coroutine suspended unexpectedly on I/O")
+
+
+@contextlib.contextmanager
+def _inline_threadpool() -> Any:
+    """Run `await run_in_threadpool(fn, ...)` inline so `_drive_coro` never sees the coroutine suspend."""
+
+    async def _inline(fn: Any, *args: Any, **kwargs: Any) -> Any:
+        return fn(*args, **kwargs)
+
+    with patch.object(polish, "run_in_threadpool", _inline), patch.object(chat, "run_in_threadpool", _inline):
+        yield
 
 
 class _MockRequest:
@@ -75,6 +87,7 @@ def _make_synthetic_voice_wav(path: Path, duration_sec: float = 2.4, f0_hz: floa
     return path.read_bytes()
 
 
+@_inline_threadpool()
 def test_server_routes_e2e() -> None:
     tmp_dir = Path(tempfile.mkdtemp(prefix="avs_test_api_"))
     created_uploads: list[str] = []

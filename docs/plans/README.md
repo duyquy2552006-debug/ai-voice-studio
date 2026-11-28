@@ -17,6 +17,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | [2026-11-28-feat-prompt-claude-project](2026-11-28-feat-prompt-claude-project.md) (C2) | Claude | Xong | PR #9 |
 | [2026-11-28-refactor-tach-test-loi](2026-11-28-refactor-tach-test-loi.md) (C10) | Gemini | Xong | PR #10 |
 | [2026-11-28-refactor-server-api-router](2026-11-28-refactor-server-api-router.md) (C6a) | Claude | Xong | PR #11 |
+| [2026-11-28-fix-routes-loi-cu](2026-11-28-fix-routes-loi-cu.md) | Claude | Xong | PR #12 |
 
 ## Lộ trình (chưa làm)
 Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhánh + một PR. Trạng thái kiểm kê theo code `main` ngày 2026-11-27.
@@ -27,6 +28,7 @@ Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhán
 | C8 | P3 | Gemini | Lọc thẻ `[...]` kiểu Gemini 3.1 và backchannel `\|…\|` của 3.8 trước edge-tts/F5 | Phát hiện khi làm C1; chưa có bằng chứng người dùng gặp |
 | G3 | P3 | Claude | Kiểm định QA (`dsp.inspect_audio_quality`) dạng checkbox tùy chọn trên UI | Lõi có sẵn (PR #4), mới dùng qua CLI `--qa`; tốn thêm 1 lượt ffmpeg |
 | G4 | P3 | Claude | Từ điển viết tắt riêng: UI + lưu cấu hình → truyền `abbreviations` | `normalize_vietnamese_for_tts` đã nhận tham số này, server chưa truyền |
+| C11 | P3 | Gemini | `tts_engine.synthesize_with_dsp` gọi `dsp.apply_vocal_dsp` đồng bộ trong hàm async → chặn event loop mỗi lần đọc thử/tổng hợp. Mong đợi: bọc bằng `await asyncio.to_thread(dsp.apply_vocal_dsp, …)`, trả về giữ nguyên; test: kết quả `synthesize_with_dsp` không đổi với edge-tts giả lập | Phát hiện khi làm `fix/routes-loi-cu` (routes/ đã dùng `run_in_threadpool`) |
 | C6b | P2 | Claude | `static/app.js` (~1.7k dòng) → ES module theo tab, không bundler; kiểm webview VSIX tải được module | Giảm ngữ cảnh mỗi task, giữ zero-bloat (như C6a, PR tách `routes/`) |
 
 Đã xong ngoài kế hoạch: C3 phía engine và C5 (model `gemini-3.8-flash-lite-tts`) trong PR #3.

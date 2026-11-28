@@ -46,6 +46,21 @@ def _clamp(val: Any, lo: float, hi: float, default: float) -> float:
 _DSP_BOOL_DEFAULTS: dict[str, bool] = {"low_cut": True, "denoise": False, "deess": False, "normalize_lufs": True}
 
 
+def _as_bool(val: Any, default: bool) -> bool:
+    """Parse a switch from JSON/chat: bool("false") would be True, so read strings explicitly."""
+    if isinstance(val, (bool, int, float)):
+        return bool(val)
+    text = str(val).strip().lower() if val is not None else None
+    if text in ("true", "1", "yes", "on", "có", "bật"):
+        return True
+    return False if text in ("false", "0", "no", "off", "không", "tắt", "") else default
+
+
+def _has_kw(text: str, keys: tuple[str, ...]) -> bool:
+    """Whole-phrase match: "am hon" must not hit inside "tram hon"/"cham hon"."""
+    return any(re.search(rf"(?<!\w){re.escape(k)}(?!\w)", text) for k in keys)
+
+
 def _normalize_voice_dna(raw: dict[str, Any]) -> dict[str, Any]:
     """Normalize parsed Voice DNA JSON into safe Voice Studio form + DSP + ref_text payload."""
     gender = str(raw.get("gender") or "male").lower()
@@ -88,7 +103,7 @@ def _normalize_voice_dna(raw: dict[str, Any]) -> dict[str, Any]:
         "bass_db": round(_clamp(raw_dsp.get("bass_db"), -6.0, 9.0, auto_defaults["bass_db"]), 1),
         "presence_db": round(_clamp(raw_dsp.get("presence_db"), -6.0, 8.0, auto_defaults["presence_db"]), 1),
         "speed": round(_clamp(raw_dsp.get("speed"), 0.80, 1.25, auto_defaults["speed"]), 2),
-        **{key: bool(raw_dsp.get(key, default)) for key, default in _DSP_BOOL_DEFAULTS.items()},
+        **{key: _as_bool(raw_dsp.get(key), default) for key, default in _DSP_BOOL_DEFAULTS.items()},
         "target_lufs": round(_clamp(raw_dsp.get("target_lufs"), -23.0, -12.0, auto_defaults.get("target_lufs", -16.0)), 1),
     }
 
@@ -190,6 +205,13 @@ def _parse_tuning_intent(message: str, current_state: dict[str, Any]) -> tuple[d
     """Parse natural-language Vietnamese voice tuning & preview commands."""
     lower = message.lower().strip()
     state = json.loads(json.dumps(current_state or {}))
+    # "đọc thử: <văn bản>" splits at ":" only if the keyword is before it ("Yêu cầu: trầm hơn rồi đọc thử" = lệnh).
+    preview_kws = ("đọc thử", "doc thu", "nghe thử", "nghe thu", "test giọng", "test giong")
+    wants_preview, colon_idx = _has_kw(lower, preview_kws), message.find(":")
+    head = message[:colon_idx].lower() if colon_idx != -1 else ""
+    inline_text = message[colon_idx + 1 :].strip() if colon_idx != -1 and _has_kw(head, preview_kws) else ""
+    if inline_text:
+        lower = head.strip()
     d = dict(state.get("dsp") or {})
     changes: list[str] = []
 
@@ -205,56 +227,56 @@ def _parse_tuning_intent(message: str, current_state: dict[str, Any]) -> tuple[d
     presence = cur_f("presence_db", 1.0)
     speed = cur_f("speed", 1.0)
 
-    if any(k in lower for k in ("trầm hơn", "tram hon", "họng lớn", "dày hơn", "day hon", "giọng ngực")):
+    if _has_kw(lower, ("trầm hơn", "tram hon", "họng lớn", "dày hơn", "day hon", "giọng ngực")):
         formant = round(max(-3.5, formant - 0.5), 2)
         pitch = round(max(-4.0, pitch - 0.4), 2)
         bass = round(min(9.0, bass + 1.5), 1)
         changes.append(f"Formant {formant:+.1f}st, Pitch {pitch:+.1f}st, Bass {bass:+.1f}dB")
 
-    if any(k in lower for k in ("cao hơn", "cao hon", "thanh hơn", "thanh hon", "trẻ hơn", "tre hon", "mảnh hơn")):
+    if _has_kw(lower, ("cao hơn", "cao hon", "thanh hơn", "thanh hon", "trẻ hơn", "tre hon", "mảnh hơn")):
         formant = round(min(3.5, formant + 0.5), 2)
         pitch = round(min(4.0, pitch + 0.4), 2)
         changes.append(f"Formant {formant:+.1f}st, Pitch {pitch:+.1f}st")
 
-    if any(k in lower for k in ("ấm hơn", "am hon", "mượt hơn", "muot hon")):
+    if _has_kw(lower, ("ấm hơn", "am hon", "mượt hơn", "muot hon")):
         bass = round(min(9.0, bass + 1.5), 1)
         changes.append(f"Bass {bass:+.1f}dB")
 
-    if any(k in lower for k in ("rõ chữ", "ro chu", "sáng hơn", "sang hon", "nét hơn", "net hon")):
+    if _has_kw(lower, ("rõ chữ", "ro chu", "sáng hơn", "sang hon", "nét hơn", "net hon")):
         presence = round(min(8.0, presence + 1.5), 1)
         changes.append(f"Presence {presence:+.1f}dB")
 
-    if any(k in lower for k in ("nhanh hơn", "nhanh hon", "tăng tốc", "tang toc")):
+    if _has_kw(lower, ("nhanh hơn", "nhanh hon", "tăng tốc", "tang toc")):
         speed = round(min(1.25, speed + 0.06), 2)
         changes.append(f"Tốc độ {speed:.2f}x")
 
-    if any(k in lower for k in ("chậm lại", "cham lai", "chậm hơn", "cham hon", "giảm tốc")):
+    if _has_kw(lower, ("chậm lại", "cham lai", "chậm hơn", "cham hon", "giảm tốc")):
         speed = round(max(0.80, speed - 0.06), 2)
         changes.append(f"Tốc độ {speed:.2f}x")
 
-    if any(k in lower for k in ("giọng nữ", "giong nu", "chuyển nữ", "chuyen nu")):
+    if _has_kw(lower, ("giọng nữ", "giong nu", "chuyển nữ", "chuyen nu")):
         state["gender"] = "female"
         changes.append("Giới tính → Nữ")
-    elif any(k in lower for k in ("giọng nam", "giong nam", "chuyển nam", "chuyen nam")):
+    elif _has_kw(lower, ("giọng nam", "giong nam", "chuyển nam", "chuyen nam")):
         state["gender"] = "male"
         changes.append("Giới tính → Nam")
 
-    if any(k in lower for k in ("miền nam", "mien nam", "sài gòn", "sai gon")):
+    if _has_kw(lower, ("miền nam", "mien nam", "sài gòn", "sai gon")):
         state["region"] = "south"
         changes.append("Vùng miền → Miền Nam")
-    elif any(k in lower for k in ("miền bắc", "mien bac", "hà nội", "ha noi")):
+    elif _has_kw(lower, ("miền bắc", "mien bac", "hà nội", "ha noi")):
         state["region"] = "north"
         changes.append("Vùng miền → Miền Bắc")
 
-    if any(k in lower for k in ("lọc ồn", "loc on", "khử ồn", "khu on")):
+    if _has_kw(lower, ("lọc ồn", "loc on", "khử ồn", "khu on")):
         d["denoise"] = True
         changes.append("Bật lọc ồn FFT")
 
-    if any(k in lower for k in ("chuẩn youtube", "chuan youtube", "-14 lufs", "-14lufs", "tiktok", "shorts")):
+    if _has_kw(lower, ("chuẩn youtube", "chuan youtube", "-14 lufs", "-14lufs", "tiktok", "shorts")):
         d["target_lufs"] = -14.0
         d["normalize_lufs"] = True
         changes.append("Đích âm lượng -14 LUFS (YouTube/Shorts)")
-    elif any(k in lower for k in ("chuẩn podcast", "chuan podcast", "-16 lufs", "-16lufs", "sách nói", "sach noi")):
+    elif _has_kw(lower, ("chuẩn podcast", "chuan podcast", "-16 lufs", "-16lufs", "sách nói", "sach noi")):
         d["target_lufs"] = -16.0
         d["normalize_lufs"] = True
         changes.append("Đích âm lượng -16 LUFS (Podcast)")
@@ -269,13 +291,9 @@ def _parse_tuning_intent(message: str, current_state: dict[str, Any]) -> tuple[d
     state["dsp"] = d
 
     preview_text: str | None = None
-    if any(k in lower for k in ("đọc thử", "doc thu", "nghe thử", "nghe thu", "test giọng", "test giong")):
-        colon_idx = message.find(":")
-        if colon_idx != -1 and message[colon_idx + 1 :].strip():
-            preview_text = message[colon_idx + 1 :].strip()
-        else:
-            preview_text = str(state.get("script") or "").strip() or (
-                "Xin chào, đây là bản nghe thử trực tiếp được tinh chỉnh từ khung chat AI Voice Studio."
-            )
+    if wants_preview:
+        preview_text = inline_text or str(state.get("script") or "").strip() or (
+            "Xin chào, đây là bản nghe thử trực tiếp được tinh chỉnh từ khung chat AI Voice Studio."
+        )
 
     return state, changes, preview_text
