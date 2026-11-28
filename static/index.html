@@ -384,9 +384,9 @@
                 </div>
 
                 <div id="blendDropzone" class="dropzone" tabindex="0">
-                  <strong>Kéo thả file giọng mẫu (.wav, .mp3, .m4a, .ogg) vào đây</strong>
+                  <strong>Kéo thả file giọng mẫu (.wav, .mp3, .m4a, .ogg) hoặc video .mp4/.mov vào đây</strong>
                   <p>Tự đo tần số F0 (Hz), lọc ồn FFT, cắt khoảng lặng chính xác và chuẩn hóa -16 LUFS.</p>
-                  <input id="blendFileInput" type="file" accept="audio/*" multiple hidden />
+                  <input id="blendFileInput" type="file" accept="audio/*,video/*" multiple hidden />
                 </div>
 
                 <div class="meter-wrap">
@@ -650,7 +650,7 @@
 
         <div class="chat-composer">
           <button id="chatAttachBtn" class="btn btn-sm" type="button" title="Đính kèm file giọng mẫu (.wav, .mp3)">📎</button>
-          <input id="chatFileInput" type="file" accept="audio/*" hidden />
+          <input id="chatFileInput" type="file" accept="audio/*,video/*" hidden />
           <textarea id="chatInput" rows="2" placeholder="Gõ 'trầm ấm hơn', 'đọc thử: Xin chào...', hoặc dán JSON từ Gemini Pro..."></textarea>
           <button id="chatSendBtn" class="btn btn-primary btn-sm" type="button">Gửi</button>
         </div>

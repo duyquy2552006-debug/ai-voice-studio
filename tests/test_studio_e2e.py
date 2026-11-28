@@ -26,7 +26,7 @@ if str(ROOT_DIR) not in sys.path:
 
 import server
 import tts_engine
-from routes import chat, common, polish, synthesize, system, voice_dna
+from routes import chat, common, polish, synthesize, system, video_input, voice_dna
 
 
 def _drive_coro(coro: Any) -> Any:
@@ -47,7 +47,8 @@ def _inline_threadpool() -> Any:
     async def _inline(fn: Any, *args: Any, **kwargs: Any) -> Any:
         return fn(*args, **kwargs)
 
-    with patch.object(polish, "run_in_threadpool", _inline), patch.object(chat, "run_in_threadpool", _inline):
+    with patch.object(polish, "run_in_threadpool", _inline), patch.object(chat, "run_in_threadpool", _inline), \
+            patch.object(video_input, "run_in_threadpool", _inline):
         yield
 
 
@@ -320,7 +321,7 @@ def test_server_structure() -> None:
         for c in t.get_children():
             yield from scopes(c)
 
-    for mod in (server, common, voice_dna, chat, polish, synthesize, system):
+    for mod in (server, common, voice_dna, chat, polish, synthesize, system, video_input):
         table = symtable.symtable(Path(mod.__file__).read_text(encoding="utf-8"), mod.__file__, "exec")
         missing = sorted({
             s.get_name() for t in scopes(table) for s in t.get_symbols()

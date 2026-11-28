@@ -5,6 +5,8 @@ from __future__ import annotations
 import base64
 import json
 import mimetypes
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +20,7 @@ import tts_engine
 
 from routes.abbr_store import _load_abbreviations
 from routes.common import OUTPUTS_DIR, UPLOADS_DIR, _load_chat_config, _save_chat_config, _synth_payload
+from routes.video_input import gemini_clip
 from routes.voice_dna import _build_gemini_dna_prompt_text, _extract_voice_dna_json, _normalize_voice_dna, _parse_tuning_intent
 
 
@@ -154,12 +157,17 @@ async def chat_message(req: ChatMessageRequest) -> dict[str, Any]:
         gemini_note = ""
         if api_key:
             try:
-                gemini_reply = await _call_gemini_api(
-                    api_key=api_key,
-                    model=model,
-                    prompt_text=_build_gemini_dna_prompt_text(acoustic),
-                    audio_path=src,
-                )
+                clip_dir = Path(tempfile.mkdtemp(prefix="gemini_clip_"))
+                try:  # file dài → chỉ gửi clip 30 s, tránh vượt giới hạn gửi inline
+                    clip = await run_in_threadpool(gemini_clip, src, clip_dir)
+                    gemini_reply = await _call_gemini_api(
+                        api_key=api_key,
+                        model=model,
+                        prompt_text=_build_gemini_dna_prompt_text(acoustic),
+                        audio_path=clip,
+                    )
+                finally:
+                    shutil.rmtree(clip_dir, ignore_errors=True)
                 ai_dna = _extract_voice_dna_json(gemini_reply)
                 if ai_dna is not None:
                     return {
