@@ -405,11 +405,11 @@
       $("refTextInput").value = s.ref_text;
     }
     if (s.engine && $("synthEngineSelect")) {
-      const eng = s.engine === "gemini" ? "gemini" : "edge";
-      $("synthEngineSelect").value = eng;
       // Saved state, profiles and other windows carry whether the engine was picked by hand.
-      if (s.engineManual !== undefined) state.engineTouched = Boolean(s.engineManual);
-      state.engineAuto = !state.engineTouched && eng === "gemini";
+      const r = Presets.restoreEngineFlags(s, state.engineTouched);
+      $("synthEngineSelect").value = r.engine;
+      state.engineTouched = r.manual;
+      state.engineAuto = r.auto;
       toggleGeminiEngineUi();
     }
     if (s.voiceId !== undefined) {
@@ -1462,16 +1462,13 @@
     $("apiKeyStatusLabel").textContent = hasKey ? `Đã cài (${masked || "Active"})` : "Chưa cài (đang dùng 0đ Pro)";
     // Gemini TTS is the most natural engine: use it by default once a key exists, unless the user chose by hand.
     const sel = $("synthEngineSelect");
-    if (!sel || state.engineTouched) return;
-    if (hasKey && sel.value === "edge") {
-      sel.value = "gemini";
-      state.engineAuto = true;
-    } else if (!hasKey && state.engineAuto && sel.value === "gemini") {
-      sel.value = "edge";
-      state.engineAuto = false;
-    } else {
-      return;
-    }
+    if (!sel) return;
+    const d = Presets.decideEngine({
+      engine: sel.value, hasKey: Boolean(hasKey), manual: state.engineTouched, auto: state.engineAuto
+    });
+    if (!d.changed) return;
+    sel.value = d.engine;
+    state.engineAuto = d.auto;
     toggleGeminiEngineUi();
     // Before the saved state is restored at boot, broadcasting would overwrite it with the default form.
     if (state.syncReady) {

@@ -668,6 +668,23 @@
     return Object.keys(map || {}).map(function (k) { return k + " = " + map[k]; }).join("\n");
   }
 
+  // Engine after the key status changes: Gemini by default once a key exists, never overriding a hand-picked engine.
+  function decideEngine(f) {
+    const keep = { engine: f.engine, auto: Boolean(f.auto), changed: false };
+    if (f.manual) return keep;
+    if (f.hasKey && f.engine === "edge") return { engine: "gemini", auto: true, changed: true };
+    if (!f.hasKey && f.auto && f.engine === "gemini") return { engine: "edge", auto: false, changed: true };
+    return keep;
+  }
+
+  // Engine flags after applying a snapshot (saved state, profile, other window). A snapshot without the flag
+  // (old state, server echo) keeps the current hand-picked status.
+  function restoreEngineFlags(snap, manualNow) {
+    const engine = snap.engine === "gemini" ? "gemini" : "edge";
+    const manual = snap.engineManual !== undefined ? Boolean(snap.engineManual) : Boolean(manualNow);
+    return { engine: engine, manual: manual, auto: !manual && engine === "gemini" };
+  }
+
   global.VoiceStudioPresets = {
     VOICE_PRESETS,
     GEMINI_PREBUILT_VOICES,
@@ -686,6 +703,8 @@
     parseVoiceDnaJson,
     parseAbbrText,
     formatAbbrText,
+    decideEngine,
+    restoreEngineFlags,
     buildColabNotebookClient
   };
 })(window);
