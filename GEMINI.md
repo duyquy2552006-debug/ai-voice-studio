@@ -2,7 +2,7 @@
 
 ## 1. Phạm vi tuyệt đối — CHỈ làm lõi âm thanh
 - **Chỉ được sửa/bổ sung:** `dsp.py`, `tts_engine.py`, `vi_text.py`, `tests/test_loi_am_thanh.py` (mọi test lõi; không sửa `tests/test_studio_e2e.py`), và file kế hoạch thuộc lõi âm thanh trong `docs/plans/` (khi đã được người dùng duyệt).
-- **Tuyệt đối KHÔNG sửa, tạo hoặc đụng tới:** `server.py`, `static/`, `vscode-voice-studio/`, `colab_gen.py`, `requirements.txt` (giữ Zero-Bloat), `.claude/`, `.githooks/`, hay bất kỳ thành phần nào ngoài lõi âm thanh.
+- **Tuyệt đối KHÔNG sửa, tạo hoặc đụng tới:** `server.py`, `routes/`, `static/`, `vscode-voice-studio/`, `colab_gen.py`, `requirements.txt` (giữ Zero-Bloat), `.claude/`, `.githooks/`, hay bất kỳ thành phần nào ngoài lõi âm thanh.
 - Nếu yêu cầu vượt ngoài lõi âm thanh → **dừng lại**, báo rõ giới hạn phạm vi để người dùng hoặc Claude xử lý, tuyệt đối không tự ý làm.
 - **Phối hợp với Claude** (chi tiết: mục "Phân công Claude ↔ Gemini" trong `AGENTS.md`):
   - **Chỉ làm âm thanh:** sửa code + test lõi, commit/push code đó, ghi file kế hoạch của chính task lõi. **Không** sửa `docs/plans/README.md`/lộ trình, không merge `main` vào nhánh, không giải xung đột tài liệu, không merge PR. Những việc đó Claude làm. Gặp xung đột ngoài file lõi → dừng, báo người dùng chuyển Claude.

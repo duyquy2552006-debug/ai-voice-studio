@@ -4,6 +4,7 @@ Nhánh: refactor/server-api-router · PR: #11 · Tạo: 2026-11-28 · Cập nh�
 
 ## Nhật ký
 - 2026-11-28: đã tách 6 module bằng script AST (chép nguyên văn), OpenAPI trước/sau giống hệt; FastAPI mới bọc router thành `_IncludedRouter` nên test đọc bảng route từ `openapi()` · Bước tiếp: `/code-review` PR #11 → sửa lỗi important (nếu có) → `pr.py xong 11`
+- 2026-11-28: `/code-review` PR #11: 0 important; sửa nit tài liệu (thêm `routes/` vào AGENTS/GEMINI/LAM_VIEC/run-studio). 7 lỗi pre_existing để task sau: "am hon" khớp trong "tram/cham hon" (voice_dna), lệnh chỉnh đọc cả phần sau "đọc thử:", profiles.json hỏng → mất hết khi lưu, chat nuốt lỗi Gemini, `bool("false")` trong DNA, FFmpeg đồng bộ chặn event loop, polish-batch lỗi để rác zip/WAV · Bước tiếp: `pr.py xong 11`
 
 ## Bối cảnh
 `server.py` dài 1191 dòng, nên task nào cũng phải đọc nhiều ngữ cảnh. Tách theo nhóm để mỗi task chỉ mở 1 file dưới 300 dòng. **Chỉ chuyển code đi chỗ khác**: URL, schema, phản hồi và lệnh chạy `uvicorn server:app` (bat, VSIX, smoke) giữ nguyên.

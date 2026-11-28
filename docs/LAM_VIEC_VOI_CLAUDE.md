@@ -73,7 +73,7 @@ Trong [docs/plans/](plans/), bảng tổng hợp ở [docs/plans/README.md](plan
 - **Dừng và quay lui:** `Esc` để dừng Claude đang làm; `Esc Esc` hoặc `/rewind` để quay lui. Checkpoint không hoàn tác lệnh shell, nên Git vẫn là chỗ dựa chính.
 
 ## 6. Bật Plan mode khi nào (Shift+Tab)
-- Sửa từ 2 module trở lên, đổi API `server.py`, đụng chuỗi DSP (`rubberband`, `loudnorm`).
+- Sửa từ 2 module trở lên, đổi API `server.py`/`routes/`, đụng chuỗi DSP (`rubberband`, `loudnorm`).
 - Khi bạn chưa chắc cách làm và muốn xem phương án trước.
 - Sửa nhỏ, rõ ràng → không cần.
 
