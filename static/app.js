@@ -12,6 +12,9 @@
 
   const state = {
     serverOnline: false,
+    engineTouched: false, // user picked an engine by hand → never auto-switch it
+    engineAuto: false, // Gemini was picked automatically because a key exists
+    syncReady: false, // saved state restored → safe to broadcast snapshots
     dspMode: "rubberband",
     activePresetId: "ke-chuyen-dem",
     activeProfileId: null,
@@ -263,6 +266,7 @@
       script: $("scriptInput").value,
       ref_text: $("refTextInput") ? $("refTextInput").value.trim() : "",
       engine: $("synthEngineSelect") ? $("synthEngineSelect").value : "edge",
+      engineManual: state.engineTouched,
       voiceId: getSelectedGeminiVoiceId(),
       dsp: readDesignDsp()
     };
@@ -401,7 +405,11 @@
       $("refTextInput").value = s.ref_text;
     }
     if (s.engine && $("synthEngineSelect")) {
-      $("synthEngineSelect").value = s.engine === "gemini" ? "gemini" : "edge";
+      const eng = s.engine === "gemini" ? "gemini" : "edge";
+      $("synthEngineSelect").value = eng;
+      // Saved state, profiles and other windows carry whether the engine was picked by hand.
+      if (s.engineManual !== undefined) state.engineTouched = Boolean(s.engineManual);
+      state.engineAuto = !state.engineTouched && eng === "gemini";
       toggleGeminiEngineUi();
     }
     if (s.voiceId !== undefined) {
@@ -536,7 +544,11 @@
     });
 
     if ($("synthEngineSelect")) {
-      $("synthEngineSelect").addEventListener("change", function () {
+      $("synthEngineSelect").addEventListener("change", function (e) {
+        if (e.isTrusted) {
+          state.engineTouched = true;
+          state.engineAuto = false;
+        }
         toggleGeminiEngineUi();
         broadcastStateSnapshot();
       });
@@ -1448,6 +1460,24 @@
     state.chatHasApiKey = Boolean(hasKey);
     $("chatModeBadge").textContent = hasKey ? "⚡ Gemini Direct" : "0đ Pro Bridge";
     $("apiKeyStatusLabel").textContent = hasKey ? `Đã cài (${masked || "Active"})` : "Chưa cài (đang dùng 0đ Pro)";
+    // Gemini TTS is the most natural engine: use it by default once a key exists, unless the user chose by hand.
+    const sel = $("synthEngineSelect");
+    if (!sel || state.engineTouched) return;
+    if (hasKey && sel.value === "edge") {
+      sel.value = "gemini";
+      state.engineAuto = true;
+    } else if (!hasKey && state.engineAuto && sel.value === "gemini") {
+      sel.value = "edge";
+      state.engineAuto = false;
+    } else {
+      return;
+    }
+    toggleGeminiEngineUi();
+    // Before the saved state is restored at boot, broadcasting would overwrite it with the default form.
+    if (state.syncReady) {
+      broadcastStateSnapshot();
+      if (hasKey) showToast("Đã tự chuyển engine sang Gemini TTS vì đã có API key. Muốn dùng Edge-TTS 0đ thì chọn lại ở ô Engine.");
+    }
   }
 
   function appendChatBubble(role, htmlContent, opts) {
@@ -1724,6 +1754,7 @@
         }
       }
     } catch (e) {}
+    state.syncReady = true;
 
     if (syncChannel) {
       syncChannel.addEventListener("message", function (ev) {
