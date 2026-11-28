@@ -16,6 +16,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | [2026-11-28-chore-toi-uu-token](2026-11-28-chore-toi-uu-token.md) | Claude | Xong | PR #8 |
 | [2026-11-28-feat-prompt-claude-project](2026-11-28-feat-prompt-claude-project.md) (C2) | Claude | Xong | PR #9 |
 | [2026-11-28-refactor-tach-test-loi](2026-11-28-refactor-tach-test-loi.md) (C10) | Gemini | Xong | PR #10 |
+| [2026-11-28-refactor-server-api-router](2026-11-28-refactor-server-api-router.md) (C6a) | Claude | Đang làm | refactor/server-api-router |
 
 ## Lộ trình (chưa làm)
 Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhánh + một PR. Trạng thái kiểm kê theo code `main` ngày 2026-11-27.
@@ -26,7 +27,6 @@ Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhán
 | C8 | P3 | Gemini | Lọc thẻ `[...]` kiểu Gemini 3.1 và backchannel `\|…\|` của 3.8 trước edge-tts/F5 | Phát hiện khi làm C1; chưa có bằng chứng người dùng gặp |
 | G3 | P3 | Claude | Kiểm định QA (`dsp.inspect_audio_quality`) dạng checkbox tùy chọn trên UI | Lõi có sẵn (PR #4), mới dùng qua CLI `--qa`; tốn thêm 1 lượt ffmpeg |
 | G4 | P3 | Claude | Từ điển viết tắt riêng: UI + lưu cấu hình → truyền `abbreviations` | `normalize_vietnamese_for_tts` đã nhận tham số này, server chưa truyền |
-| C6a | P2 | Claude | `server.py` (~1.2k dòng) → `APIRouter` theo nhóm endpoint (synthesize, polish, chat, gemini), giữ nguyên URL | Giảm ngữ cảnh mỗi task, giữ zero-bloat |
-| C6b | P2 | Claude | `static/app.js` (~1.7k dòng) → ES module theo tab, không bundler; kiểm webview VSIX tải được module | Như trên |
+| C6b | P2 | Claude | `static/app.js` (~1.7k dòng) → ES module theo tab, không bundler; kiểm webview VSIX tải được module | Giảm ngữ cảnh mỗi task, giữ zero-bloat (như C6a, PR tách `routes/`) |
 
 Đã xong ngoài kế hoạch: C3 phía engine và C5 (model `gemini-3.8-flash-lite-tts`) trong PR #3.

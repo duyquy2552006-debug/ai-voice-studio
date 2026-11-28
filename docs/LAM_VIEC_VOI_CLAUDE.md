@@ -10,7 +10,7 @@ Ràng buộc:    <vd: không thêm thư viện, giữ -16 LUFS>
 Ví dụ:
 ```
 Mục tiêu:  thêm nút "Tải tất cả" ở Tab Polish để tải mọi file đã xử lý thành 1 zip
-Khu vực:   static/app.js, static/index.html, server.py (/api/polish-batch)
+Khu vực:   static/app.js, static/index.html, routes/polish.py (/api/polish-batch)
 Xong khi:  bấm nút ra file .zip đủ file; /kiem-tra và /verify đạt
 Ràng buộc: không thêm thư viện Python mới
 ```

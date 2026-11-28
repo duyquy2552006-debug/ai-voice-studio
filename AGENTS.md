@@ -1,7 +1,7 @@
 # AGENTS.md — AI Voice Studio (v2.1)
 
 ## Kiến trúc lõi
-- `server.py`: FastAPI backend, REST endpoints (`/api/health`, `/api/synthesize`, `/api/polish`, `/api/polish-batch`, `/api/master-samples`, `/api/chat/message`, `/api/gemini/design-voice`), starter profiles.
+- `server.py` (~40 dòng): dựng app FastAPI, CORS, `include_router`, mount `/media` + `/` (static mount sau cùng). Endpoint nằm trong `routes/`, mỗi file dưới 300 dòng, decorator ghi đủ URL (grep `"/api/..."` sẽ ra đúng file): `system.py` (health, cleanup, auto-dsp, profiles, open-pro-window) · `synthesize.py` (`/api/synthesize`, `/api/gemini/design-voice`) · `polish.py` (upload, analyze, polish, polish-batch, master-samples, export-colab) · `chat.py` (`/api/chat/*`). Hàm dùng chung: `common.py` (đường dẫn, profiles, chat config, `_synth_payload`) · `voice_dna.py` (Voice DNA + lệnh chỉnh giọng, hàm thuần). Bảng route và tên chưa định nghĩa được `test_server_structure` kiểm.
 - `dsp.py`: FFmpeg + `librubberband` (`transients=crisp`) + Two-Pass EBU R128 `loudnorm` (`-16.0` / `-14.0 LUFS`), phân tích F0/RMS, ghép WAV đa đoạn (`concat_wav_files`).
 - `tts_engine.py`: Dual TTS engine (`edge-tts` 0đ + `gemini-3.8-flash-tts` qua REST `POST /v1beta/interactions`), Voice Design/Remix (`POST /v1beta/voices`).
 - `vi_text.py`: Tách câu tiếng Việt thông minh (`split_vietnamese_chunks`), lọc thẻ cho `edge-tts` (`prepare_text_for_edge_tts`), chuẩn hóa chữ thường giữ dấu cho `F5-TTS ViVoice` (`prepare_chunks_for_f5_vivoice`).
@@ -32,7 +32,7 @@
 - **Chi phí ≈ số lượt × độ dài ngữ cảnh** (mỗi lượt đọc lại cả ngữ cảnh; đo bằng `scripts/do_token.py`). Cắt phiên ở 2 mốc: (a) duyệt kế hoạch → chọn "clear context" trong hộp thoại; (b) `pr.py mo` báo ngữ cảnh ≥100k → dừng, đề xuất `/clear` rồi "review và merge PR #N". Gom các Edit cùng file, gửi song song lệnh độc lập.
 - **Model:** Sonnet cho tài liệu/merge/hỏi nhanh; Opus cho DSP, bug khó, thiết kế.
 - **Không gọi subagent** (Explore/Plan/general-purpose) cho task nhỏ/vừa, kể cả trong plan mode. Repo nhỏ, đọc thẳng là đủ. Chỉ gọi khi người dùng yêu cầu hoặc khi phải quét >15 file.
-- **File >500 dòng** (`static/app.js`, `server.py`, `static/presets.js`, test): `Grep` tìm trước, `Read` theo `offset/limit`. Không đọc nguyên file.
+- **File >500 dòng** (`static/app.js`, `static/presets.js`, test): `Grep` tìm trước, `Read` theo `offset/limit`. Không đọc nguyên file.
 - **Kế hoạch mới ≤ 60 dòng** (áp dụng từ 2026-11-26, file cũ giữ làm lịch sử), rà 2–3 vòng có kiểm chứng trước khi trình (đọc code thật, tìm lỗ hổng/chép lặp, cắt thừa; rẻ hơn bị trả lại). Không chép lại nội dung đã có trong file này.
 - **`/verify` chỉ khi hành vi đổi** (API, DSP, logic JS). Sửa CSS/chữ/tài liệu → bỏ qua, ghi lý do trong báo cáo.
 - **`/code-review low`** cho PR chỉ có tài liệu/cấu hình. PR đụng DSP/API dùng mức mặc định. Sửa xong lỗi review → chỉ review lại khi phần sửa có logic mới.
@@ -51,7 +51,7 @@
   - `pr.py mo --title "<Conventional tiếng Việt, thành commit squash>" --body-file <file> --ke-hoach docs/plans/<file>.md`: merge `origin/main` (xung đột để nguyên; file lõi → trả Gemini) → `/kiem-tra` → push → mở PR → ghi `PR: #N` vào kế hoạch + README (vẫn `Đang làm`).
   - `pr.py xong [N]`: PR phải đang mở → về nhánh PR, push bản sửa sau review → kế hoạch có `PR: #N` thì ghi `Xong #N` → chờ CI xanh → merge squash đúng HEAD, xóa nhánh → `main` + `pull --ff-only`. Dùng được cho PR của Gemini.
 - **Deny rule** (`.claude/settings.json`): chặn các dạng thường gặp của `push --force`/`-f`, `reset --hard`, `git clean` (kể cả cờ đặt sau, `git -C`), và mọi lệnh shell/Read nhắc tới `chat_config.json`. Đây là lưới an toàn khớp theo mẫu, không phải rào tuyệt đối: dù rule không bắt được thì vẫn **không** làm các việc đó. Ngoài ra không `checkout -- <file>` hay xóa nhánh chưa merge khi chưa hỏi; không đọc/in API key bằng script.
-- **Definition of Done:** `/kiem-tra` đạt; task đổi hành vi ở `server.py`/`dsp.py`/`tts_engine.py`/`static/` thêm `/verify`. Test đỏ → sửa, hoặc báo nguyên văn lỗi; không được báo "xong".
+- **Definition of Done:** `/kiem-tra` đạt; task đổi hành vi ở `server.py`/`routes/`/`dsp.py`/`tts_engine.py`/`static/` thêm `/verify`. Test đỏ → sửa, hoặc báo nguyên văn lỗi; không được báo "xong".
 - **Phiên bản:** `2.1.0` hard-code ở `vscode-voice-studio/package.json` và assert trong `tests/test_studio_e2e.py`; `<title>` của `static/index.html` phải chứa `v2.1` (test tự kiểm) — bump phải sửa đồng bộ cả ba + tiêu đề file này.
 - **Artifact không commit:** `*.vsix`, `vscode-voice-studio/studio_root.json` (do `build_vsix.py` sinh, chứa đường dẫn máy).
 - **Báo cáo cuối task (tiếng Việt):** đã đổi gì (link file) · lệnh kiểm chứng đã chạy + output thật · việc còn lại/rủi ro.
