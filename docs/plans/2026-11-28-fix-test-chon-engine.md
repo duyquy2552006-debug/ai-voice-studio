@@ -1,6 +1,6 @@
 # Test cho logic tự chọn engine Gemini/Edge (sau PR #14)
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: fix/test-chon-engine · PR: <#> · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
+Nhánh: fix/test-chon-engine · PR: #15 · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
 
 ## Nhật ký
 - 2026-11-28: duyệt kế hoạch · Bước tiếp: A1 hàm thuần trong `presets.js`.
