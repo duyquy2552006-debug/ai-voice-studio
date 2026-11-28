@@ -1,6 +1,6 @@
 # feat: Từ điển viết tắt riêng (G4)
-
-- Trạng thái: Đang làm · Người làm: Claude · Nhánh: `feat/tu-dien-viet-tat`
+Trạng thái: Đang làm · Người làm: Claude
+Nhánh: feat/tu-dien-viet-tat · PR: #13 · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
 
 ## Nhật ký
 - 2026-11-28: lập kế hoạch qua 3 vòng rà:
