@@ -1,7 +1,7 @@
 """/verify trong 1 lệnh: chạy server thật ở port 8799, gọi các luồng chính qua HTTP, dừng và dọn sạch.
 
 Chỉ dùng thư viện chuẩn. KHÔNG BAO GIỜ dùng port 8765 (instance người dùng đang chạy).
-  python scripts/smoke_studio.py          # health, UI, profiles, upload→polish→tải, 404
+  python scripts/smoke_studio.py          # health, UI, profiles, upload→polish→tải, video→wav, 404
   python scripts/smoke_studio.py --tts    # thêm edge-tts (cần mạng) và Gemini (cần key) → thiếu thì BLOCKED
   python scripts/smoke_studio.py --keep   # chạy xong để server sống cho người dùng xem UI, in PID để dừng
 Mã thoát: 0 = SMOKE_OK, 1 = SMOKE_FAIL. Luôn in bảng kết quả, kể cả khi một luồng ném exception.
@@ -149,6 +149,23 @@ def main() -> int:
         ok = pol.get("dsp_mode") == "rubberband" and pol.get("loudnorm_mode") == "two-pass" and dcode == 200
         return ok, f"dsp_mode={pol.get('dsp_mode')} loudnorm={pol.get('loudnorm_mode')} tải={dcode}"
 
+    def f_video() -> tuple[bool, str]:
+        from test_routes_logic import _make_test_video  # tái dùng video tổng hợp của test
+
+        with tempfile.TemporaryDirectory() as td:
+            mp4 = Path(td) / "probe.mp4"
+            if not _make_test_video(mp4, with_audio=True):
+                raise Blocked("máy chưa có ffmpeg để tạo video thử")
+            body = mp4.read_bytes()
+        code, raw = _http("POST", "/api/upload", body,
+                          {"Content-Type": "application/octet-stream", "x-filename": "smoke_probe.mp4"})
+        if code != 200:
+            return False, f"/api/upload mp4 → {code} {raw[:200]!r}"
+        up = json.loads(raw)
+        uploads.append(up["file_id"])
+        ok = up.get("from_video") is True and up["file_id"].endswith(".wav") and 2.5 <= up.get("duration_sec", 0) <= 3.5
+        return ok, f"from_video={up.get('from_video')} → {up['file_id'][-20:]} {up.get('duration_sec')}s"
+
     def f_404() -> tuple[bool, str]:
         code, _ = _http("POST", "/api/polish", {"file_id": "khong_ton_tai_smoke.wav", "dsp": {}})
         return code == 404, f"→ {code}"
@@ -197,6 +214,7 @@ def main() -> int:
             run("ui", f_ui)
             run("profiles", f_profiles)
             run("polish", f_polish)
+            run("video", f_video)
             run("loi-404", f_404)
             run("abbr", f_abbr)
             if args.tts:

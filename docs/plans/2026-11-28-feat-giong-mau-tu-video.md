@@ -1,9 +1,10 @@
 # Giọng mẫu từ file video
-Trạng thái: Nháp · Người làm: Claude
-Nhánh: feat/giong-mau-tu-video · PR: <#> · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
+Trạng thái: Đang làm · Người làm: Claude
+Nhánh: feat/giong-mau-tu-video · PR: #16 · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
 
 ## Nhật ký
 - 2026-11-28: kế hoạch đã duyệt, giữ `Nháp` đến khi bắt đầu (chờ xong `fix-test-chon-engine`) · Bước tiếp: tạo nhánh, đặt `Đang làm`, làm B1.
+- 2026-11-28: xong B1–B6 · `/kiem-tra` DAT, `/verify` SMOKE_OK (có bước video) · Bước tiếp: `pr.py mo` → `/code-review` → `pr.py xong`.
 
 ## Bối cảnh
 Người dùng có video (TikTok/YouTube tải về) muốn đọc kịch bản mới bằng giọng người nói trong đó. Luồng giọng mẫu đã có:
@@ -18,20 +19,20 @@ khử ồn/cắt lặng, xuất wav mono 24 kHz → đủ cho cả tách tiếng
 - KHÔNG làm: dán link (cần yt-dlp, trái Zero-Bloat), tách nhạc nền, chọn đoạn trong Khung Chat (dùng Tab gộp mẫu).
 
 ## Các bước
-- [ ] B1. Module mới `routes/video_input.py` (routes/ đều sát 300 dòng), hàm gọi `dsp.master_multi_samples`:
+- [x] B1. Module mới `routes/video_input.py` (routes/ đều sát 300 dòng), hàm gọi `dsp.master_multi_samples`:
   - `VIDEO_EXTS`; `video_to_wav(src, dest)`: 10 phút đầu, không khử ồn/cắt lặng/loudnorm (chỉ còn highpass 75 Hz của
     hàm); lỗi ffmpeg (vd. video không tiếng) → `ValueError` tiếng Việt.
   - `gemini_clip(src, tmp_dir)`: file > 30 s → clip 30 s đầu, khử ồn + cắt lặng; ngắn hơn → trả `src`.
-- [ ] B2. `routes/polish.py` `/api/upload`: đuôi video → `Content-Length` > 500 MB thì 413 trước khi đọc body; ghi tạm,
+- [x] B2. `routes/polish.py` `/api/upload`: đuôi video → `Content-Length` > 500 MB thì 413 trước khi đọc body; ghi tạm,
   `run_in_threadpool(video_to_wav)` → `<id>_<stem>.wav`, luôn xóa file gốc; `ValueError` → 400; trả `from_video: true`.
-- [ ] B3. `routes/chat.py` Case B: gửi `gemini_clip(src)` cho `_call_gemini_api`, dọn clip sau khi gọi.
-- [ ] B4. `static/`: `chatFileInput` + `blendFileInput` `accept="audio/*,video/*"`; kéo-thả Khung Chat nhận `video/*` +
+- [x] B3. `routes/chat.py` Case B: gửi `gemini_clip(src)` cho `_call_gemini_api`, dọn clip sau khi gọi.
+- [x] B4. `static/`: `chatFileInput` + `blendFileInput` `accept="audio/*,video/*"`; kéo-thả Khung Chat nhận `video/*` +
   đuôi trên; chữ dropzone Tab gộp mẫu thêm "hoặc video .mp4/.mov"; toast khi `from_video`.
-- [ ] B5. Test (`tests/test_routes_logic.py`, video tổng hợp ffmpeg `lavfi` color+sine; thiếu ffmpeg → `[BO QUA]`):
+- [x] B5. Test (`tests/test_routes_logic.py`, video tổng hợp ffmpeg `lavfi` color+sine; thiếu ffmpeg → `[BO QUA]`):
   mp4 3 s có tiếng → 200, `from_video`, `.wav` mono 24 kHz ≈3 s, mp4 gốc đã xóa · mp4 không tiếng → 400, không rác ·
   header 600 MB → 413 · chat wav 40 s → `_call_gemini_api` (giả lập) nhận clip ≤ 30 s, clip bị dọn · wav 5 s → nguyên
   file. `scripts/smoke_studio.py`: thêm bước upload mp4.
-- [ ] B6. `docs/SAN_XUAT_GIONG.md` bước 1 "hoặc video" + mẹo cắt đoạn ở Tab gộp mẫu cho Colab F5; `AGENTS.md` Kiến trúc:
+- [x] B6. `docs/SAN_XUAT_GIONG.md` bước 1 "hoặc video" + mẹo cắt đoạn ở Tab gộp mẫu cho Colab F5; `AGENTS.md` Kiến trúc:
   thêm `video_input.py`.
 
 ## File ảnh hưởng

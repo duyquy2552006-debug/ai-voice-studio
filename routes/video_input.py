@@ -1,0 +1,76 @@
+"""Giọng mẫu từ file video: nhận upload video → wav, cắt clip ngắn gửi Gemini. Chỉ gọi lõi, không sửa lõi."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
+
+import dsp
+
+VIDEO_EXTS = (".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi")
+MAX_VIDEO_BYTES = 500 * 1024 * 1024
+MAX_VIDEO_SEC = 600.0  # chỉ lấy 10 phút đầu: đủ chọn đoạn mẫu, không phình ổ đĩa
+GEMINI_CLIP_SEC = 30.0  # Gemini nghe inline: clip ngắn, luôn dưới giới hạn ~20 MB
+
+
+def is_video(filename: str) -> bool:
+    return Path(filename).suffix.lower() in VIDEO_EXTS
+
+
+def video_to_wav(src: Path, dest: Path) -> None:
+    """Tách tiếng 10 phút đầu ra wav mono 24 kHz, giữ nguyên (không khử ồn/cắt lặng/loudnorm) để Tab gộp mẫu tự xử lý."""
+    try:
+        dsp.master_multi_samples(
+            [{"file_path": str(src), "start_sec": 0.0, "end_sec": MAX_VIDEO_SEC}],
+            dest,
+            trim_silence=False,
+            denoise=False,
+            normalize_lufs=False,
+        )
+    except (RuntimeError, ValueError) as exc:
+        raise ValueError(f"Không lấy được tiếng từ video (video không có tiếng hoặc file hỏng): {str(exc)[:240]}") from exc
+
+
+def gemini_clip(src: Path, tmp_dir: Path) -> Path:
+    """File dài hơn 30 s → clip 30 s đầu đã khử ồn + cắt lặng trong tmp_dir; ngắn hơn → trả nguyên src."""
+    if dsp.probe_audio_info(src)["duration_sec"] <= GEMINI_CLIP_SEC:
+        return src
+    clip = tmp_dir / "gemini_clip.wav"
+    dsp.master_multi_samples(
+        [{"file_path": str(src), "start_sec": 0.0, "end_sec": GEMINI_CLIP_SEC}],
+        clip,
+        trim_silence=True,
+        denoise=True,
+        normalize_lufs=False,
+    )
+    return clip
+
+
+async def receive_video(request: Request, safe_name: str, dest: Path) -> None:
+    """Ghi body video ra file tạm (theo luồng, chặn > 500 MB), đổi sang wav tại dest, luôn xóa file gốc."""
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_VIDEO_BYTES:
+        raise HTTPException(status_code=413, detail="Video quá lớn (tối đa 500 MB). Hãy cắt ngắn trước khi tải lên.")
+
+    tmp = dest.parent / f"{dest.stem}.src{Path(safe_name).suffix.lower()}"
+    size = 0
+    try:
+        with open(tmp, "wb") as fh:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > MAX_VIDEO_BYTES:
+                    raise HTTPException(status_code=413, detail="Video quá lớn (tối đa 500 MB). Hãy cắt ngắn trước khi tải lên.")
+                fh.write(chunk)
+        if size == 0:
+            raise HTTPException(status_code=400, detail="File rỗng.")
+        try:
+            await run_in_threadpool(video_to_wav, tmp, dest)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except BaseException:
+        dest.unlink(missing_ok=True)
+        raise
+    finally:
+        tmp.unlink(missing_ok=True)
