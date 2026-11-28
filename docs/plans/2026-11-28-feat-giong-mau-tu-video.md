@@ -1,6 +1,6 @@
 # Giọng mẫu từ file video
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/giong-mau-tu-video · PR: <#> · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
+Nhánh: feat/giong-mau-tu-video · PR: #16 · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
 
 ## Nhật ký
 - 2026-11-28: kế hoạch đã duyệt, giữ `Nháp` đến khi bắt đầu (chờ xong `fix-test-chon-engine`) · Bước tiếp: tạo nhánh, đặt `Đang làm`, làm B1.
