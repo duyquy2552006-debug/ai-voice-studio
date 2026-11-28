@@ -3,7 +3,7 @@ Trạng thái: Đang làm · Người làm: Claude
 Nhánh: refactor/server-api-router · PR: #11 · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
 
 ## Nhật ký
-- 2026-11-28: đã tách 6 module bằng script AST (chép nguyên văn), OpenAPI trước/sau giống hệt; FastAPI mới bọc router thành `_IncludedRouter` nên test đọc bảng route từ `openapi()` · Bước tiếp: `pr.py mo`
+- 2026-11-28: đã tách 6 module bằng script AST (chép nguyên văn), OpenAPI trước/sau giống hệt; FastAPI mới bọc router thành `_IncludedRouter` nên test đọc bảng route từ `openapi()` · Bước tiếp: `/code-review` PR #11 → sửa lỗi important (nếu có) → `pr.py xong 11`
 
 ## Bối cảnh
 `server.py` dài 1191 dòng, nên task nào cũng phải đọc nhiều ngữ cảnh. Tách theo nhóm để mỗi task chỉ mở 1 file dưới 300 dòng. **Chỉ chuyển code đi chỗ khác**: URL, schema, phản hồi và lệnh chạy `uvicorn server:app` (bat, VSIX, smoke) giữ nguyên.
