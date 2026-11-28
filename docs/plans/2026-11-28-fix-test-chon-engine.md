@@ -1,5 +1,5 @@
 # Test cho logic tự chọn engine Gemini/Edge (sau PR #14)
-Trạng thái: Đang làm · Người làm: Claude
+Trạng thái: Xong #15 · Người làm: Claude
 Nhánh: fix/test-chon-engine · PR: #15 · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
 
 ## Nhật ký
