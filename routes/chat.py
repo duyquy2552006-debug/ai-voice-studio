@@ -173,7 +173,7 @@ async def chat_message(req: ChatMessageRequest) -> dict[str, Any]:
                 gemini_note = "⚠️ Gemini không trả JSON DNA hợp lệ → dùng phân tích local.\n"
             except Exception as exc:
                 # Fall back to local acoustic analysis + Pro copy prompt, but tell the user why.
-                gemini_note = f"⚠️ Không dùng được Gemini ({exc}) → dùng phân tích local.\n"
+                gemini_note = f"⚠️ Không dùng được Gemini ({str(exc) or type(exc).__name__}) → dùng phân tích local.\n"
 
         local_dna = _normalize_voice_dna(
             {

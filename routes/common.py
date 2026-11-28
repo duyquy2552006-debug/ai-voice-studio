@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 import urllib.parse
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -129,24 +131,48 @@ def _ensure_starter_profiles() -> list[dict[str, Any]]:
     return []
 
 
+_PROFILES_LOCK = threading.RLock()  # sync routes run in the threadpool, async ones on the loop
+
+
+def _retry_locked(fn: Any, tries: int = 6) -> Any:
+    """Windows: OneDrive/antivirus or a concurrent replace can briefly lock the file."""
+    for i in range(tries):
+        try:
+            return fn()
+        except PermissionError:
+            if i == tries - 1:
+                raise
+            time.sleep(0.05 * (i + 1))
+
+
 def _load_profiles() -> list[dict[str, Any]]:
-    if not PROFILES_FILE.exists():
+    with _PROFILES_LOCK:
+        if not PROFILES_FILE.exists():
+            return _ensure_starter_profiles()
+        raw = _retry_locked(PROFILES_FILE.read_bytes)  # other OSErrors propagate: never treat as corrupt
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            data = None
+        if isinstance(data, list) and all(isinstance(p, dict) for p in data):
+            return data
+        # Damaged file: keep it as a backup instead of letting the next save overwrite it with [].
+        backup = PROFILES_FILE.with_name(f"profiles.corrupt-{int(time.time())}-{uuid.uuid4().hex[:6]}.json")
+        try:
+            _retry_locked(lambda: PROFILES_FILE.replace(backup))
+        except FileNotFoundError:
+            pass
         return _ensure_starter_profiles()
-    try:
-        data = json.loads(PROFILES_FILE.read_text(encoding="utf-8"))
-    except Exception:
-        data = None
-    if isinstance(data, list):
-        return data
-    # Damaged file: keep it as a backup instead of letting the next save overwrite it with [].
-    PROFILES_FILE.replace(PROFILES_FILE.with_name(f"profiles.corrupt-{int(time.time())}.json"))
-    return _ensure_starter_profiles()
 
 
 def _save_profiles(profiles: list[dict[str, Any]]) -> None:
-    tmp = PROFILES_FILE.with_name(PROFILES_FILE.name + ".tmp")
-    tmp.write_text(json.dumps(profiles, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(PROFILES_FILE)  # atomic: a crash never leaves a half-written profiles.json
+    with _PROFILES_LOCK:
+        tmp = PROFILES_FILE.with_name(f"{PROFILES_FILE.name}.{uuid.uuid4().hex[:8]}.tmp")
+        tmp.write_text(json.dumps(profiles, ensure_ascii=False, indent=2), encoding="utf-8")
+        try:
+            _retry_locked(lambda: tmp.replace(PROFILES_FILE))  # atomic: never a half-written profiles.json
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 def _load_chat_config() -> dict[str, Any]:

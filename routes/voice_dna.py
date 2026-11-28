@@ -205,12 +205,13 @@ def _parse_tuning_intent(message: str, current_state: dict[str, Any]) -> tuple[d
     """Parse natural-language Vietnamese voice tuning & preview commands."""
     lower = message.lower().strip()
     state = json.loads(json.dumps(current_state or {}))
-    # "đọc thử: <văn bản>" → only the part before ":" is a tuning command, the rest is text to read.
-    wants_preview = _has_kw(lower, ("đọc thử", "doc thu", "nghe thử", "nghe thu", "test giọng", "test giong"))
-    colon_idx = message.find(":")
-    inline_text = message[colon_idx + 1 :].strip() if wants_preview and colon_idx != -1 else ""
+    # "đọc thử: <văn bản>" splits at ":" only if the keyword is before it ("Yêu cầu: trầm hơn rồi đọc thử" = lệnh).
+    preview_kws = ("đọc thử", "doc thu", "nghe thử", "nghe thu", "test giọng", "test giong")
+    wants_preview, colon_idx = _has_kw(lower, preview_kws), message.find(":")
+    head = message[:colon_idx].lower() if colon_idx != -1 else ""
+    inline_text = message[colon_idx + 1 :].strip() if colon_idx != -1 and _has_kw(head, preview_kws) else ""
     if inline_text:
-        lower = message[:colon_idx].lower().strip()
+        lower = head.strip()
     d = dict(state.get("dsp") or {})
     changes: list[str] = []
 

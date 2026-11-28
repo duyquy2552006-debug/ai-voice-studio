@@ -6,6 +6,7 @@ Nhánh: fix/routes-loi-cu · PR: #12 · Tạo: 2026-11-28 · Cập nhật: 2026-
 - 2026-11-28: lập kế hoạch, đã duyệt.
 - 2026-11-28: sửa xong 7 lỗi + `tests/test_routes_logic.py` (6 test); `/kiem-tra` DAT (5 file), `/verify` SMOKE_OK; `voice_dna.py` 298 dòng (sát 300)
 - 2026-11-28: đã mở PR #12 (ngữ cảnh ~123k → dừng phiên) · Bước tiếp: `/code-review` PR #12 → sửa lỗi important (nếu có) → `pr.py xong 12`
+- 2026-11-28: review PR #12 ra 4 important (profiles: đọc lỗi OSError bị coi là hỏng, tmp trùng tên/khóa Windows, race khi sao lưu; lệnh sau dấu `:` bị bỏ) → đã sửa + 2 nit; review lại low sạch; `/kiem-tra` DAT, `/verify` SMOKE_OK · Bước tiếp: `pr.py xong 12`
 
 ## Bối cảnh
 `/code-review` PR #11 ra 7 lỗi `pre_existing` (code chuyển nguyên từ `server.py`). Ưu tiên theo mức người dùng bị ảnh hưởng: lệnh chat hiểu sai (1, 2), mất profile (3), báo lỗi im lặng (4, 5), treo/rác (6, 7). Tất cả nằm ngoài lõi âm thanh, không đổi URL hay schema API.

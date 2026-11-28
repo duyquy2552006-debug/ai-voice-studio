@@ -45,6 +45,8 @@ def test_doc_thu_khong_doi_thong_so() -> None:
     assert state["dsp"]["speed"] == 0.94 and preview == "Xin chào", (state, preview)
     _, changes, preview = _tune("nhanh hơn rồi đọc thử")
     assert changes and preview and "Xin chào" in preview
+    state, changes, preview = _tune("Yêu cầu: trầm hơn rồi đọc thử")
+    assert changes and state["dsp"]["bass_db"] > BASE_DSP["bass_db"] and "trầm hơn" not in (preview or ""), (changes, preview)
 
 
 def test_dna_bool_chuoi() -> None:
@@ -59,7 +61,7 @@ def test_profiles_hong_duoc_sao_luu() -> None:
     tmp = Path(tempfile.mkdtemp(prefix="avs_test_prof_"))
     try:
         prof = tmp / "profiles.json"
-        for bad in ("{hỏng", '{"khong": "phai list"}'):
+        for bad in ("{hỏng", '{"khong": "phai list"}', '[1, "x"]'):
             prof.write_text(bad, encoding="utf-8")
             with patch.object(common, "PROFILES_FILE", prof):
                 left = system.delete_profile("khong_ton_tai")["profiles"]
