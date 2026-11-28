@@ -648,6 +648,26 @@
     return JSON.stringify(nb, null, 2);
   }
 
+  // Abbreviation dictionary text <-> map. One "KEY = cách đọc" per line; blank lines and "#" comments skipped.
+  function parseAbbrText(text) {
+    const map = {};
+    const errors = [];
+    String(text || "").split(/\r?\n/).forEach(function (line, i) {
+      const t = line.trim();
+      if (!t || t.charAt(0) === "#") return;
+      const eq = t.indexOf("=");
+      const key = eq > 0 ? t.slice(0, eq).trim() : "";
+      const val = eq > 0 ? t.slice(eq + 1).trim() : "";
+      if (!key || !val) errors.push(i + 1);
+      else map[key] = val;
+    });
+    return { map: map, errors: errors };
+  }
+
+  function formatAbbrText(map) {
+    return Object.keys(map || {}).map(function (k) { return k + " = " + map[k]; }).join("\n");
+  }
+
   global.VoiceStudioPresets = {
     VOICE_PRESETS,
     GEMINI_PREBUILT_VOICES,
@@ -664,6 +684,8 @@
     buildGeminiGemSetup,
     buildClaudeProjectSetup,
     parseVoiceDnaJson,
+    parseAbbrText,
+    formatAbbrText,
     buildColabNotebookClient
   };
 })(window);

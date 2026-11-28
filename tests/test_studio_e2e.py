@@ -274,6 +274,11 @@ def test_frontend_and_vsix_integrity() -> None:
                 "const fs=require('fs'),vm=require('vm');"
                 f"const files={json.dumps(js_files)};"
                 "for(const f of files){new vm.Script(fs.readFileSync(f,'utf8'),{filename:f});}"
+                # presets.js is a pure IIFE(window): run it and check the abbreviation-dictionary helpers' behaviour.
+                "const ctx={window:{}};vm.runInNewContext(fs.readFileSync(files[0],'utf8'),ctx);"
+                "const P=ctx.window.VoiceStudioPresets,r=P.parseAbbrText('GPU = gi pi iu\\nsai dòng\\n# ghi chú\\nA=b=c');"
+                "if(JSON.stringify(r)!=='{\"map\":{\"GPU\":\"gi pi iu\",\"A\":\"b=c\"},\"errors\":[2]}')throw new Error('parseAbbrText '+JSON.stringify(r));"
+                "if(JSON.stringify(P.parseAbbrText(P.formatAbbrText(r.map)).map)!==JSON.stringify(r.map))throw new Error('formatAbbrText');"
                 f"fs.writeFileSync({json.dumps(str(out_file))},'V8_SYNTAX_OK');"
             )
             env = {**os.environ, "ELECTRON_RUN_AS_NODE": "1"}
@@ -289,6 +294,7 @@ EXPECTED_ROUTES = {
     ("GET", "/api/health"), ("POST", "/api/cleanup"), ("POST", "/api/auto-dsp"),
     ("GET", "/api/profiles"), ("POST", "/api/profiles"), ("DELETE", "/api/profiles/{profile_id}"),
     ("POST", "/api/profiles/import"), ("POST", "/api/open-pro-window"),
+    ("GET", "/api/abbreviations"), ("PUT", "/api/abbreviations"),
     ("POST", "/api/synthesize"), ("POST", "/api/gemini/design-voice"),
     ("POST", "/api/upload"), ("POST", "/api/analyze-sample"), ("POST", "/api/promote-output"),
     ("POST", "/api/polish"), ("POST", "/api/polish-batch"), ("POST", "/api/master-samples"),

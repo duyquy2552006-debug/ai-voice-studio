@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 import tts_engine
 
+from routes.abbr_store import _load_abbreviations
 from routes.common import OUTPUTS_DIR, _load_chat_config, _synth_payload
 
 
@@ -48,6 +49,7 @@ async def synthesize(req: SynthesizeRequest) -> dict[str, Any]:
             tts_model=req.tts_model or cfg.get("tts_model", "gemini-3.8-flash-tts"),
             style_prompt=req.style_prompt,
             region=req.region,
+            abbreviations=_load_abbreviations(),
         )
         return _synth_payload(res, req.engine)
     except ValueError as exc:

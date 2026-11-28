@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 import dsp
 import tts_engine
 
+from routes.abbr_store import _load_abbreviations
 from routes.common import OUTPUTS_DIR, UPLOADS_DIR, _load_chat_config, _save_chat_config, _synth_payload
 from routes.voice_dna import _build_gemini_dna_prompt_text, _extract_voice_dna_json, _normalize_voice_dna, _parse_tuning_intent
 
@@ -222,6 +223,7 @@ async def chat_message(req: ChatMessageRequest) -> dict[str, Any]:
                     tts_model=cfg.get("tts_model", "gemini-3.8-flash-tts"),
                     style_prompt=str(updated_state.get("customStylePrompt") or ""),
                     region=str(updated_state.get("region") or "north"),
+                    abbreviations=_load_abbreviations(),
                 )
                 audio_info = _synth_payload(res, use_engine)
             except (ValueError, RuntimeError) as exc:

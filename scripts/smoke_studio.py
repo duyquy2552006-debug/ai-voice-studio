@@ -28,6 +28,7 @@ UPLOADS = ROOT / "workspace_data" / "uploads"
 OUTPUTS = ROOT / "workspace_data" / "outputs"
 LOG_TAIL = 30
 EDGE_HOST = ("speech.platform.bing.com", 443)  # máy chủ edge-tts
+ABBR_KEY, ABBR_READ = "KOLSMOKE", "cây ô eo xờ mốc"  # khóa riêng của smoke, không đè từ điển người dùng
 
 sys.path.insert(0, str(ROOT / "tests"))
 
@@ -93,6 +94,7 @@ def main() -> int:
     uploads: list[str] = []
     outputs: list[str] = []
     health: dict[str, Any] = {}
+    abbr_orig: list[dict[str, str]] = []  # từ điển thật của người dùng, khôi phục ở finally
 
     def run(name: str, flow: Callable[[], tuple[bool, str]]) -> None:
         try:
@@ -151,6 +153,15 @@ def main() -> int:
         code, _ = _http("POST", "/api/polish", {"file_id": "khong_ton_tai_smoke.wav", "dsp": {}})
         return code == 404, f"→ {code}"
 
+    def f_abbr() -> tuple[bool, str]:
+        code, raw = _http("GET", "/api/abbreviations")
+        if code != 200:
+            return False, f"GET → {code}"
+        abbr_orig.append(json.loads(raw)["abbreviations"])
+        code, raw = _http("PUT", "/api/abbreviations", {"abbreviations": {**abbr_orig[0], ABBR_KEY: ABBR_READ}})
+        ok = code == 200 and json.loads(raw)["abbreviations"].get(ABBR_KEY) == ABBR_READ
+        return ok, f"PUT → {code}, {len(abbr_orig[0])} mục của người dùng giữ nguyên"
+
     def f_tts(engine: str) -> Callable[[], tuple[bool, str]]:
         def flow() -> tuple[bool, str]:
             # BLOCKED chỉ khi thiếu điều kiện bên ngoài, xác định TRƯỚC khi gọi API.
@@ -160,7 +171,7 @@ def main() -> int:
             if engine == "gemini" and not health.get("gemini_api_configured"):
                 raise Blocked("chưa có key trong ⚙️")
             code, raw = _http("POST", "/api/synthesize",
-                              {"text": "Xin chào, đây là bài kiểm tra.", "engine": engine})
+                              {"text": f"Xin chào {ABBR_KEY}, đây là bài kiểm tra.", "engine": engine})
             if code != 200:
                 return False, f"{code} {raw.decode('utf-8', 'replace')[:160]}"
             body = json.loads(raw)
@@ -170,6 +181,7 @@ def main() -> int:
                 ("elapsed_sec", isinstance(body.get("elapsed_sec"), (int, float))),
                 ("normalized_text", bool(body.get("normalized_text"))),
                 ("warnings", isinstance(body.get("warnings"), list)),
+                ("abbreviations", not abbr_orig or ABBR_READ in body.get("normalized_text", "")),
             ) if not ok]
             if bad:
                 return False, f"200 nhưng sai/thiếu giá trị {bad}"
@@ -183,10 +195,13 @@ def main() -> int:
             run("profiles", f_profiles)
             run("polish", f_polish)
             run("loi-404", f_404)
+            run("abbr", f_abbr)
             if args.tts:
                 run("tts-edge", f_tts("edge"))
                 run("tts-gemini", f_tts("gemini"))
     finally:
+        if abbr_orig:
+            _http("PUT", "/api/abbreviations", {"abbreviations": abbr_orig[0]})
         for fid in uploads:
             (UPLOADS / Path(fid).name).unlink(missing_ok=True)
         for name in outputs:

@@ -1735,10 +1735,40 @@
     }
   }
 
+  async function initAbbrDictionary() {
+    $("abbrSaveBtn").addEventListener("click", async function () {
+      const parsed = Presets.parseAbbrText($("abbrInput").value);
+      if (parsed.errors.length) {
+        showToast("Dòng " + parsed.errors.join(", ") + " sai cú pháp (cần: VIẾT TẮT = cách đọc). Chưa lưu.");
+        return;
+      }
+      try {
+        const res = await apiJson("/api/abbreviations", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ abbreviations: parsed.map })
+        });
+        $("abbrInput").value = Presets.formatAbbrText(res.abbreviations);
+        showToast("Đã lưu " + Object.keys(res.abbreviations).length + " viết tắt riêng — áp dụng từ lần đọc tiếp theo.");
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+    try {
+      const res = await apiJson("/api/abbreviations");
+      $("abbrInput").value = Presets.formatAbbrText(res.abbreviations);
+      $("abbrHint").textContent =
+        `Mỗi dòng: GPU = gi pi iu. Đã có sẵn ${Object.keys(res.defaults || {}).length} viết tắt mặc định (TP.HCM, UBND…); phân biệt hoa thường, mục trùng sẽ thay cách đọc mặc định.`;
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", async function () {
     initNavigation();
     await checkHealth();
     initDesignTab();
+    initAbbrDictionary();
     initBlendTab();
     initPolishTab();
     initProfilesTab();

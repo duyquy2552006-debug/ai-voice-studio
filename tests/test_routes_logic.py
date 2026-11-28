@@ -1,4 +1,4 @@
-"""Test logic routes/ cho các lỗi cũ review PR #11 phát hiện. Tự chạy được, chạy được trên Ubuntu CI."""
+"""Test logic routes/: lỗi cũ review PR #11 phát hiện + từ điển viết tắt (G4). Tự chạy được, chạy được trên Ubuntu CI."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from fastapi import HTTPException  # noqa: E402
 
-from routes import chat, common, polish, system  # noqa: E402
+from routes import abbr_store, chat, common, polish, synthesize, system  # noqa: E402
 from routes.voice_dna import _normalize_voice_dna, _parse_tuning_intent  # noqa: E402
 from test_studio_e2e import _drive_coro, _inline_threadpool, _make_synthetic_voice_wav  # noqa: E402
 
@@ -123,6 +123,44 @@ def test_polish_batch_loi_khong_de_rac() -> None:
         (common.UPLOADS_DIR / fid).unlink(missing_ok=True)
 
 
+def test_tu_dien_viet_tat_luu_doc() -> None:
+    tmp = Path(tempfile.mkdtemp(prefix="avs_test_abbr_"))
+    try:
+        with patch.object(abbr_store, "ABBR_FILE", tmp / "abbreviations.json"):
+            assert system.get_abbreviations()["abbreviations"] == {}
+            assert system.get_abbreviations()["defaults"]["UBND"] == "ủy ban nhân dân"
+            saved = system.put_abbreviations(system.AbbreviationsRequest(abbreviations={" GPU ": " gi pi iu ", "": "x", "KOL": "", "N": None}))
+            assert saved["abbreviations"] == {"GPU": "gi pi iu"}, saved
+            assert system.get_abbreviations()["abbreviations"] == {"GPU": "gi pi iu"}
+            for bad in ({"K" * 41: "x"}, {"K": "x" * 121}, {f"K{i}": "x" for i in range(301)}):
+                try:
+                    system.put_abbreviations(system.AbbreviationsRequest(abbreviations=bad))
+                    raise AssertionError("phải lỗi 400")
+                except HTTPException as exc:
+                    assert exc.status_code == 400, exc.detail
+            assert system.get_abbreviations()["abbreviations"] == {"GPU": "gi pi iu"}  # lỗi không ghi đè file
+            (tmp / "abbreviations.json").write_text("{hỏng", encoding="utf-8")
+            assert abbr_store._load_abbreviations() == {}
+            assert not list(tmp.glob("*.tmp"))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_tu_dien_truyen_vao_tts() -> None:
+    seen: list[Any] = []
+
+    async def _fake(**kw: Any) -> dict[str, Any]:
+        seen.append(kw.get("abbreviations"))
+        return {"filename": "x.wav", "duration_sec": 1.0, "base_voice": "v"}
+
+    abbr = {"KOL": "cây ô eo"}
+    cfg = {"gemini_api_key": "", "model": "m", "tts_model": "t"}
+    with patch.object(synthesize, "_load_abbreviations", return_value=abbr), patch.object(chat, "_load_abbreviations", return_value=abbr),             patch.object(synthesize, "_load_chat_config", return_value=cfg), patch.object(chat, "_load_chat_config", return_value=cfg),             patch.object(synthesize.tts_engine, "synthesize_with_dsp", _fake):
+        _drive_coro(synthesize.synthesize(synthesize.SynthesizeRequest(text="KOL nói")))
+        res = _drive_coro(chat.chat_message(chat.ChatMessageRequest(message="đọc thử: KOL nói", state={})))
+    assert seen == [abbr, abbr], (seen, res)
+
+
 def main() -> None:
     test_tu_khoa_khop_nguyen_cum()
     test_doc_thu_khong_doi_thong_so()
@@ -130,6 +168,8 @@ def main() -> None:
     test_profiles_hong_duoc_sao_luu()
     test_chat_bao_loi_gemini()
     test_polish_batch_loi_khong_de_rac()
+    test_tu_dien_viet_tat_luu_doc()
+    test_tu_dien_truyen_vao_tts()
     print("ALL TESTS PASSED")
 
 

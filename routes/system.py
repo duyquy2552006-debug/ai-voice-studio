@@ -15,7 +15,9 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import dsp
+import vi_text
 
+from routes.abbr_store import _load_abbreviations, _save_abbreviations
 from routes.common import _cleanup_temp_files, _load_chat_config, _load_profiles, _save_profiles, _temp_usage_stats
 
 
@@ -37,6 +39,10 @@ class CleanupRequest(BaseModel):
 
 class OpenProWindowRequest(BaseModel):
     target: str
+
+
+class AbbreviationsRequest(BaseModel):
+    abbreviations: dict[str, Any] = Field(default_factory=dict)
 
 
 router = APIRouter()
@@ -113,6 +119,16 @@ async def import_profiles(request: Request) -> dict[str, Any]:
             added += 1
     _save_profiles(existing)
     return {"added": added, "profiles": existing}
+
+
+@router.get("/api/abbreviations")
+def get_abbreviations() -> dict[str, Any]:
+    return {"abbreviations": _load_abbreviations(), "defaults": dict(vi_text.DEFAULT_VI_ABBREVIATIONS)}
+
+
+@router.put("/api/abbreviations")
+def put_abbreviations(req: AbbreviationsRequest) -> dict[str, Any]:
+    return {"abbreviations": _save_abbreviations(req.abbreviations)}
 
 
 @router.post("/api/open-pro-window")
