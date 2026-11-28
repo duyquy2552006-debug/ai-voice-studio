@@ -165,14 +165,18 @@ def _load_profiles() -> list[dict[str, Any]]:
         return _ensure_starter_profiles()
 
 
+def _atomic_write_json(path: Path, data: Any) -> None:
+    tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex[:8]}.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    try:
+        _retry_locked(lambda: tmp.replace(path))  # atomic: never a half-written file
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def _save_profiles(profiles: list[dict[str, Any]]) -> None:
     with _PROFILES_LOCK:
-        tmp = PROFILES_FILE.with_name(f"{PROFILES_FILE.name}.{uuid.uuid4().hex[:8]}.tmp")
-        tmp.write_text(json.dumps(profiles, ensure_ascii=False, indent=2), encoding="utf-8")
-        try:
-            _retry_locked(lambda: tmp.replace(PROFILES_FILE))  # atomic: never a half-written profiles.json
-        finally:
-            tmp.unlink(missing_ok=True)
+        _atomic_write_json(PROFILES_FILE, profiles)
 
 
 def _load_chat_config() -> dict[str, Any]:

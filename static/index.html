@@ -261,6 +261,15 @@
                   <textarea id="scriptInput" rows="4"></textarea>
                 </div>
 
+                <details id="abbrBox" class="normalized-box">
+                  <summary>📖 Từ điển viết tắt riêng (đọc đúng GPU, KOL, tên thương hiệu…)</summary>
+                  <p class="hint-text" id="abbrHint">Mỗi dòng: <code>GPU = gi pi iu</code>. Phân biệt hoa thường; mục trùng sẽ thay cách đọc mặc định.</p>
+                  <textarea id="abbrInput" rows="4" spellcheck="false" disabled placeholder="GPU = gi pi iu&#10;KOL = cây ô eo"></textarea>
+                  <div class="btn-row" style="margin-top:6px;">
+                    <button id="abbrSaveBtn" class="btn btn-sm" type="button" disabled>💾 Lưu từ điển</button>
+                  </div>
+                </details>
+
                 <div class="btn-row">
                   <button id="synthNowBtn" class="btn btn-primary" type="button">🎙️ Tạo &amp; Nghe Thử Ngay</button>
                   <a id="synthDownloadLink" class="btn btn-accent download-Intercept" href="#" download="voice_preview.wav" style="display:none;">⬇️ Tải WAV</a>
