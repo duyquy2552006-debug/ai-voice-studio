@@ -1,5 +1,5 @@
 # Sửa 7 lỗi cũ trong routes/ do review PR #11 phát hiện
-Trạng thái: Đang làm · Người làm: Claude
+Trạng thái: Xong #12 · Người làm: Claude
 Nhánh: fix/routes-loi-cu · PR: #12 · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
 
 ## Nhật ký
