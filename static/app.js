@@ -12,6 +12,8 @@
 
   const state = {
     serverOnline: false,
+    engineTouched: false, // user picked an engine by hand → never auto-switch it
+    engineAuto: false, // Gemini was picked automatically because a key exists
     dspMode: "rubberband",
     activePresetId: "ke-chuyen-dem",
     activeProfileId: null,
@@ -536,7 +538,8 @@
     });
 
     if ($("synthEngineSelect")) {
-      $("synthEngineSelect").addEventListener("change", function () {
+      $("synthEngineSelect").addEventListener("change", function (e) {
+        if (e.isTrusted) state.engineTouched = true;
         toggleGeminiEngineUi();
         broadcastStateSnapshot();
       });
@@ -1448,6 +1451,19 @@
     state.chatHasApiKey = Boolean(hasKey);
     $("chatModeBadge").textContent = hasKey ? "⚡ Gemini Direct" : "0đ Pro Bridge";
     $("apiKeyStatusLabel").textContent = hasKey ? `Đã cài (${masked || "Active"})` : "Chưa cài (đang dùng 0đ Pro)";
+    // Gemini TTS is the most natural engine: use it by default once a key exists, unless the user chose by hand.
+    const sel = $("synthEngineSelect");
+    if (!sel || state.engineTouched) return;
+    if (hasKey && sel.value === "edge") {
+      sel.value = "gemini";
+      state.engineAuto = true;
+    } else if (!hasKey && state.engineAuto && sel.value === "gemini") {
+      sel.value = "edge";
+      state.engineAuto = false;
+    } else {
+      return;
+    }
+    toggleGeminiEngineUi();
   }
 
   function appendChatBubble(role, htmlContent, opts) {
