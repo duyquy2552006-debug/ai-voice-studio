@@ -1,6 +1,6 @@
 ---
 name: run-studio
-description: Khởi chạy server AI Voice Studio ở port thử 8799, gọi các API chính qua HTTP và dừng sạch — gộp trong 1 lệnh. Dùng làm handle cho /verify và /run khi cần kiểm chứng app chạy thật (thay đổi hành vi ở server.py, dsp.py, tts_engine.py, static/).
+description: Khởi chạy server AI Voice Studio ở port thử 8799, gọi các API chính qua HTTP và dừng sạch — gộp trong 1 lệnh. Dùng làm handle cho /verify và /run khi cần kiểm chứng app chạy thật (thay đổi hành vi ở server.py, routes/, dsp.py, tts_engine.py, static/).
 ---
 
 # run-studio — chạy app thật để kiểm chứng (lớp 2)

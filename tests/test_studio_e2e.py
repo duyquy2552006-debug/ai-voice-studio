@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 import json
 import math
 import os
@@ -9,6 +10,7 @@ import re
 import shutil
 import struct
 import subprocess
+import symtable
 import sys
 import tempfile
 import wave
@@ -22,6 +24,8 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 import server
+import tts_engine
+from routes import chat, common, polish, synthesize, system, voice_dna
 
 
 def _drive_coro(coro: Any) -> Any:
@@ -75,35 +79,35 @@ def test_server_routes_e2e() -> None:
     tmp_dir = Path(tempfile.mkdtemp(prefix="avs_test_api_"))
     created_uploads: list[str] = []
     created_outputs: list[str] = []
-    chat_cfg_existed = server.CHAT_CONFIG_FILE.exists()
+    chat_cfg_existed = common.CHAT_CONFIG_FILE.exists()
 
     try:
         wav1 = _make_synthetic_voice_wav(tmp_dir / "s1.wav", duration_sec=2.0, f0_hz=132.0)
         wav2 = _make_synthetic_voice_wav(tmp_dir / "s2.wav", duration_sec=2.0, f0_hz=138.0)
 
-        h = server.health()
+        h = system.health()
         assert h["ok"] is True
         assert h["ffmpeg"] is True
         assert h["rubberband"] is True
 
-        profs = server.list_profiles()
+        profs = system.list_profiles()
         assert len(profs["profiles"]) >= 3
 
-        cfg = server.get_chat_config()
+        cfg = chat.get_chat_config()
         assert cfg["model"] == "gemini-4-hydrogen"
         assert cfg["tts_model"] == "gemini-3.8-flash-tts"
 
-        up1 = _drive_coro(server.upload_audio(_MockRequest(wav1, {"x-filename": "sample_one.wav"})))
-        up2 = _drive_coro(server.upload_audio(_MockRequest(wav2, {"x-filename": "sample_two.wav"})))
+        up1 = _drive_coro(polish.upload_audio(_MockRequest(wav1, {"x-filename": "sample_one.wav"})))
+        up2 = _drive_coro(polish.upload_audio(_MockRequest(wav2, {"x-filename": "sample_two.wav"})))
         fid1 = up1["file_id"]
         fid2 = up2["file_id"]
         created_uploads.extend([fid1, fid2])
 
-        ana = server.analyze_sample(server.AnalyzeSampleRequest(file_id=fid1))
+        ana = polish.analyze_sample(polish.AnalyzeSampleRequest(file_id=fid1))
         assert ana["inferred_gender"] == "male"
 
-        pol = server.polish_audio(
-            server.PolishRequest(
+        pol = polish.polish_audio(
+            polish.PolishRequest(
                 file_id=fid1,
                 dsp={"formant_semitones": -0.5, "normalize_lufs": True, "target_lufs": -16.0},
             )
@@ -112,8 +116,8 @@ def test_server_routes_e2e() -> None:
         assert pol["target_lufs"] == -16.0
         created_outputs.append(pol["filename"])
 
-        batch = server.polish_batch(
-            server.PolishBatchRequest(
+        batch = polish.polish_batch(
+            polish.PolishBatchRequest(
                 file_ids=[fid1, fid2],
                 dsp={"formant_semitones": -0.3, "normalize_lufs": True, "target_lufs": -14.0},
             )
@@ -123,16 +127,16 @@ def test_server_routes_e2e() -> None:
         created_outputs.append(zip_fname)
         for item in batch["items"]:
             created_outputs.append(Path(item["audio_url"]).name)
-        zip_path = server.OUTPUTS_DIR / zip_fname
+        zip_path = common.OUTPUTS_DIR / zip_fname
         assert zip_path.exists()
         with zipfile.ZipFile(zip_path, "r") as zf:
             names = zf.namelist()
             assert len(names) == 2
             assert all(n.endswith(".wav") for n in names)
 
-        master = server.master_samples(
-            server.MasterSamplesRequest(
-                items=[server.MasterItem(file_id=fid1, start_sec=0.0, end_sec=1.6)],
+        master = polish.master_samples(
+            polish.MasterSamplesRequest(
+                items=[polish.MasterItem(file_id=fid1, start_sec=0.0, end_sec=1.6)],
                 voice_name="Test_Voice",
                 script="Xin chào <short pause> Đây Là Kịch Bản Thử Nghiệm Tiếng Việt.",
                 ref_text="Xin chào các bạn.",
@@ -141,21 +145,21 @@ def test_server_routes_e2e() -> None:
         master_wav_name = Path(master["master_wav_url"]).name
         colab_name = Path(master["colab_url"]).name
         created_outputs.extend([master_wav_name, colab_name])
-        assert (server.OUTPUTS_DIR / master_wav_name).exists()
-        nb_json = json.loads((server.OUTPUTS_DIR / colab_name).read_text(encoding="utf-8"))
+        assert (common.OUTPUTS_DIR / master_wav_name).exists()
+        nb_json = json.loads((common.OUTPUTS_DIR / colab_name).read_text(encoding="utf-8"))
         assert nb_json["nbformat"] == 4
         cell3_src = "".join(nb_json["cells"][3]["source"])
         assert "split_vi_vivoice" in cell3_src
         assert ".lower()" in cell3_src
 
         dna_msg = '```json\n{"voiceName": "Giọng Test", "gender": "male", "age": 34, "ref_text": "Alo 1 2 3", "dsp": {"formant_semitones": -0.8, "target_lufs": -14}}\n```'
-        dna_res = _drive_coro(server.chat_message(server.ChatMessageRequest(message=dna_msg, state={})))
+        dna_res = _drive_coro(chat.chat_message(chat.ChatMessageRequest(message=dna_msg, state={})))
         assert dna_res["action"]["type"] == "apply_dna"
         assert dna_res["action"]["data"]["dsp"]["target_lufs"] == -14.0
 
         tune_res = _drive_coro(
-            server.chat_message(
-                server.ChatMessageRequest(
+            chat.chat_message(
+                chat.ChatMessageRequest(
                     message="trầm hơn, chuẩn youtube",
                     state={"dsp": {"formant_semitones": 0.0, "pitch_semitones": 0.0, "bass_db": 1.0, "presence_db": 1.0, "speed": 1.0}},
                 )
@@ -166,11 +170,11 @@ def test_server_routes_e2e() -> None:
         assert tune_res["action"]["data"]["dsp"]["formant_semitones"] < 0.0
     finally:
         for fid in created_uploads:
-            (server.UPLOADS_DIR / fid).unlink(missing_ok=True)
+            (common.UPLOADS_DIR / fid).unlink(missing_ok=True)
         for fname in created_outputs:
-            (server.OUTPUTS_DIR / fname).unlink(missing_ok=True)
-        if not chat_cfg_existed and server.CHAT_CONFIG_FILE.exists():
-            server.CHAT_CONFIG_FILE.unlink(missing_ok=True)
+            (common.OUTPUTS_DIR / fname).unlink(missing_ok=True)
+        if not chat_cfg_existed and common.CHAT_CONFIG_FILE.exists():
+            common.CHAT_CONFIG_FILE.unlink(missing_ok=True)
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
@@ -194,19 +198,19 @@ def test_server_synthesize_payload() -> None:
     async def fake_synth(**kwargs: Any) -> dict[str, Any]:
         return dict(fake_res)
 
-    with patch.object(server.tts_engine, "synthesize_with_dsp", fake_synth):
-        out = _drive_coro(server.synthesize(server.SynthesizeRequest(text="Giảm 20% nhé.", engine="gemini")))
+    with patch.object(tts_engine, "synthesize_with_dsp", fake_synth):
+        out = _drive_coro(synthesize.synthesize(synthesize.SynthesizeRequest(text="Giảm 20% nhé.", engine="gemini")))
     assert out["audio_url"] == "/media/outputs/voice_fake.wav"
     for key in ("elapsed_sec", "tts_model", "normalized_text", "warnings", "engine", "chunks_count"):
         assert out[key] == fake_res[key], key
 
     # Missing optional keys from an older engine must not break the response.
     minimal = {"filename": "v.wav", "duration_sec": 1.0, "base_voice": "vi-VN-NamMinhNeural"}
-    payload = server._synth_payload(minimal, "edge")
+    payload = common._synth_payload(minimal, "edge")
     assert payload["warnings"] == [] and payload["normalized_text"] == "" and payload["engine"] == "edge"
 
-    assert server._normalize_voice_dna({"dsp": {"deess": True}})["dsp"]["deess"] is True
-    defaults = server._normalize_voice_dna({})["dsp"]
+    assert voice_dna._normalize_voice_dna({"dsp": {"deess": True}})["dsp"]["deess"] is True
+    defaults = voice_dna._normalize_voice_dna({})["dsp"]
     assert defaults["deess"] is False and defaults["low_cut"] is True and defaults["normalize_lufs"] is True
 
 
@@ -268,7 +272,47 @@ def test_frontend_and_vsix_integrity() -> None:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+EXPECTED_ROUTES = {
+    ("GET", "/api/health"), ("POST", "/api/cleanup"), ("POST", "/api/auto-dsp"),
+    ("GET", "/api/profiles"), ("POST", "/api/profiles"), ("DELETE", "/api/profiles/{profile_id}"),
+    ("POST", "/api/profiles/import"), ("POST", "/api/open-pro-window"),
+    ("POST", "/api/synthesize"), ("POST", "/api/gemini/design-voice"),
+    ("POST", "/api/upload"), ("POST", "/api/analyze-sample"), ("POST", "/api/promote-output"),
+    ("POST", "/api/polish"), ("POST", "/api/polish-batch"), ("POST", "/api/master-samples"),
+    ("POST", "/api/export-colab"),
+    ("GET", "/api/chat/config"), ("POST", "/api/chat/config"), ("POST", "/api/chat/message"),
+}
+
+
+def test_server_structure() -> None:
+    """server.py + routes/*: no endpoint lost, static "/" mounted last, no unresolved global names."""
+    from starlette.routing import Mount
+
+    # From OpenAPI, not app.routes: newer FastAPI wraps included routers lazily (_IncludedRouter).
+    got = {(m.upper(), p) for p, ops in server.app.openapi()["paths"].items() for m in ops}
+    assert got == EXPECTED_ROUTES, f"thiếu {EXPECTED_ROUTES - got} · thừa {got - EXPECTED_ROUTES}"
+    last = server.app.routes[-1]
+    assert isinstance(last, Mount) and last.name == "static", "StaticFiles '/' phải mount sau mọi router"
+
+    # No pyflakes in this repo: symtable catches a name used in any function but never defined/imported
+    # (e.g. an import dropped while moving code), even for endpoints the e2e/smoke flows never call.
+    def scopes(t: symtable.SymbolTable):
+        yield t
+        for c in t.get_children():
+            yield from scopes(c)
+
+    for mod in (server, common, voice_dna, chat, polish, synthesize, system):
+        table = symtable.symtable(Path(mod.__file__).read_text(encoding="utf-8"), mod.__file__, "exec")
+        missing = sorted({
+            s.get_name() for t in scopes(table) for s in t.get_symbols()
+            if s.is_global() and s.is_referenced() and not s.get_name().startswith("__")
+            and not hasattr(mod, s.get_name()) and not hasattr(builtins, s.get_name())
+        })
+        assert not missing, f"{mod.__name__}: tên chưa định nghĩa {missing}"
+
+
 def main() -> None:
+    test_server_structure()
     test_server_routes_e2e()
     test_server_synthesize_payload()
     test_frontend_and_vsix_integrity()
