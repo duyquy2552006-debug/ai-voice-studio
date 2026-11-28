@@ -14,6 +14,7 @@
     serverOnline: false,
     engineTouched: false, // user picked an engine by hand → never auto-switch it
     engineAuto: false, // Gemini was picked automatically because a key exists
+    syncReady: false, // saved state restored → safe to broadcast snapshots
     dspMode: "rubberband",
     activePresetId: "ke-chuyen-dem",
     activeProfileId: null,
@@ -265,6 +266,7 @@
       script: $("scriptInput").value,
       ref_text: $("refTextInput") ? $("refTextInput").value.trim() : "",
       engine: $("synthEngineSelect") ? $("synthEngineSelect").value : "edge",
+      engineManual: state.engineTouched,
       voiceId: getSelectedGeminiVoiceId(),
       dsp: readDesignDsp()
     };
@@ -403,7 +405,11 @@
       $("refTextInput").value = s.ref_text;
     }
     if (s.engine && $("synthEngineSelect")) {
-      $("synthEngineSelect").value = s.engine === "gemini" ? "gemini" : "edge";
+      const eng = s.engine === "gemini" ? "gemini" : "edge";
+      $("synthEngineSelect").value = eng;
+      // Saved state, profiles and other windows carry whether the engine was picked by hand.
+      if (s.engineManual !== undefined) state.engineTouched = Boolean(s.engineManual);
+      state.engineAuto = !state.engineTouched && eng === "gemini";
       toggleGeminiEngineUi();
     }
     if (s.voiceId !== undefined) {
@@ -539,7 +545,10 @@
 
     if ($("synthEngineSelect")) {
       $("synthEngineSelect").addEventListener("change", function (e) {
-        if (e.isTrusted) state.engineTouched = true;
+        if (e.isTrusted) {
+          state.engineTouched = true;
+          state.engineAuto = false;
+        }
         toggleGeminiEngineUi();
         broadcastStateSnapshot();
       });
@@ -1464,6 +1473,11 @@
       return;
     }
     toggleGeminiEngineUi();
+    // Before the saved state is restored at boot, broadcasting would overwrite it with the default form.
+    if (state.syncReady) {
+      broadcastStateSnapshot();
+      if (hasKey) showToast("Đã tự chuyển engine sang Gemini TTS vì đã có API key. Muốn dùng Edge-TTS 0đ thì chọn lại ở ô Engine.");
+    }
   }
 
   function appendChatBubble(role, htmlContent, opts) {
@@ -1740,6 +1754,7 @@
         }
       }
     } catch (e) {}
+    state.syncReady = true;
 
     if (syncChannel) {
       syncChannel.addEventListener("message", function (ev) {
