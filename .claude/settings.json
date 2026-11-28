@@ -99,7 +99,9 @@
       "Edit(**/vi_text.py)",
       "Write(**/dsp.py)",
       "Write(**/tts_engine.py)",
-      "Write(**/vi_text.py)"
+      "Write(**/vi_text.py)",
+      "Edit(**/tests/test_loi_am_thanh.py)",
+      "Write(**/tests/test_loi_am_thanh.py)"
     ]
   },
   "hooks": {

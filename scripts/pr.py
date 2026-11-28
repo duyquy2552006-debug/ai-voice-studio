@@ -28,7 +28,6 @@ ROOT = Path(__file__).resolve().parent.parent
 PY = sys.executable
 README = ROOT / "docs" / "plans" / "README.md"
 CORE_FILES = {"dsp.py", "tts_engine.py", "vi_text.py", "tests/test_loi_am_thanh.py"}
-MIXED_FILES = {"tests/test_studio_e2e.py"}  # còn chứa test lõi tới khi xong C10
 NGUONG_CLEAR = 100_000
 TAIL = 30
 
@@ -180,9 +179,7 @@ def cmd_mo(a: argparse.Namespace) -> int:
         if not conflicts:
             raise Dung(f"- merge origin/main: LOI (ma {code})\n{_tail(out)}")
         lines = ["- merge origin/main: XUNG_DOT (de nguyen de giai bang tay)"]
-        tag = {**{f: "  [LOI AM THANH → tra Gemini]" for f in CORE_FILES},
-               **{f: "  [CO TEST LOI → hunk test lõi tra Gemini]" for f in MIXED_FILES}}
-        lines += [f"  {f}{tag.get(f, '')}" for f in conflicts]
+        lines += [f"  {f}" + ("  [LOI AM THANH → tra Gemini]" if f in CORE_FILES else "") for f in conflicts]
         raise Dung("\n".join(lines))
     print("- merge origin/main: " + ("da cap nhat" if "Already up to date" in out else "da merge"))
 

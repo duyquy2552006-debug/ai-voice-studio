@@ -1,7 +1,7 @@
 # GEMINI.md — Quy tắc làm việc cho Gemini / Antigravity
 
 ## 1. Phạm vi tuyệt đối — CHỈ làm lõi âm thanh
-- **Chỉ được sửa/bổ sung:** `dsp.py`, `tts_engine.py`, `vi_text.py`, các ca test liên quan lõi âm thanh trong `tests/test_studio_e2e.py` và `tests/test_loi_am_thanh.py` (file mới của C10), và file kế hoạch thuộc lõi âm thanh trong `docs/plans/` (khi đã được người dùng duyệt).
+- **Chỉ được sửa/bổ sung:** `dsp.py`, `tts_engine.py`, `vi_text.py`, `tests/test_loi_am_thanh.py` (mọi test lõi; không sửa `tests/test_studio_e2e.py`), và file kế hoạch thuộc lõi âm thanh trong `docs/plans/` (khi đã được người dùng duyệt).
 - **Tuyệt đối KHÔNG sửa, tạo hoặc đụng tới:** `server.py`, `static/`, `vscode-voice-studio/`, `colab_gen.py`, `requirements.txt` (giữ Zero-Bloat), `.claude/`, `.githooks/`, hay bất kỳ thành phần nào ngoài lõi âm thanh.
 - Nếu yêu cầu vượt ngoài lõi âm thanh → **dừng lại**, báo rõ giới hạn phạm vi để người dùng hoặc Claude xử lý, tuyệt đối không tự ý làm.
 - **Phối hợp với Claude** (chi tiết: mục "Phân công Claude ↔ Gemini" trong `AGENTS.md`):
