@@ -1,5 +1,5 @@
 # C6a — Tách server.py thành APIRouter theo nhóm endpoint
-Trạng thái: Đang làm · Người làm: Claude
+Trạng thái: Xong #11 · Người làm: Claude
 Nhánh: refactor/server-api-router · PR: #11 · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
 
 ## Nhật ký
