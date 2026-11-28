@@ -1,5 +1,5 @@
 # Tách test lõi âm thanh sang tests/test_loi_am_thanh.py (C10)
-Trạng thái: Đang làm · Người làm: Gemini
+Trạng thái: Xong #10 · Người làm: Gemini
 Nhánh: refactor/tach-test-loi · PR: #10 · Tạo: 2026-11-28 · Cập nhật: 2026-11-28
 
 ## Nhật ký

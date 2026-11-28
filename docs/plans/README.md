@@ -15,7 +15,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | [2026-11-28-chore-ci-kiem-tra](2026-11-28-chore-ci-kiem-tra.md) (C4) | Claude | Xong | PR #7 |
 | [2026-11-28-chore-toi-uu-token](2026-11-28-chore-toi-uu-token.md) | Claude | Xong | PR #8 |
 | [2026-11-28-feat-prompt-claude-project](2026-11-28-feat-prompt-claude-project.md) (C2) | Claude | Xong | PR #9 |
-| [2026-11-28-refactor-tach-test-loi](2026-11-28-refactor-tach-test-loi.md) (C10) | Gemini | Đang làm | PR #10 |
+| [2026-11-28-refactor-tach-test-loi](2026-11-28-refactor-tach-test-loi.md) (C10) | Gemini | Xong | PR #10 |
 
 ## Lộ trình (chưa làm)
 Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhánh + một PR. Trạng thái kiểm kê theo code `main` ngày 2026-11-27.
