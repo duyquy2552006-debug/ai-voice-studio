@@ -1749,7 +1749,11 @@
           body: JSON.stringify({ abbreviations: parsed.map })
         });
         $("abbrInput").value = Presets.formatAbbrText(res.abbreviations);
-        showToast("Đã lưu " + Object.keys(res.abbreviations).length + " viết tắt riêng — áp dụng từ lần đọc tiếp theo.");
+        const withDigits = Object.keys(res.abbreviations).filter((k) => /[0-9]/.test(k));
+        showToast(
+          "Đã lưu " + Object.keys(res.abbreviations).length + " viết tắt riêng — áp dụng từ lần đọc tiếp theo." +
+            (withDigits.length ? " Lưu ý: " + withDigits.join(", ") + " có chữ số nên số sẽ được đọc trước, mục này chưa có hiệu lực." : "")
+        );
       } catch (err) {
         showToast(err.message);
       }
@@ -1757,10 +1761,12 @@
     try {
       const res = await apiJson("/api/abbreviations");
       $("abbrInput").value = Presets.formatAbbrText(res.abbreviations);
+      $("abbrInput").disabled = false;
+      $("abbrSaveBtn").disabled = false;
       $("abbrHint").textContent =
         `Mỗi dòng: GPU = gi pi iu. Đã có sẵn ${Object.keys(res.defaults || {}).length} viết tắt mặc định (TP.HCM, UBND…); phân biệt hoa thường, mục trùng sẽ thay cách đọc mặc định.`;
     } catch (err) {
-      showToast(err.message);
+      $("abbrHint").textContent = "⚠️ Không tải được từ điển (" + err.message + "). Tải lại trang để sửa, tránh lưu đè.";
     }
   }
 

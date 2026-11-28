@@ -223,7 +223,7 @@ async def chat_message(req: ChatMessageRequest) -> dict[str, Any]:
                     tts_model=cfg.get("tts_model", "gemini-3.8-flash-tts"),
                     style_prompt=str(updated_state.get("customStylePrompt") or ""),
                     region=str(updated_state.get("region") or "north"),
-                    abbreviations=_load_abbreviations(),
+                    abbreviations=_load_abbreviations(for_tts=True),
                 )
                 audio_info = _synth_payload(res, use_engine)
             except (ValueError, RuntimeError) as exc:

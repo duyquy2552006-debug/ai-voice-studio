@@ -8,6 +8,7 @@ Nhánh: feat/tu-dien-viet-tat · PR: #13 · Tạo: 2026-11-28 · Cập nhật: 2
   - Vòng 2: phát hiện `.gitignore` không còn khớp file tạm mới của PR #12; checker V8 chỉ compile nên chuyển hàm thuần sang `presets.js` để test được hành vi.
   - Vòng 3: kiểm `test_server_structure` có bảng route cần thêm; ước số dòng `common.py`.
 - 2026-11-28: làm xong. Phần từ điển tách sang `routes/abbr_store.py` (theo Rủi ro: `common.py` sẽ vượt 300 dòng). `smoke_studio.py` thêm luồng `abbr` (khóa `KOLSMOKE`, khôi phục từ điển người dùng). `/kiem-tra` DAT; `/verify --tts` SMOKE_OK (tts-edge đọc đúng viết tắt riêng, tts-gemini BLOCKED vì chưa có key) · Bước tiếp: commit → `pr.py mo` → `/code-review` → `pr.py xong`
+- 2026-11-28: review PR #13 ra 3 important (đều có thể mất từ điển: smoke khôi phục không có bảo vệ; đọc file vượt giới hạn trả {}; UI lưu được khi GET lỗi) → đã sửa + 5 nit; khóa có chữ số → lõi, giao Gemini dòng C13; review lại low sạch; `/kiem-tra` DAT, `/verify --tts` SMOKE_OK · Bước tiếp: `pr.py xong 13`
 
 ## Bối cảnh
 5 lỗi nhỏ còn lại sau PR #12 không làm giọng hay hơn: chỉ làm app chịu lỗi tốt hơn ở ca hiếm. Việc phía Claude có lợi nhất cho chất lượng giọng là **G4**. Hiện viết tắt lạ ("GPU", "KOL", tên thương hiệu) bị đọc sai, vì lõi `vi_text.normalize_vietnamese_for_tts(text, abbreviations=…)` đã nhận từ điển riêng nhưng server chưa truyền vào. `tts_engine.synthesize_with_dsp` đã có tham số `abbreviations`, nên **không phải sửa lõi**.

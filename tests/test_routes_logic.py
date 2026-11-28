@@ -139,8 +139,26 @@ def test_tu_dien_viet_tat_luu_doc() -> None:
                 except HTTPException as exc:
                     assert exc.status_code == 400, exc.detail
             assert system.get_abbreviations()["abbreviations"] == {"GPU": "gi pi iu"}  # lỗi không ghi đè file
-            (tmp / "abbreviations.json").write_text("{hỏng", encoding="utf-8")
-            assert abbr_store._load_abbreviations() == {}
+            # Sửa tay vượt giới hạn: bỏ mục sai, giữ mục đúng, cắt ở 300 (không mất cả từ điển).
+            big = {"OK": "ô kê", "K" * 41: "x", **{f"K{i}": "y" for i in range(400)}}
+            (tmp / "abbreviations.json").write_text(json.dumps(big), encoding="utf-8")
+            loaded = abbr_store._load_abbreviations()
+            assert len(loaded) == 300 and loaded["OK"] == "ô kê" and "K" * 41 not in loaded
+            # Không phải object JSON: sao lưu rồi mới trả {} (lần lưu sau không xóa được bản gốc).
+            for bad in ("{hỏng", "[1, 2]"):
+                (tmp / "abbreviations.json").write_text(bad, encoding="utf-8")
+                assert abbr_store._load_abbreviations() == {}
+                backups = list(tmp.glob("abbreviations.corrupt-*.json"))
+                assert len(backups) == 1 and backups[0].read_text(encoding="utf-8") == bad, backups
+                backups[0].unlink()
+            # Lỗi đọc (OSError): TTS vẫn chạy với {}, GET báo lỗi để UI không lưu đè.
+            (tmp / "abbreviations.json").mkdir()
+            assert abbr_store._load_abbreviations(for_tts=True) == {}
+            try:
+                system.get_abbreviations()
+                raise AssertionError("GET phải báo lỗi")
+            except OSError:
+                pass
             assert not list(tmp.glob("*.tmp"))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -155,7 +173,13 @@ def test_tu_dien_truyen_vao_tts() -> None:
 
     abbr = {"KOL": "cây ô eo"}
     cfg = {"gemini_api_key": "", "model": "m", "tts_model": "t"}
-    with patch.object(synthesize, "_load_abbreviations", return_value=abbr), patch.object(chat, "_load_abbreviations", return_value=abbr),             patch.object(synthesize, "_load_chat_config", return_value=cfg), patch.object(chat, "_load_chat_config", return_value=cfg),             patch.object(synthesize.tts_engine, "synthesize_with_dsp", _fake):
+    with (
+        patch.object(synthesize, "_load_abbreviations", return_value=abbr),
+        patch.object(chat, "_load_abbreviations", return_value=abbr),
+        patch.object(synthesize, "_load_chat_config", return_value=cfg),
+        patch.object(chat, "_load_chat_config", return_value=cfg),
+        patch.object(synthesize.tts_engine, "synthesize_with_dsp", _fake),
+    ):
         _drive_coro(synthesize.synthesize(synthesize.SynthesizeRequest(text="KOL nói")))
         res = _drive_coro(chat.chat_message(chat.ChatMessageRequest(message="đọc thử: KOL nói", state={})))
     assert seen == [abbr, abbr], (seen, res)

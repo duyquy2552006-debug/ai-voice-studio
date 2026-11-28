@@ -650,7 +650,7 @@
 
   // Abbreviation dictionary text <-> map. One "KEY = cách đọc" per line; blank lines and "#" comments skipped.
   function parseAbbrText(text) {
-    const map = {};
+    const map = Object.create(null); // "__proto__ = …" must be a normal entry
     const errors = [];
     String(text || "").split(/\r?\n/).forEach(function (line, i) {
       const t = line.trim();

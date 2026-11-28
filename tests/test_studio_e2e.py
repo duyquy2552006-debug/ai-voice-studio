@@ -276,8 +276,8 @@ def test_frontend_and_vsix_integrity() -> None:
                 "for(const f of files){new vm.Script(fs.readFileSync(f,'utf8'),{filename:f});}"
                 # presets.js is a pure IIFE(window): run it and check the abbreviation-dictionary helpers' behaviour.
                 "const ctx={window:{}};vm.runInNewContext(fs.readFileSync(files[0],'utf8'),ctx);"
-                "const P=ctx.window.VoiceStudioPresets,r=P.parseAbbrText('GPU = gi pi iu\\nsai dòng\\n# ghi chú\\nA=b=c');"
-                "if(JSON.stringify(r)!=='{\"map\":{\"GPU\":\"gi pi iu\",\"A\":\"b=c\"},\"errors\":[2]}')throw new Error('parseAbbrText '+JSON.stringify(r));"
+                "const P=ctx.window.VoiceStudioPresets,r=P.parseAbbrText('__proto__ = x\\nGPU = gi pi iu\\nsai dòng\\n# ghi chú\\nA=b=c');"
+                "if(JSON.stringify(r)!=='{\"map\":{\"__proto__\":\"x\",\"GPU\":\"gi pi iu\",\"A\":\"b=c\"},\"errors\":[3]}')throw new Error('parseAbbrText '+JSON.stringify(r));"
                 "if(JSON.stringify(P.parseAbbrText(P.formatAbbrText(r.map)).map)!==JSON.stringify(r.map))throw new Error('formatAbbrText');"
                 f"fs.writeFileSync({json.dumps(str(out_file))},'V8_SYNTAX_OK');"
             )

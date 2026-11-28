@@ -8,7 +8,7 @@ bin/ffmpeg*
 bin/ffprobe*
 workspace_data/uploads/*
 workspace_data/outputs/*
-workspace_data/profiles.corrupt-*.json
+workspace_data/*.corrupt-*.json
 workspace_data/*.tmp
 workspace_data/abbreviations.json
 workspace_data/chat_config.json

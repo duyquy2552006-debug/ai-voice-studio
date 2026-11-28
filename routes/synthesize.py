@@ -49,7 +49,7 @@ async def synthesize(req: SynthesizeRequest) -> dict[str, Any]:
             tts_model=req.tts_model or cfg.get("tts_model", "gemini-3.8-flash-tts"),
             style_prompt=req.style_prompt,
             region=req.region,
-            abbreviations=_load_abbreviations(),
+            abbreviations=_load_abbreviations(for_tts=True),
         )
         return _synth_payload(res, req.engine)
     except ValueError as exc:

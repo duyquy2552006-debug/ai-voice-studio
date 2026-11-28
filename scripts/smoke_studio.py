@@ -157,7 +157,10 @@ def main() -> int:
         code, raw = _http("GET", "/api/abbreviations")
         if code != 200:
             return False, f"GET → {code}"
-        abbr_orig.append(json.loads(raw)["abbreviations"])
+        orig = json.loads(raw)["abbreviations"]
+        if len(orig) >= 300:
+            raise Blocked("từ điển của người dùng đã đủ 300 mục, không thêm được khóa thử")
+        abbr_orig.append(orig)
         code, raw = _http("PUT", "/api/abbreviations", {"abbreviations": {**abbr_orig[0], ABBR_KEY: ABBR_READ}})
         ok = code == 200 and json.loads(raw)["abbreviations"].get(ABBR_KEY) == ABBR_READ
         return ok, f"PUT → {code}, {len(abbr_orig[0])} mục của người dùng giữ nguyên"
@@ -200,8 +203,13 @@ def main() -> int:
                 run("tts-edge", f_tts("edge"))
                 run("tts-gemini", f_tts("gemini"))
     finally:
-        if abbr_orig:
-            _http("PUT", "/api/abbreviations", {"abbreviations": abbr_orig[0]})
+        if abbr_orig:  # khôi phục từ điển thật; hỏng thì báo FAIL, không được làm mất bước dọn dẹp
+            try:
+                rcode, _ = _http("PUT", "/api/abbreviations", {"abbreviations": abbr_orig[0]})
+            except OSError as exc:
+                rcode = f"{type(exc).__name__}"
+            if rcode != 200:
+                results.append(("abbr-khoi-phuc", "FAIL", f"PUT → {rcode}: còn khóa {ABBR_KEY} trong từ điển"))
         for fid in uploads:
             (UPLOADS / Path(fid).name).unlink(missing_ok=True)
         for name in outputs:
