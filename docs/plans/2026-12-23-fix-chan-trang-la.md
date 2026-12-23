@@ -1,6 +1,6 @@
 # Chặn trang web lạ đọc dữ liệu và gửi lệnh vào app
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: fix/chan-trang-la · PR: <#> · Tạo: 2026-12-23 · Cập nhật: 2026-12-23
+Nhánh: fix/chan-trang-la · PR: #20 · Tạo: 2026-12-23 · Cập nhật: 2026-12-23
 
 ## Nhật ký
 - 2026-12-23: thử trên app thật, có 4 đường hở; bản thử cách chặn bịt được cả 4 · duyệt cùng ngày, thêm lỗ hồ sơ giọng · Bước tiếp: PR, review, merge; người dùng thử khung VS Code
