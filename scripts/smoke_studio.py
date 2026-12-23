@@ -3,6 +3,7 @@
 Chỉ dùng thư viện chuẩn. KHÔNG BAO GIỜ dùng port 8765 (instance người dùng đang chạy).
   python scripts/smoke_studio.py          # health, UI, profiles, upload→polish→tải, video→wav, 404
   python scripts/smoke_studio.py --tts    # thêm edge-tts (cần mạng) và Gemini (cần key) → thiếu thì BLOCKED
+  python scripts/smoke_studio.py --edge   # thêm mở video.html bằng Edge chạy ẩn, chụp khung xem trước (thiếu Edge → BLOCKED)
   python scripts/smoke_studio.py --keep   # chạy xong để server sống cho người dùng xem UI, in PID để dừng
 Mã thoát: 0 = SMOKE_OK, 1 = SMOKE_FAIL. Luôn in bảng kết quả, kể cả khi một luồng ném exception.
 """
@@ -12,6 +13,7 @@ from __future__ import annotations
 import argparse
 import http.client
 import json
+import re
 import shutil
 import socket
 import subprocess
@@ -31,6 +33,8 @@ OUTPUTS = ROOT / "workspace_data" / "outputs"
 MOTION = ROOT / "workspace_data" / "motion"
 LOG_TAIL = 30
 EDGE_HOST = ("speech.platform.bing.com", 443)  # máy chủ edge-tts
+EDGE_PATHS = [Path(d) / "Microsoft/Edge/Application/msedge.exe" for d in ("C:/Program Files (x86)", "C:/Program Files")]
+BOARD = {"nen": (0x18, 0x40, 0x35), "chu": (0xF6, 0xF2, 0xE3), "nhan": (0xFF, 0xD3, 0x4E)}  # chủ đề "bang" trong mo_draw.js
 ABBR_KEY, ABBR_READ = "KOLSMOKE", "cây ô eo xờ mốc"  # khóa riêng của smoke, không đè từ điển người dùng
 
 sys.path.insert(0, str(ROOT / "tests"))
@@ -78,6 +82,7 @@ def main() -> int:
         pass
     ap = argparse.ArgumentParser()
     ap.add_argument("--tts", action="store_true", help="thử thêm edge-tts và Gemini TTS")
+    ap.add_argument("--edge", action="store_true", help="mở trang video bằng Edge chạy ẩn")
     ap.add_argument("--keep", action="store_true", help="giữ server chạy sau khi kiểm tra")
     args = ap.parse_args()
 
@@ -172,7 +177,7 @@ def main() -> int:
         return ok, f"from_video={up.get('from_video')} → {up['file_id'][-20:]} {up.get('duration_sec')}s"
 
     def f_motion() -> tuple[bool, str]:
-        for path in ("/video.html", "/motion/mo_core.js", "/motion/mo_page.js"):
+        for path in ("/video.html", "/motion/mo_core.js", "/motion/mo_page.js", "/fonts/BeVietnamPro-ExtraBold.ttf"):
             code, _ = _http("GET", path)
             if code != 200:
                 return False, f"GET {path} → {code}"
@@ -193,6 +198,40 @@ def main() -> int:
         bad, _ = _http("GET", "/api/motion/projects/..%5Cx")
         return got.get("script") == body["script"] and beat.get("line") == 1 and bad == 400, (
             f"lưu/đọc {code} id lạ={bad}")
+
+    def f_edge() -> tuple[bool, str]:
+        """Trang thật trong trình duyệt thật: font đã nạp, khung xem trước có nền bảng + chữ phấn + màu nhấn."""
+        edge = next((e for e in EDGE_PATHS if e.exists()), None)
+        if not edge:
+            raise Blocked("máy không có Edge")
+        import dsp
+
+        core = (ROOT / "static" / "motion" / "mo_core.js").read_text(encoding="utf-8")
+        sample = re.search(r"SAMPLE_SCRIPT = (\[.*?\])\.join", core, re.S)
+        if not sample:
+            return False, "không đọc được SAMPLE_SCRIPT trong mo_core.js"
+        code, raw = _http("POST", "/api/motion/projects",
+                          {"title": "smoke edge", "script": "\n".join(json.loads(sample.group(1)))})
+        if code != 200:
+            return False, f"POST /api/motion/projects → {code}"
+        motions.append(json.loads(raw)["project"]["id"])
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            shot = Path(td) / "trang.png"
+            base = [str(edge), "--headless=new", "--disable-gpu", "--no-first-run", f"--user-data-dir={td}/ho_so",
+                    "--virtual-time-budget=5000", "--window-size=1400,1000"]
+            dom = subprocess.run([*base, "--dump-dom", f"{BASE}/video.html"], capture_output=True, timeout=60,
+                                 check=False).stdout.decode("utf-8", "replace")
+            subprocess.run([*base, f"--screenshot={shot}", f"{BASE}/video.html"], capture_output=True, timeout=60, check=False)
+            if not shot.exists():
+                return False, "Edge không chụp được trang"
+            rgb = subprocess.run([dsp.resolve_media_bin("ffmpeg") or "ffmpeg", "-v", "error", "-i", str(shot), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                                 capture_output=True, timeout=60, check=True).stdout
+        px = [rgb[i:i + 3] for i in range(0, len(rgb) - 2, 3)]
+        near = {name: sum(all(abs(a - b) < 26 for a, b in zip(p, want)) for p in px) for name, want in BOARD.items()}
+        font = 'data-font="ok"' in dom
+        scenes = dom.count('class="mo-scene"')
+        return font and scenes >= 6 and near["nen"] > 50_000 and near["chu"] > 1_000 and near["nhan"] > 200, (
+            f"font={'ok' if font else 'LỖI'} {scenes} cảnh, điểm ảnh {near}")
 
     def f_chan_la() -> tuple[bool, str]:
         """Trang web lạ không vào được; gửi thô qua http.client để giữ nguyên Host và %2e%2e."""
@@ -272,6 +311,8 @@ def main() -> int:
             run("abbr", f_abbr)
             run("motion", f_motion)
             run("chan-la", f_chan_la)
+            if args.edge:
+                run("edge", f_edge)
             if args.tts:
                 run("tts-edge", f_tts("edge"))
                 run("tts-gemini", f_tts("gemini"))

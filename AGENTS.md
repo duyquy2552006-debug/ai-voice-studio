@@ -25,7 +25,7 @@
 ## Kiểm chứng (bắt buộc sau mọi lần sửa code) — mỗi lớp 1 lệnh, chỉ đọc dòng kết quả
 - **`/kiem-tra`** = `.venv\Scripts\python.exe scripts\kiem_tra.py` → `KIEM_TRA: DAT`. Script chạy mọi `tests/test_*.py` (mỗi file tự chạy được, in `ALL TESTS PASSED`; E2E in thêm `V8_SYNTAX_OK`), quét key và luôn build lại VSIX trước test.
 - **CI** (`.github/workflows/kiem-tra.yml`): GitHub chạy đúng lệnh `/kiem-tra` trên Ubuntu, Python 3.10 + 3.14, cho mọi PR và mỗi lần `main` đổi. Trên CI thiếu V8 = `KHONG_DAT`. Xem kết quả: `gh pr checks <PR> --watch`.
-- **`/verify`** (skill `run-studio`) = `.venv\Scripts\python.exe scripts\smoke_studio.py [--tts] [--keep]` → `SMOKE_OK`. Chạy port 8799, không bao giờ đụng 8765.
+- **`/verify`** (skill `run-studio`) = `.venv\Scripts\python.exe scripts\smoke_studio.py [--tts] [--edge] [--keep]` → `SMOKE_OK`. Chạy port 8799, không bao giờ đụng 8765.
 - Đầu phiên, hook SessionStart (`scripts/session_brief.py`) in nhánh + kế hoạch đang làm + Nhật ký mới nhất. Dùng thông tin đó, đừng dò lại.
 
 ## Tiết kiệm token

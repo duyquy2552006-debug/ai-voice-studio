@@ -1,0 +1,84 @@
+/* MotionPlayer — khung xem trước: phát, dừng, kéo thời gian. Vẽ bằng đúng MotionScenes.renderFrame mà bản xuất dùng. */
+(function (global) {
+  "use strict";
+
+  const Scenes = global.MotionScenes;
+
+  // dom: {canvas, play (nút), seek (thanh kéo), clock (chữ giờ)}
+  function create(dom) {
+    const ctx = dom.canvas.getContext("2d");
+    let model = null;
+    let t = 0;
+    let playing = false;
+    let last = null;   // mốc giờ của khung hình trước (do requestAnimationFrame đưa)
+
+    function total() { return model ? model.timing.total : 0; }
+
+    function clock(sec) {
+      const s = Math.floor(sec + 1e-6);
+      return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    }
+
+    function draw() {
+      if (!model) return;
+      const { W, H } = model.frame;
+      if (dom.canvas.width !== W || dom.canvas.height !== H) {
+        dom.canvas.width = W;
+        dom.canvas.height = H;
+      }
+      Scenes.renderFrame(ctx, model, t);
+      dom.seek.value = String(t);
+      const end = Math.round(total());   // làm tròn như dòng "ước tính" ở danh sách cảnh
+      dom.clock.textContent = clock(t >= total() ? end : t) + " / " + clock(end);
+    }
+
+    function setPlaying(on) {
+      playing = on;
+      last = null;
+      dom.play.textContent = on ? "⏸ Dừng" : "▶ Phát";
+    }
+
+    function tick(now) {
+      if (!playing) return;
+      if (last !== null) t += (now - last) / 1000;
+      last = now;
+      if (t >= total()) {
+        t = total();
+        setPlaying(false);
+      }
+      draw();
+      if (playing) global.requestAnimationFrame(tick);
+    }
+
+    function play() {
+      if (playing || !total()) return;
+      if (t >= total() - 0.05) t = 0;
+      setPlaying(true);
+      global.requestAnimationFrame(tick);
+    }
+
+    function pause() { if (playing) setPlaying(false); }
+
+    function seek(sec) {
+      t = Math.min(total(), Math.max(0, Number(sec) || 0));
+      last = null;
+      draw();
+    }
+
+    function setModel(m) {
+      model = m;
+      dom.seek.max = String(total());
+      dom.play.disabled = dom.seek.disabled = !total();
+      if (!total()) pause();
+      t = Math.min(t, total());
+      draw();
+    }
+
+    dom.play.addEventListener("click", () => (playing ? pause() : play()));
+    dom.seek.addEventListener("input", () => { pause(); seek(dom.seek.value); });
+
+    return { setModel, seek, play, pause, draw, isPlaying: () => playing, time: () => t };
+  }
+
+  global.MotionPlayer = { create };
+})(window);

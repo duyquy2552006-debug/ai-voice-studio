@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -17,11 +18,14 @@ from test_studio_e2e import _find_js_runtime  # noqa: E402
 
 KICH_BAN = r"""
 const fs = require("fs"), vm = require("vm");
-const [core, page, out] = JSON.parse(process.env.AVS_FILES);
+const cfg = JSON.parse(process.env.AVS_CFG), out = cfg.out, fake = require(cfg.fake);
+const pen = fake();   // canvas xem trước: mọi lệnh vẽ của trang vào đây
+const drawn = () => { const n = pen.texts.length; return () => pen.texts.slice(n).filter((x) => x.alpha > 0.3).map((x) => x.s); };
 
 function node() {
   const h = {};
-  return { value: "", textContent: "", className: "", disabled: false, kids: [],
+  return { value: "", textContent: "", className: "", disabled: false, kids: [], dataset: {}, selectionStart: 0,
+    getContext: () => pen.ctx,
     append(...k) { this.kids.push(...k); }, replaceChildren(...k) { this.kids = k; },
     addEventListener(t, f) { h[t] = f; }, fire(t) { return h[t]({}); } };
 }
@@ -41,22 +45,23 @@ async function fetchFake(url, o) {
   db[id] = { ...body, id, rev: db[id].rev + 1 };
   return res(200, { project: db[id] });
 }
-const window = { confirm() { asked++; return answer; }, addEventListener() {} };
+let frames = [];   // khung hình đang chờ của requestAnimationFrame
+const window = { confirm() { asked++; return answer; }, addEventListener() {}, requestAnimationFrame(f) { frames.push(f); } };
+const nextFrame = (ms) => { const f = frames; frames = []; f.forEach((g) => g(ms)); };
 const ctx = { window, fetch: fetchFake, setTimeout, clearTimeout,
-  document: { getElementById: $, createElement: node, addEventListener() {} } };
+  document: { getElementById: $, createElement: node, addEventListener() {}, fonts: { load: async () => [{}] } } };
 vm.createContext(ctx);
 const wait = () => new Promise((r) => setTimeout(r, 5));
 const type = (id, v) => { $(id).value = v; $(id).fire("input"); };
 const status = () => $("moStatus").textContent;
 
 (async () => {
-  const mk = (id, script) => ({ id, title: id, aspect: "16:9", script, scenes: [], segments: [{ take: id }], rev: 1 });
+  const mk = (id, script) => ({ id, title: id, aspect: "16:9", theme: "bang", script, scenes: [], segments: [{ take: id }], rev: 1 });
   db.p1 = mk("p1", "- a"); db.p2 = mk("p2", "- b");
   const r = {};
-  vm.runInContext(fs.readFileSync(core, "utf8"), ctx);
-  vm.runInContext(fs.readFileSync(page, "utf8"), ctx);
+  cfg.files.forEach((f) => vm.runInContext(fs.readFileSync(f, "utf8"), ctx));
   await wait();
-  r.mo_trang = [$("moScript").value, status()];
+  r.mo_trang = [$("moScript").value, status(), $("moTheme").value, $("moCanvas").dataset.font];
 
   type("moScript", "- a2"); const dirty = status();
   await $("moSave").fire("click"); await wait();
@@ -90,13 +95,31 @@ const status = () => $("moStatus").textContent;
   $("moSave").fire("click"); $("moSave").fire("click"); await wait();
   r.bam_luu_2_lan = Object.keys(db).length;
   r.ten_cat_emoji = db.p3.title.endsWith("a😀");
+  // Xem trước: con trỏ ở dòng nào hiện cảnh dòng đó; ▶ chạy tới hết thì dừng; kéo thanh thì dừng.
+  const cho = () => new Promise((f) => setTimeout(f, 260));
+  $("moScript").value = "# Mở\n> Kết"; $("moScript").selectionStart = 6;
+  let moi = drawn(); $("moScript").fire("input"); await cho();
+  r.con_tro = [moi().slice(-1)[0], $("moClock").textContent.split(" / ")[0] !== "0:00"];
+  $("moScript").selectionStart = 0; moi = drawn(); $("moScript").fire("click"); r.bam_dong_1 = moi().slice(-1)[0];
+  $("moAspect").value = "9:16"; const truoc = $("moSeek").value; $("moAspect").fire("input"); await cho();
+  r.doi_khung = [$("moCanvas").width, $("moCanvas").height, $("moSeek").value === truoc];
+  $("moScenes").kids[1].kids[0].fire("click"); nextFrame(1000); const a = Number($("moSeek").value); nextFrame(1500);
+  r.phat = [$("moPlay").textContent, Math.round((Number($("moSeek").value) - a) * 100) / 100];
+  $("moSeek").value = "0.5"; $("moSeek").fire("input"); nextFrame(2000);
+  r.keo_thi_dung = [$("moPlay").textContent, $("moSeek").value];
+  $("moPlay").fire("click"); nextFrame(0); nextFrame(999000);
+  r.het_thi_dung = [$("moPlay").textContent, $("moSeek").value === $("moSeek").max, frames.length];
+  $("moTheme").value = "vo"; await $("moSave").fire("click"); await wait();
+  r.luu_kieu_hinh = [db.p3.theme, db.p3.aspect];
+  $("moNew").fire("click"); await wait();
+  r.du_an_rong = [$("moPlay").disabled, $("moClock").textContent, $("moTheme").value];
   fs.writeFileSync(out, JSON.stringify(r));
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
 """
 
 MONG_DOI = {
-    "mo_trang": ["- a", "Đã lưu"],
+    "mo_trang": ["- a", "Đã lưu", "bang", "ok"],
     "luu": ["Có thay đổi chưa lưu", "Đã lưu", "- a2", 2, 1, "p1"],
     "tranh_chap_khong_de": ["- cua so khac", True, "- a3"],
     "tranh_chap_de": ["- a3", 10, "Đã lưu"],
@@ -107,6 +130,14 @@ MONG_DOI = {
     "du_an_moi": ["", "Chưa lưu"],
     "bam_luu_2_lan": 3,
     "ten_cat_emoji": True,
+    "con_tro": ["Kết", True],
+    "bam_dong_1": "Mở",
+    "doi_khung": [1080, 1920, True],
+    "phat": ["⏸ Dừng", 0.5],
+    "keo_thi_dung": ["▶ Phát", "0.5"],
+    "het_thi_dung": ["▶ Phát", True, 0],
+    "luu_kieu_hinh": ["vo", "9:16"],
+    "du_an_rong": [True, "0:00 / 0:00", "bang"],
 }
 
 
@@ -119,8 +150,10 @@ def test_thao_tac_trang() -> None:
     try:
         js, out = tmp / "run.js", tmp / "out.json"
         js.write_text(KICH_BAN, encoding="utf-8")
-        files = [str(ROOT / "static" / "motion" / n) for n in ("mo_core.js", "mo_page.js")] + [str(out)]
-        env = {**os.environ, "ELECTRON_RUN_AS_NODE": "1", "AVS_FILES": json.dumps(files)}
+        html = (ROOT / "static" / "video.html").read_text(encoding="utf-8")
+        files = [str(ROOT / "static" / src) for src in re.findall(r'<script src="(motion/[^"]+)"', html)]  # đúng thứ tự trang nạp
+        cfg = {"fake": str(ROOT / "tests" / "fake_canvas.js"), "files": files, "out": str(out)}
+        env = {**os.environ, "ELECTRON_RUN_AS_NODE": "1", "AVS_CFG": json.dumps(cfg)}
         proc = subprocess.run([runtime, str(js)], env=env, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=20, check=False)
         assert proc.returncode == 0 and out.exists(), f"chay mo_page.js loi: {proc.stderr}"

@@ -58,6 +58,7 @@ class Segment(BaseModel):
 class ProjectIn(BaseModel):
     title: str = Field(default="Video mới", max_length=200)
     aspect: Literal["16:9", "9:16"] = "16:9"
+    theme: Literal["bang", "vo"] = "bang"  # khóa trong THEMES của static/motion/mo_draw.js
     script: str = Field(default="", max_length=MAX_SCRIPT)
     scenes: list[Scene] = Field(default_factory=list, max_length=MAX_SCENES)
     segments: list[Segment] = Field(default_factory=list, max_length=MAX_SEGMENTS)

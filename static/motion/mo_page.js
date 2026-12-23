@@ -1,17 +1,21 @@
-/* Trang video kiến thức: chọn/tạo/lưu dự án, gõ kịch bản → danh sách cảnh + giờ ước tính. */
+/* Trang video kiến thức: chọn/tạo/lưu dự án, gõ kịch bản → danh sách cảnh + xem trước chuyển động. */
 (function () {
   "use strict";
 
   const Core = window.MotionCore;
+  const Draw = window.MotionDraw;
+  const Scenes = window.MotionScenes;
   const API = "/api/motion/projects";
   const $ = (id) => document.getElementById(id);
 
   let current = null;      // dự án đang mở (bản server trả về), null = chưa lưu lần nào
   let parsed = { title: "", scenes: [], warnings: [] };
+  let model = null;        // bản dựng hình của parsed (MotionScenes.buildModel)
   let editNo = 0;          // tăng mỗi lần sửa; so trước/sau khi lưu để không báo "Đã lưu" nhầm
   let savedNo = 0;
   let busy = false;
   let timer = 0;
+  const player = window.MotionPlayer.create({ canvas: $("moCanvas"), play: $("moPlay"), seek: $("moSeek"), clock: $("moClock") });
 
   function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -47,7 +51,8 @@
 
   function render() {
     parsed = Core.parseScript($("moScript").value);
-    const timing = Core.estimateTiming(parsed.scenes);
+    model = Scenes.buildModel(parsed.scenes, { aspect: $("moAspect").value, theme: $("moTheme").value });
+    const timing = model.timing;
     $("moTotal").textContent = parsed.scenes.length
       ? parsed.scenes.length + " cảnh · ước tính " + mmss(timing.total) : "";
     $("moWarnings").replaceChildren(...parsed.warnings.map((w) => el("div", "mo-warn", "Dòng " + w.line + ": " + w.msg)));
@@ -56,7 +61,10 @@
       const t = timing.scenes[i];
       const label = Core.SCENE_TYPES.find((x) => x.id === sc.type).label;
       const box = el("div", "mo-scene");
-      const head = el("div", "mo-scene-head");
+      const head = el("button", "mo-scene-head");
+      head.type = "button";
+      head.title = "Phát từ cảnh này";
+      head.addEventListener("click", () => { player.seek(t.start); player.play(); });
       head.append(el("span", "", (i + 1) + ". " + label + (sc.title ? " · " + sc.title : "")),
         el("span", "mo-time", mmss(t.start) + "–" + mmss(t.start + t.dur)));
       box.append(head);
@@ -71,13 +79,22 @@
     });
     if (!list.length) list.push(el("p", "mo-say", "Chưa có cảnh nào. Gõ kịch bản ở bên trái, hoặc bấm “Dùng kịch bản mẫu”."));
     $("moScenes").replaceChildren(...list);
+    player.setModel(model);
   }
 
-  function touch() {
+  // Đang dừng thì cho xem đúng cảnh của dòng con trỏ đang đứng, lúc chữ đã hiện xong.
+  function showCursorScene() {
+    if (player.isPlaying()) return;
+    const box = $("moScript");
+    const line = box.value.slice(0, box.selectionStart).split("\n").length;
+    player.seek(Scenes.timeAtLine(model, line));
+  }
+
+  function touch(toCursor) {
     editNo++;
     setStatus("Có thay đổi chưa lưu");
     clearTimeout(timer);
-    timer = setTimeout(render, 200);
+    timer = setTimeout(() => { render(); if (toCursor) showCursorScene(); }, 200);
   }
 
   async function refreshList() {
@@ -101,11 +118,14 @@
     current = project;
     $("moTitle").value = project ? project.title : "";
     $("moAspect").value = project ? project.aspect : "16:9";
+    $("moTheme").value = project ? project.theme : "bang";
     $("moScript").value = project ? project.script : "";
     clearTimeout(timer);
     savedNo = editNo;
     setStatus(project ? "Đã lưu" : "Chưa lưu");
+    player.pause();
     render();
+    player.seek(Scenes.timeAtLine(model, 0));
   }
 
   // Mỗi lúc chỉ 1 thao tác với máy chủ: bấm Lưu 2 lần không tạo 2 dự án.
@@ -134,6 +154,7 @@
       const body = {
         title: Array.from($("moTitle").value.trim() || parsed.title || "Video mới").slice(0, 200).join(""),
         aspect: $("moAspect").value,
+        theme: $("moTheme").value,
         script: $("moScript").value,
         scenes: parsed.scenes,
         segments: current ? current.segments : [],
@@ -162,7 +183,15 @@
     li.append(el("code", "", t.syntax));
     return li;
   }));
-  ["moScript", "moTitle", "moAspect"].forEach((id) => $(id).addEventListener("input", touch));
+  $("moTheme").append(...Object.entries(Draw.THEMES).map(([id, th]) => {
+    const o = el("option", "", th.label);
+    o.value = id;
+    return o;
+  }));
+  $("moTheme").value = "bang";
+  $("moScript").addEventListener("input", () => touch(true));
+  ["moTitle", "moAspect", "moTheme"].forEach((id) => $(id).addEventListener("input", () => touch(false)));
+  $("moScript").addEventListener("click", showCursorScene);
   $("moSave").addEventListener("click", save);
   $("moNew").addEventListener("click", () => exclusive(async () => {
     if (!okToLeave()) return;
@@ -183,7 +212,8 @@
   $("moSample").addEventListener("click", () => {
     if ($("moScript").value.trim() && !window.confirm("Thay kịch bản đang có bằng kịch bản mẫu?")) return;
     $("moScript").value = Core.SAMPLE_SCRIPT;
-    touch();
+    $("moScript").selectionStart = $("moScript").selectionEnd = 0;   // cho xem cảnh đầu
+    touch(true);
   });
   document.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
@@ -192,6 +222,12 @@
     }
   });
   window.addEventListener("beforeunload", (e) => { if (isDirty()) e.preventDefault(); });
+
+  // Font tới sau thì vẽ lại: chữ đo bằng font thay thế sẽ xuống dòng khác.
+  Draw.loadFonts(document.fonts).then((ok) => {
+    $("moCanvas").dataset.font = ok ? "ok" : "loi";
+    player.draw();
+  });
 
   // Mở trang: nạp dự án sửa gần nhất.
   render();
