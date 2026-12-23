@@ -19,7 +19,7 @@ Từ một giọng mẫu đến file âm thanh chuẩn phát sóng. Công cụ: 
 ## Mỗi giọng mới / mỗi video
 | Bước | Ở đâu | Làm gì | Kết quả |
 |---|---|---|---|
-| 1 | Gem Gemini | Thả file giọng mẫu 10–20s | 1 khối JSON (`ref_text`, thông số giọng, DSP) |
+| 1 | Gem Gemini, hoặc Khung Chat Studio (có key) | Thả file giọng mẫu 10–20s, **hoặc video** `.mp4 .mov .webm .mkv .m4v .avi` (Studio tự tách tiếng 10 phút đầu, Gemini nghe 30s đầu) | 1 khối JSON (`ref_text`, thông số giọng, DSP) |
 | 2 | Studio Tab 1 / Khung Chat VS Code | `📥 Dán JSON Giọng Mẫu` → kiểm tra → lưu Tủ Hồ Sơ | Hồ sơ giọng |
 | 3 | Claude Project | Gửi nội dung/ý tưởng thô | Kịch bản có thẻ + 1 dòng style tiếng Anh |
 | 4 | Studio Tab 2 / Chat | Đọc thử: **Gemini 3.8 Flash TTS** (chuẩn vùng miền, có thẻ) · **Edge-TTS** (0đ, thẻ tự đổi thành dấu ngắt) · **Colab T4 F5-TTS ViVoice** (bám giọng mẫu) | File thô |
@@ -51,5 +51,6 @@ Từ một giọng mẫu đến file âm thanh chuẩn phát sóng. Công cụ: 
 | Giọng lệch nhân vật, "trôi" | Rút gọn style; kiểm tra hồ sơ giọng ở bước 2 |
 | Giọng mỏng / chói / đục | Chỉnh DSP ở Tab 3 (`bass_db`, `presence_db`, formant trong khoảng ±1.8) |
 | Âm lượng lệch giữa các video | Luôn hậu kỳ qua Tab 3 với cùng mức LUFS |
+| Giọng mẫu lấy từ video bị lẫn nhạc nền / người khác | Thả video vào Tab gộp mẫu, chỉnh **Từ/Đến giây** về đoạn 10–15s chỉ có một người nói rõ, rồi xuất master + Colab F5. App không tách nhạc nền. `ref_text` phải khớp đúng đoạn đã cắt |
 
 Prompt Claude Project trong app (từ C2) có cấu trúc thẻ XML, 2 ví dụ trước/sau, và bắt Claude trả đúng 2 khối code: kịch bản và style ≤ 300 ký tự. Project tạo trước C2 nên dán lại Project Instructions mới.

@@ -754,10 +754,11 @@
         "Content-Type": "application/octet-stream",
         "X-Filename": encodeURIComponent(file.name)
       },
-      body: await file.arrayBuffer()
+      body: file // Blob: trình duyệt gửi theo luồng, không nạp cả video vào bộ nhớ
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(data.detail || "Không tải được file " + file.name);
+    if (data.from_video) showToast("Đã tách tiếng từ video " + file.name + " (" + data.duration_sec + "s)");
     return data;
   }
 
@@ -1732,7 +1733,8 @@
     drawer.addEventListener("drop", function (e) {
       if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         const file = e.dataTransfer.files[0];
-        if (file.type.startsWith("audio/") || /\.(wav|mp3|m4a|ogg|flac)$/i.test(file.name)) {
+        // Video: chỉ 6 đuôi server xử lý (routes/video_input.VIDEO_EXTS), không nhận mọi video/* (.ts, .flv… đi nhầm đường tiếng).
+        if (/^audio\//.test(file.type) || /\.(wav|mp3|m4a|ogg|flac|mp4|mov|webm|mkv|m4v|avi)$/i.test(file.name)) {
           e.preventDefault();
           state.chatAttachedFile = file;
           sendChatMessage("Phân tích file giọng mẫu này", false);

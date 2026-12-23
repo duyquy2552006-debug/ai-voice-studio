@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 import colab_gen
 import dsp
 
+from routes import video_input
 from routes.common import OUTPUTS_DIR, UPLOADS_DIR, _safe_filename
 
 
@@ -66,13 +67,18 @@ router = APIRouter()
 
 @router.post("/api/upload")
 async def upload_audio(request: Request) -> dict[str, Any]:
-    raw_bytes = await request.body()
-    if not raw_bytes:
-        raise HTTPException(status_code=400, detail="File rỗng.")
     safe_name = _safe_filename(request.headers.get("x-filename", "sample.wav"))
     file_id = f"{uuid.uuid4().hex[:10]}_{safe_name}"
+    from_video = video_input.is_video(safe_name)
+    if from_video:  # lưu wav đã tách tiếng, không giữ video gốc
+        file_id = f"{Path(file_id).stem}.wav"
+        await video_input.receive_video(request, safe_name, UPLOADS_DIR / file_id)
+    else:
+        raw_bytes = await request.body()
+        if not raw_bytes:
+            raise HTTPException(status_code=400, detail="File rỗng.")
+        (UPLOADS_DIR / file_id).write_bytes(raw_bytes)
     dest = UPLOADS_DIR / file_id
-    dest.write_bytes(raw_bytes)
     try:
         info = await run_in_threadpool(dsp.probe_audio_info, dest)
     except Exception as exc:
@@ -83,6 +89,7 @@ async def upload_audio(request: Request) -> dict[str, Any]:
         "file_id": file_id,
         "filename": safe_name,
         "audio_url": f"/media/uploads/{urllib.parse.quote(file_id)}",
+        "from_video": from_video,
         **info,
     }
 
