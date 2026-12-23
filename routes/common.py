@@ -167,8 +167,8 @@ def _load_profiles() -> list[dict[str, Any]]:
 
 def _atomic_write_json(path: Path, data: Any) -> None:
     tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex[:8]}.tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     try:
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
         _retry_locked(lambda: tmp.replace(path))  # atomic: never a half-written file
     finally:
         tmp.unlink(missing_ok=True)

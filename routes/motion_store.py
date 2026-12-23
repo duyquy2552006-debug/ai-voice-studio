@@ -43,7 +43,7 @@ class Segment(BaseModel):
     """Một đoạn [in, out] giây của 1 lượt thu; đường tiếng = các đoạn nối nhau (GĐ2)."""
 
     model_config = ConfigDict(populate_by_name=True)
-    take: str = Field(pattern=r"^[A-Za-z0-9_.-]{1,80}$")
+    take: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
     in_: float = Field(alias="in", ge=0, allow_inf_nan=False)
     out: float = Field(ge=0, allow_inf_nan=False)
     gain: float = Field(default=1.0, ge=0, le=8)
@@ -61,9 +61,11 @@ class ProjectIn(BaseModel):
     script: str = Field(default="", max_length=MAX_SCRIPT)
     scenes: list[Scene] = Field(default_factory=list, max_length=MAX_SCENES)
     segments: list[Segment] = Field(default_factory=list, max_length=MAX_SEGMENTS)
+    rev: int | None = None  # bản đã đọc; None = ghi đè không so
 
 
 class Project(ProjectIn):
+    rev: int = 1
     id: str
     created: str
     updated: str
@@ -125,11 +127,14 @@ def create_project(data: ProjectIn) -> dict[str, Any]:
     now = _now()
     project_id = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
     with _LOCK:
-        return _write(Project(**data.model_dump(by_alias=True), id=project_id, created=now, updated=now))
+        return _write(Project(**data.model_dump(by_alias=True, exclude={"rev"}), id=project_id,
+                              created=now, updated=now))
 
 
 def save_project(project_id: str, data: ProjectIn) -> dict[str, Any]:
     with _LOCK:
         old = load_project(project_id)
-        return _write(Project(**data.model_dump(by_alias=True), id=project_id,
+        if data.rev is not None and data.rev != old["rev"]:
+            raise HTTPException(status_code=409, detail="Dự án này vừa được lưu ở một cửa sổ khác.")
+        return _write(Project(**data.model_dump(by_alias=True, exclude={"rev"}), id=project_id, rev=old["rev"] + 1,
                               created=old["created"], updated=_now()))

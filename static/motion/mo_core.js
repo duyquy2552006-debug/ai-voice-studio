@@ -31,8 +31,9 @@
     if (!m) return { num: null, decimals: 0, prefix: "", suffix: "" };
     const s = m[2];
     let norm;
-    if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) norm = s.replace(/\./g, "").replace(",", ".");
-    else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) norm = s.replace(/,/g, "");
+    // Nhóm nghìn không bắt đầu bằng 0 (0.125 là thập phân); 1 dấu phẩy là thập phân kiểu Việt (3,142).
+    if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s)) norm = s.replace(/\./g, "").replace(",", ".");
+    else if (/^-?[1-9]\d{0,2}(?:(?:,\d{3}){2,}(?:\.\d+)?|,\d{3}\.\d+)$/.test(s)) norm = s.replace(/,/g, "");
     else norm = s.replace(",", ".");
     const num = Number(norm);
     if (!isFinite(num)) return { num: null, decimals: 0, prefix: "", suffix: "" };
@@ -124,6 +125,9 @@
       }
     }
   ];
+
+  // Trùng giới hạn của server (routes/motion_store.py); vượt thì không lưu được nên phải báo ngay khi gõ.
+  const LIMITS = { scenes: 300, beats: 200 };
 
   const TYPE_BY_ID = {};
   SCENE_TYPES.forEach((t) => { TYPE_BY_ID[t.id] = t; });
@@ -217,6 +221,14 @@
       addBeats(m.beats, lineNo);
     });
 
+    if (scenes.length > LIMITS.scenes) {
+      warnings.push({ line: scenes[LIMITS.scenes].line, msg: "Quá " + LIMITS.scenes + " cảnh, chưa lưu được: hãy chia thành nhiều video." });
+    }
+    scenes.forEach((s) => {
+      if (s.beats.length > LIMITS.beats) {
+        warnings.push({ line: s.beats[LIMITS.beats].line, msg: "Cảnh quá " + LIMITS.beats + " nhịp, chưa lưu được: thêm dòng '## Tên phần' để tách cảnh." });
+      }
+    });
     return { title, scenes, warnings };
   }
 
@@ -332,6 +344,7 @@
   global.MotionCore = {
     SCENE_TYPES,
     SAMPLE_SCRIPT,
+    LIMITS,
     TIMING_DEFAULTS,
     parseScript,
     spokenText,

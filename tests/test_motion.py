@@ -60,6 +60,11 @@ JS_CASES: list[tuple[str, str, Any]] = [
     ("so: thap phan phay", "stat('3,5x')", [3.5, 1, "", "x"]),
     ("so: tien to + cham", "stat('$2.5')", [2.5, 1, "$", ""]),
     ("so: trieu", "stat('1.200.000 đồng')", [1200000, 0, "", " đồng"]),
+    ("so: 3 chu so thap phan", "['0,125%','0.125','3,142','1,200,000','1,200.5'].map(v=>M.parseStatValue(v).num)",
+     [0.125, 0.125, 3.142, 1200000, 1200.5]),
+    ("vuot gioi han -> canh bao", "[200,201].map(n=>M.parseScript('- a\\n'.repeat(n)).warnings.length)"
+     ".concat([300,301].map(n=>M.parseScript('**a**\\n'.repeat(n)).warnings.length))", [0, 1, 0, 1]),
+    ("gioi han trung server", "[M.LIMITS.scenes,M.LIMITS.beats]", [motion_store.MAX_SCENES, motion_store.MAX_BEATS]),
     ("so: khong co so", "stat('nhiều')", [None, 0, "", ""]),
     ("hien so kieu Viet", "[M.formatNumberVi(1200.5,1),M.formatNumberVi(75,0),M.formatNumberVi(-1234567,0)]",
      ["1.200,5", "75", "-1.234.567"]),
@@ -166,6 +171,12 @@ def test_api_du_an(r: dict[str, Any] | None) -> None:
             assert got == saved and got["created"] == made["created"] and got["id"] == pid
             assert {k: got[k] for k in body} == body, "luu -> doc lai phai y nguyen (ca truong rieng cua nhip)"
 
+            put = motion.save_motion_project
+            assert _loi(put, pid, motion_store.ProjectIn(rev=made["rev"])) == 409, "ban cu khong duoc de ban moi"
+            assert motion.get_motion_project(pid)["project"] == got, "409 thi khong ghi gi"
+            again = put(pid, motion_store.ProjectIn.model_validate({**body, "rev": got["rev"]}))["project"]
+            assert again["rev"] == got["rev"] + 1
+
             (tmp / "motion" / "hong").mkdir()
             (tmp / "motion" / "hong" / "project.json").write_text("{", encoding="utf-8")
             lst = motion.list_motion_projects()["projects"]
@@ -185,6 +196,7 @@ def test_api_du_an(r: dict[str, Any] | None) -> None:
         ("khung la", {"aspect": "1:1"}),
         ("kich ban qua dai", {"script": "x" * (motion_store.MAX_SCRIPT + 1)}),
         ("out < in", {"segments": [{"take": "a.wav", "in": 2, "out": 1}]}),
+        ("take la ..", {"segments": [{"take": "..", "in": 0, "out": 1}]}),
         ("take co duong dan", {"segments": [{"take": "../a.wav", "in": 0, "out": 1}]}),
     ):
         try:

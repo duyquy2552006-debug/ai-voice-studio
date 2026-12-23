@@ -35,7 +35,13 @@
       body: body ? JSON.stringify(body) : undefined
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Máy chủ báo lỗi " + res.status);
+    if (!res.ok) {
+      const d = data.detail;
+      // 422: detail là danh sách lỗi của từng trường.
+      const msg = Array.isArray(d) ? "dữ liệu không hợp lệ (" + d.map((x) => (x.loc || []).slice(1).join(".") + ": " + x.msg).join("; ").slice(0, 200) + ")"
+        : d || "máy chủ báo lỗi " + res.status;
+      throw Object.assign(new Error(msg), { status: res.status });
+    }
     return data;
   }
 
@@ -126,13 +132,19 @@
       const no = editNo;
       setStatus("Đang lưu…");
       const body = {
-        title: ($("moTitle").value.trim() || parsed.title || "Video mới").slice(0, 200),
+        title: Array.from($("moTitle").value.trim() || parsed.title || "Video mới").slice(0, 200).join(""),
         aspect: $("moAspect").value,
         script: $("moScript").value,
         scenes: parsed.scenes,
-        segments: current ? current.segments : []
+        segments: current ? current.segments : [],
+        rev: current ? current.rev : null
       };
-      const { project } = current ? await api("PUT", "/" + current.id, body) : await api("POST", "", body);
+      const send = () => (current ? api("PUT", "/" + current.id, body) : api("POST", "", body));
+      const { project } = await send().catch((err) => {
+        if (err.status !== 409 || !window.confirm(err.message + " Ghi đè bản đó bằng nội dung đang mở?")) throw err;
+        body.rev = null;
+        return send();
+      });
       current = project;
       savedNo = no;
       if (!$("moTitle").value.trim()) $("moTitle").value = project.title;
@@ -161,7 +173,10 @@
     const id = $("moProject").value;
     exclusive(async () => {
       if (!id || !okToLeave()) return;
-      show((await api("GET", "/" + id)).project);
+      const no = editNo;
+      const { project } = await api("GET", "/" + id);
+      if (editNo !== no) throw new Error("bạn vừa gõ tiếp nên chưa chuyển dự án. Hãy lưu rồi chọn lại.");
+      show(project);
       await refreshList();
     });
   });
