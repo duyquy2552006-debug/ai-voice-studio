@@ -1,6 +1,6 @@
 # AI Voice Studio v3.0 (Làm video kiến thức bằng giọng của bạn — 0đ)
 
-**Phòng video** (`/video.html`, mở đầu tiên khi chạy app): gõ kịch bản → máy tự chia cảnh và vẽ đồ họa chuyển động → bạn tự đọc một mạch → kéo sửa chỗ hình đổi nếu cần → xuất MP4 kèm phụ đề `.srt`. Dùng Edge hoặc Chrome (khung trong VS Code bị chặn micro: bấm lệnh «Mở Phòng Video»).
+**Phòng video** (`/video.html`, mở đầu tiên khi chạy app): gõ kịch bản (hoặc nhờ Gemini/Claude viết, có sẵn prompt) → máy tự chia cảnh và vẽ đồ họa chuyển động → bạn tự đọc một mạch → kéo sửa chỗ hình đổi nếu cần → xuất MP4 kèm phụ đề `.srt`. Dùng Edge hoặc Chrome (khung trong VS Code bị chặn micro: bấm lệnh «Mở Phòng Video»).
 
 **Phòng giọng** (`/`): giọng AI và làm đẹp giọng thu, như bản trước.
 

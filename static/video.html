@@ -32,6 +32,8 @@
     .mo-say { font-size: 12.5px; }
     .mo-warn { color: var(--warning); margin-bottom: 6px; }
     .mo-help { margin-top: 12px; color: var(--text-muted); }
+    .mo-ai { display: block; margin: 12px 0 6px; }
+    .mo-ai textarea { display: block; width: 100%; margin-top: 4px; resize: vertical; }
     .mo-help code { color: var(--text); }
     .mo-rec { margin-top: 12px; text-align: center; }
     .mo-rec p { margin: 6px 0; min-height: 1.4em; }
@@ -97,6 +99,16 @@
           <button id="moSample" class="btn btn-sm" type="button">Dùng kịch bản mẫu</button>
         </div>
         <textarea id="moScript" maxlength="100000" spellcheck="false" aria-label="Kịch bản"></textarea>
+        <details class="mo-help">
+          <summary>✨ Nhờ AI viết kịch bản (Gemini hoặc Claude, 0đ)</summary>
+          <label class="mo-ai">1. Dán bài viết hoặc vài ý chính
+            <textarea id="moAiIdea" rows="5" spellcheck="false"></textarea></label>
+          <button id="moAiCopy" class="btn btn-sm" type="button">📋 Chép prompt</button>
+          <label class="mo-ai">2. Dán prompt vào Gemini hoặc Claude, rồi dán câu trả lời vào đây
+            <textarea id="moAiAnswer" rows="5" spellcheck="false"></textarea></label>
+          <button id="moAiUse" class="btn btn-sm" type="button">Đưa vào kịch bản</button>
+          <p id="moAiNote" role="status"></p>
+        </details>
         <details class="mo-help">
           <summary>Cách viết từng loại cảnh</summary>
           <ul id="moSyntax"></ul>
@@ -184,6 +196,7 @@
   <script src="motion/mo_list.js"></script>
   <script src="motion/mo_export_ui.js"></script>
   <script src="motion/mo_timeline.js"></script>
+  <script src="motion/mo_ai.js"></script>
   <script src="motion/mo_page.js"></script>
 </body>
 </html>

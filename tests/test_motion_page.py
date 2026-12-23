@@ -223,6 +223,10 @@ const status = () => $("moStatus").textContent;
   type("moScript", "[ảnh] mat.png | x"); await cho(); let hoiGi = ""; const cu = ctx.window.confirm; ctx.window.confirm = (s) => { hoiGi = s; return false; };
   xin = null; await $("moExport").fire("click"); await wait(); ctx.window.confirm = cu;
   r.xuat_thieu_anh = [hoiGi.includes("Chưa có ảnh: mat.png"), xin === null];
+  // Nhờ AI: từ chối thì giữ kịch bản cũ, đồng ý thì thay và vẽ lại ngay.
+  $("moAiAnswer").value = "Chào bạn\n```\n# Tên\n- ý\n```"; answer = false; $("moAiUse").fire("click"); const giu = $("moScript").value;
+  answer = true; $("moAiUse").fire("click"); await cho();
+  r.nho_ai = [giu, $("moScript").value, $("moScenes").kids.length, status()];
   // Tiếng của máy không chạy: sau 2 giây phải dừng và báo, không đứng im.
   $("moPlay").fire("click"); $("moPlay").fire("click"); frames = []; ghi.start = (t) => () => t;
   $("moPlay").fire("click"); nextFrame(0); nextFrame(1500); const dang = $("moPlay").textContent; nextFrame(2100);
@@ -281,6 +285,7 @@ MONG_DOI = {
     "them_anh": ["- một\nlời một\n[ảnh] anh-1.png | \n- hai", True, "anh-1.png", True],
     "xuat_co_anh": [True],
     "xuat_thieu_anh": [True, True],
+    "nho_ai": ["[ảnh] mat.png | x", "# Tên\n- ý", 2, "Có thay đổi chưa lưu"],
     "luu_kieu_hinh": ["vo", "9:16"],
     "du_an_rong": [True, "0:00 / 0:00", "bang"],
 }

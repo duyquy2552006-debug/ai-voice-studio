@@ -15,4 +15,5 @@ Mỗi mục ghi: tên · GĐ/ngày · thước đo (⭐ Hình/Giọng) · cách 
 4. **Sửa mốc + phụ đề** · GĐ4, 24/12 · ⭐ Hình + số phút. Thu xong → dưới khung xem có sóng âm: kéo 1 vạch sang chỗ khác → ▶ nghe xem hình đổi đúng lúc chưa; thử «↩ Bỏ lần kéo mốc», «Thu từ đây», «↩ Bỏ lượt vừa thu». Bật «Phụ đề trên hình» → xuất MP4 → xem chữ có khớp tiếng không, thử khung dọc. Báo: kéo có dễ không, phụ đề sớm hay trễ, chữ to vừa chưa.
 
 ## C. Thử khi dùng thật
+- **Nhờ AI viết kịch bản** · GĐ7, 24/12 · số phút. Mở «✨ Nhờ AI viết kịch bản» → dán bài thô → «Chép prompt» → dán vào Gemini/Claude → chép khối mã trả lời, dán lại → «Đưa vào kịch bản». Báo: AI có viết đúng cú pháp không, lời đọc có tự nhiên không, phải sửa mấy chỗ.
 - **App v3.0** · GĐ5, 24/12. Mở `chay_voice_studio.bat` → vào thẳng phòng video; nút «🎙️ Phòng giọng» / «🎬 Phòng video» qua lại. Muốn dùng trong VS Code: cài lại extension bằng `cai_extension_vscode.bat`, chạy lệnh «Mở Phòng Video». Sau 1–2 tuần: báo có còn dùng 4 tab giọng AI không, để giữ hay bỏ.
