@@ -50,7 +50,7 @@ async function fetchFake(url, o) {
 let frames = [];   // khung hình đang chờ của requestAnimationFrame
 const window = { confirm() { asked++; return answer; }, addEventListener() {}, requestAnimationFrame(f) { frames.push(f); } };
 const nextFrame = (ms) => { const f = frames; frames = []; f.forEach((g) => g(ms)); };
-const ctx = { window, fetch: fetchFake, setTimeout, clearTimeout,
+const ctx = { window, performance, fetch: fetchFake, setTimeout, clearTimeout,
   document: { getElementById: $, createElement: node, addEventListener() {}, fonts: { load: async () => [{}] } } };
 vm.createContext(ctx);
 const wait = () => new Promise((r) => setTimeout(r, 5));
@@ -157,6 +157,18 @@ const status = () => $("moStatus").textContent;
   giong = Float32Array.from({ length: 48000 }, () => 0);
   nut(0).fire("click"); await wait();
   r.thu_im_lang = [status().includes("không nghe thấy giọng"), canh(), $("moRetry").hidden];
+
+  // Xuất MP4: hỏi khi còn cảnh câm, chạy, hủy, lỗi.
+  let xin = null;
+  ctx.window.MotionExport.run = async (o) => { xin = o; o.onProgress(0.5, "Đang vẽ hình"); return { url: "/v.mp4", name: "v.mp4", path: "C:/v.mp4", duration_sec: 61 }; };
+  await $("moExport").fire("click"); await wait();
+  r.xuat = [status().slice(0, 17), $("moLink").href, $("moDownload").download, $("moPath").textContent, $("moDone").hidden, $("moExporting").hidden, xin.parts.length > 0, xin.id];
+  type("moScript", "**chưa thu cảnh này**"); await cho(); answer = false; asked = 0; xin = null;
+  await $("moExport").fire("click"); await wait(); answer = true;
+  r.xuat_canh_cam = [asked, xin === null, $("moExport").disabled];
+  ctx.window.MotionExport.run = async (o) => { $("moExportCancel").fire("click"); if (o.signal.cancelled) throw new Error("Đã hủy xuất video"); };
+  await $("moExport").fire("click"); await wait();
+  r.xuat_huy = [status(), $("moDone").hidden, $("moExporting").hidden];
   fs.writeFileSync(out, JSON.stringify(r));
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
@@ -191,6 +203,9 @@ MONG_DOI = {
     "sua_loi": ["⚠ Lời", "✓ Đã ", "Chưa "],
     "nap_file": [["✓ Đã ", "✓ Đã ", "✓ Đã "], "ext=M4A", 1],
     "thu_im_lang": [True, ["✓ Đã ", "✓ Đã ", "✓ Đã "], True],
+    "xuat": ["Đã xuất video 1:0", "/v.mp4", "v.mp4", "C:/v.mp4", False, True, True, "p4"],
+    "xuat_canh_cam": [1, True, False],
+    "xuat_huy": ["Lỗi: Đã hủy xuất video", True, True],
     "luu_kieu_hinh": ["vo", "9:16"],
     "du_an_rong": [True, "0:00 / 0:00", "bang"],
 }

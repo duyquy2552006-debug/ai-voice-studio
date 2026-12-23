@@ -40,7 +40,10 @@
     #moRecLevel { flex: 0 0 120px; }
     .mo-rec .mo-player { justify-content: center; flex-wrap: wrap; }
     .mo-rec [id="moRecNote"] { white-space: normal; }
-    .mo-rec[hidden], #moVoiceBar[hidden], #moRetry[hidden] { display: none; }
+    .mo-rec[hidden], .mo-player[hidden], .mo-done[hidden], #moRetry[hidden] { display: none; }
+    .mo-done { margin-top: 12px; }
+    .mo-done p { overflow-wrap: anywhere; }
+    #moProgress { flex: 1 1 auto; min-width: 0; }
     #moVoiceBar { flex-wrap: wrap; }
     .mo-scene-voice { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--text-muted); }
     .mo-scene-voice.warn { color: var(--warning); }
@@ -114,8 +117,19 @@
         <div id="moVoiceBar" class="mo-player">
           <button id="moRecord" class="btn btn-sm" type="button">🎙 Thu giọng cả video</button>
           <button id="moImport" class="btn btn-sm" type="button">Nạp file đã thu</button>
+          <button id="moExport" class="btn btn-primary btn-sm" type="button">🎬 Xuất MP4</button>
           <button id="moRetry" class="btn btn-sm" type="button" hidden>Gửi lại bản thu vừa rồi</button>
           <input id="moFile" type="file" accept="audio/*,video/*,.m4a,.aac,.opus,.amr" hidden />
+        </div>
+        <div id="moExporting" class="mo-player" hidden>
+          <progress id="moProgress" max="1" value="0" aria-label="Tiến độ xuất"></progress>
+          <span id="moExportNote" class="mo-time" role="status"></span>
+          <button id="moExportCancel" class="btn btn-sm" type="button">Hủy</button>
+        </div>
+        <div id="moDone" class="mo-done" hidden>
+          <a id="moLink" class="btn btn-sm" target="_blank" rel="noopener">▶ Xem video</a>
+          <a id="moDownload" class="btn btn-sm">⬇ Tải về</a>
+          <p class="mo-say">File nằm ở: <span id="moPath"></span></p>
         </div>
       </section>
       <section class="card">
@@ -137,6 +151,8 @@
   <script src="motion/mo_align.js"></script>
   <script src="motion/mo_voice.js"></script>
   <script src="motion/mo_record.js"></script>
+  <script src="motion/mo_api.js"></script>
+  <script src="motion/mo_export.js"></script>
   <script src="motion/mo_page.js"></script>
 </body>
 </html>

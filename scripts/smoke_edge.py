@@ -91,8 +91,48 @@ def thu(e: Edge, http: Http, pid: str, wav: Path) -> tuple[bool, str]:
     return ok, f"{len(beats)} nhịp, lệch mốc {lech:.2f}s, nghi ngờ {seg.get('weak')}, phát lại 1 s → đi {di:.2f}s"
 
 
+def xuat(e: Edge, http: Http) -> tuple[bool, str]:
+    """Kịch bản 2 cảnh ngắn, xuất thật qua WebCodecs → MP4 đủ hình + tiếng, đúng độ dài, đúng màu nền."""
+    import dsp
+
+    status = 'document.getElementById("moStatus").textContent'
+    e.js("window.confirm = () => true; null")
+    # Giữ cảnh 2 (vừa thu giọng) + 1 cảnh câm.
+    e.js("""(() => { const s = document.getElementById("moScript"), d = s.value.split("\\n");
+      s.value = d.slice(d.findIndex((x) => x.startsWith("## ")), d.findIndex((x) => x.startsWith("[số]"))).join("\\n") + "\\n**Hết rồi**";
+      s.dispatchEvent(new Event("input")); })()""")
+    if not e.cho('document.querySelectorAll(".mo-scene").length === 2 && !document.getElementById("moExport").disabled'):
+        return False, "không đổi được kịch bản"
+    e.js('document.getElementById("moExport").click()')
+    if not e.cho(f'/^(Đã xuất|Lỗi)/.test({status})', 120) or not e.js(status).startswith("Đã xuất"):
+        return False, f"{e.js(status)} · {e.js('document.getElementById("moExportNote").textContent')}"
+    url, total = e.js('new URL(document.getElementById("moLink").href).pathname'), float(e.js('document.getElementById("moSeek").max'))
+    code, mp4 = http("GET", url)
+    if code != 200:
+        return False, f"GET {url} → {code}"
+    with tempfile.TemporaryDirectory() as td:
+        f = Path(td) / "ra.mp4"
+        f.write_bytes(mp4)
+        info = json.loads(dsp._run_subprocess(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(f)]).stdout)
+        lufs = (dsp._measure_loudnorm_stats(f) or {}).get("input_i", 0.0)
+        # 1 điểm ở góc trên trái của khung giữa bài: phải là màu nền bảng, lệch nhiều = sai hệ màu.
+        dsp._run_subprocess(["ffmpeg", "-y", "-v", "error", "-ss", "2", "-i", str(f), "-frames:v", "1", "-vf", "crop=8:8:16:16,scale=1:1",
+                             "-pix_fmt", "rgb24", "-f", "rawvideo", str(f.with_suffix(".rgb"))])
+        mau = tuple(f.with_suffix(".rgb").read_bytes()[:3])
+    v = next(s for s in info["streams"] if s["codec_type"] == "video")
+    kinds = sorted(s["codec_type"] for s in info["streams"])
+    dai = float(info["format"]["duration"])
+    goc = e.js("""(() => { const m = MotionScenes.buildModel(MotionCore.parseScript(document.getElementById("moScript").value).scenes, {}), c = new OffscreenCanvas(1920, 1080), x = c.getContext("2d");
+      MotionScenes.renderFrame(x, m, 2); return Array.from(x.getImageData(20, 20, 1, 1).data).slice(0, 3); })()""")
+    lech = max(abs(a - b) for a, b in zip(mau, goc))
+    ok = (kinds == ["audio", "video"] and v["r_frame_rate"] == "30/1" and (v["width"], v["height"]) == (1920, 1080)
+          and v.get("color_range") == "tv" and int(v["nb_frames"]) == round(dai * 30)
+          and abs(dai - total) < 0.1 and abs(lufs + 14) < 1 and lech <= 6)
+    return ok, f"{v['codec_name']} {v['width']}x{v['height']} {v['r_frame_rate']}, {dai:.2f}/{total:.2f}s, {lufs:.1f} LUFS, màu lệch {lech}, {e.js(status)}"
+
+
 def chay(base: str, http: Http, pid: str) -> list[tuple[str, tuple[bool, str]]]:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         wav = Path(td) / "micro.wav"
         with mo_trang(base, wav) as e:
-            return [("edge-hinh", hinh(e)), ("edge-thu", thu(e, http, pid, wav))]
+            return [("edge-hinh", hinh(e)), ("edge-thu", thu(e, http, pid, wav)), ("edge-xuat", xuat(e, http))]
