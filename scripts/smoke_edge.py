@@ -1,0 +1,98 @@
+"""Luồng --edge của smoke_studio: trang video thật trong Edge thật, micro giả phát 1 file WAV. Mỗi hàm trả (đạt, chi tiết)."""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+import struct
+import tempfile
+import time
+import wave
+from pathlib import Path
+from typing import Any, Callable
+
+from edge_cdp import Edge
+
+ROOT = Path(__file__).resolve().parent.parent
+Http = Callable[..., tuple[int, bytes]]
+# Đếm điểm ảnh gần 3 màu của chủ đề "bang" (mo_draw.js) ngay trên khung xem trước.
+DEM_MAU = """(() => { const c = document.getElementById("moCanvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+  const mau = { nen: [0x18, 0x40, 0x35], chu: [0xf6, 0xf2, 0xe3], nhan: [0xff, 0xd3, 0x4e] }, n = { nen: 0, chu: 0, nhan: 0 };
+  for (let i = 0; i < d.length; i += 16) for (const k in mau) if (mau[k].every((v, j) => Math.abs(v - d[i + j]) < 26)) n[k]++;
+  return n; })()"""
+
+
+def du_an_mau(http: Http) -> str:
+    """Tạo dự án từ kịch bản mẫu, trả mã dự án."""
+    core = (ROOT / "static" / "motion" / "mo_core.js").read_text(encoding="utf-8")
+    sample = re.search(r"SAMPLE_SCRIPT = (\[.*?\])\.join", core, re.S)
+    assert sample, "không đọc được SAMPLE_SCRIPT trong mo_core.js"
+    code, raw = http("POST", "/api/motion/projects", {"title": "smoke edge", "script": "\n".join(json.loads(sample.group(1)))})
+    assert code == 200, f"POST /api/motion/projects → {code}"
+    return str(json.loads(raw)["project"]["id"])
+
+
+def mo_trang(base: str, wav: Path) -> Edge:
+    return Edge(f"{base}/video.html", co=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+                                          "--autoplay-policy=no-user-gesture-required", f"--use-file-for-fake-audio-capture={wav}%noloop"])
+
+
+def giong_gia(path: Path, giay: list[float], cho: float = 4.2, nghi: float = 0.5) -> None:
+    """WAV 48 kHz: im lặng (lúc đếm 3-2-1) rồi mỗi nhịp 1 tiếng vang dài giay[i] giây, cách nhau nghi giây."""
+    rate, out = 48000, bytearray()
+    for s in [-cho] + [x for g in giay for x in (g, -nghi)] + [-1.5]:
+        n = int(abs(s) * rate)
+        out += b"".join(struct.pack("<h", int(9000 * math.sin(i * 0.021) * (0.6 + 0.4 * math.sin(i * 0.0021)))) for i in range(n)) if s > 0 else bytes(2 * n)
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(rate)
+        wf.writeframes(bytes(out))
+
+
+def hinh(e: Edge) -> tuple[bool, str]:
+    if not e.cho('document.getElementById("moCanvas").dataset.font && document.querySelectorAll(".mo-scene").length'):
+        return False, "trang không hiện cảnh nào"
+    font, scenes, near = e.js('document.getElementById("moCanvas").dataset.font'), e.js('document.querySelectorAll(".mo-scene").length'), e.js(DEM_MAU)
+    ok = font == "ok" and scenes == 7 and near["nen"] > 50_000 and near["chu"] > 1_000 and near["nhan"] > 200
+    return ok, f"font={font} {scenes} cảnh, điểm ảnh {near}"
+
+
+def thu(e: Edge, http: Http, pid: str, wav: Path) -> tuple[bool, str]:
+    """Bấm «Thu cảnh này» ở cảnh 2, micro giả đọc 4 nhịp, bấm Xong → giọng được làm sạch, chia đúng nhịp, phát lại được."""
+    status = 'document.getElementById("moStatus").textContent'
+    if not e.cho('!document.getElementById("moSave").disabled'):
+        return False, "trang chưa nạp xong dự án"
+    syl: list[int] = e.js('MotionCore.parseScript(document.getElementById("moScript").value).scenes[1].beats.map((b) => MotionCore.countSyllables(MotionCore.spokenText(b)))')
+    giay = [s / 4 for s in syl]
+    giong_gia(wav, giay)
+    e.js('document.querySelectorAll(".mo-scene-voice button")[1].click()')
+    if not e.cho('!document.getElementById("moRec").hidden && document.getElementById("moRecCount").textContent === "" && !document.getElementById("moRecStop").disabled', 15):
+        return False, f"không thu được: {e.js(status)}"
+    nhac = e.js('document.getElementById("moRecNow").textContent')
+    time.sleep(4.2 - 3 + sum(giay) + 0.5 * len(giay) + 1)
+    if e.js('document.getElementById("moRec").hidden'):
+        return False, "lượt thu tự dừng giữa chừng"
+    e.js('document.getElementById("moRecStop").click()')
+    if not e.cho(f'{status}.startsWith("Đã lưu giọng")', 30):
+        return False, f"sau khi thu: {e.js(status)}"
+    got: dict[str, Any] = json.loads(http("GET", f"/api/motion/projects/{pid}")[1])["project"]
+    seg = got["segments"][0] if got["segments"] else {}
+    beats = seg.get("beats", [])
+    want = [sum(giay[:i]) + 0.5 * i for i in range(len(giay))]
+    lech = max((abs((b - beats[1]) - (w - want[1])) for b, w in zip(beats[1:], want[1:])), default=9)
+    e.js('document.querySelectorAll(".mo-scene-head")[1].click()')
+    chay = e.cho('document.getElementById("moPlay").textContent.includes("Dừng")', 3)
+    t0 = float(e.js('document.getElementById("moSeek").value'))
+    time.sleep(1)
+    di = float(e.js('document.getElementById("moSeek").value')) - t0
+    ok = len(beats) == len(giay) and not seg.get("weak") and lech < 0.12 and chay and 0.6 < di < 1.6 and bool(nhac)
+    return ok, f"{len(beats)} nhịp, lệch mốc {lech:.2f}s, nghi ngờ {seg.get('weak')}, phát lại 1 s → đi {di:.2f}s"
+
+
+def chay(base: str, http: Http, pid: str) -> list[tuple[str, tuple[bool, str]]]:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+        wav = Path(td) / "micro.wav"
+        with mo_trang(base, wav) as e:
+            return [("edge-hinh", hinh(e)), ("edge-thu", thu(e, http, pid, wav))]

@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from routes import chat, motion, polish, synthesize, system
+from routes import chat, motion, motion_voice, polish, synthesize, system
 from routes.common import OUTPUTS_DIR, STATIC_DIR, UPLOADS_DIR, _cleanup_temp_files, _ensure_starter_profiles
 from routes.guard import LocalOnlyMiddleware
 
@@ -26,6 +26,7 @@ app.include_router(synthesize.router)
 app.include_router(polish.router)
 app.include_router(chat.router)
 app.include_router(motion.router)
+app.include_router(motion_voice.router)
 # Static mounts last: "/" would otherwise shadow every /api route.
 # Only these two folders: DATA_DIR itself holds the API key file.
 app.mount("/media/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="media-uploads")

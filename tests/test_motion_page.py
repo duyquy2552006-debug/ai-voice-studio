@@ -31,13 +31,15 @@ function node() {
 }
 const els = {}, $ = (id) => (els[id] = els[id] || node());
 const db = {};
+const nhan = [];   // bản thu máy chủ đã nhận
 let answer = true, asked = 0, hold = null, force = null;
 
 async function fetchFake(url, o) {
-  const id = url.split("/projects")[1].slice(1), body = o.body ? JSON.parse(o.body) : null;
+  const [duong, hoi] = url.split("?"), id = duong.split("/projects")[1].slice(1), body = o.body && !hoi ? JSON.parse(o.body) : null;
   const res = (status, data) => ({ ok: status < 400, status, json: async () => JSON.parse(JSON.stringify(data)) });
   if (hold && o.method === "GET" && id) await hold;
   if (force) return res(force[0], { detail: force[1] });
+  if (hoi) { nhan.push([id, hoi, o.body]); return res(200, { take: "t" + nhan.length + ".wav" }); }
   if (o.method === "GET" && !id) return res(200, { projects: Object.values(db) });
   if (o.method === "GET") return res(200, { project: db[id] });
   if (o.method === "POST") { const p = { ...body, id: "p" + (Object.keys(db).length + 1), rev: 1 }; db[p.id] = p; return res(200, { project: p }); }
@@ -59,7 +61,16 @@ const status = () => $("moStatus").textContent;
   const mk = (id, script) => ({ id, title: id, aspect: "16:9", theme: "bang", script, scenes: [], segments: [{ take: id }], rev: 1 });
   db.p1 = mk("p1", "- a"); db.p2 = mk("p2", "- b");
   const r = {};
-  cfg.files.forEach((f) => vm.runInContext(fs.readFileSync(f, "utf8"), ctx));
+  // Micro và loa giả: thay 2 module chạm phần cứng, giữ thật mọi phần còn lại.
+  let giong = null, loi_nhac = [], tieng = [];
+  const ghi = { load: async () => ({ sampleRate: 48000, getChannelData: () => giong }), setParts: async (l) => { tieng = l; }, start: () => null, stop() {} };
+  cfg.files.forEach((f) => {
+    if (f.endsWith("mo_page.js")) {
+      ctx.window.MotionVoice.create = () => ghi;
+      ctx.window.MotionRecord.create = () => ({ capture: async (p) => { loi_nhac = p; return giong && { wav: "WAV" }; } });
+    }
+    vm.runInContext(fs.readFileSync(f, "utf8"), ctx);
+  });
   await wait();
   r.mo_trang = [$("moScript").value, status(), $("moTheme").value, $("moCanvas").dataset.font];
 
@@ -115,6 +126,33 @@ const status = () => $("moStatus").textContent;
   r.luu_kieu_hinh = [db.p3.theme, db.p3.aspect];
   $("moNew").fire("click"); await wait();
   r.du_an_rong = [$("moPlay").disabled, $("moClock").textContent, $("moTheme").value];
+
+  // Thu giọng: bỏ giữa chừng, thu cả bài, gửi hỏng rồi gửi lại, sửa lời sau khi thu, thu lại 1 cảnh.
+  const doc = (giay) => { const a = []; [-0.5, ...giay.flatMap((g) => [g, -0.5])].forEach((s) => { for (let i = 0; i < Math.abs(s) * 48000; i++) a.push(s > 0 ? 0.3 * Math.sin(i * 0.02) : 0); }); return Float32Array.from(a); };
+  const canh = () => $("moScenes").kids.map((c) => { const h = c.kids[c.kids.length - 1]; return h.kids[0].textContent.slice(0, 5); });
+  const nut = (i) => { const c = $("moScenes").kids[i].kids; return c[c.length - 1].kids[1]; };
+  r.chua_co_canh = [$("moRecord").disabled, $("moImport").disabled];
+  type("moScript", "- mèo con ngủ trưa\n**chó con chạy**"); await cho();
+  $("moRecord").fire("click"); await wait();
+  r.bo_luot_thu = [status(), canh(), $("moScript").readOnly, nhan.length, loi_nhac.map((p) => p.text)];
+  giong = doc([1, 0.75]);
+  $("moRecord").fire("click"); await wait();
+  r.thu_ca_bai = [status().startsWith("Đã lưu giọng"), canh(), nhan[0].join(), db.p4.segments.map((s) => s.take), tieng.length, $("moTotal").textContent.includes("đã thu 2/2")];
+  const truoc2 = db.p4.segments.length, luu = fetchFake;   // chỉ hỏng lúc gửi bản thu
+  ctx.fetch = async (u, o) => (u.includes("?") ? { ok: false, status: 500, json: async () => ({ detail: "đĩa đầy" }) } : luu(u, o));
+  nut(1).fire("click"); await wait();
+  r.gui_hong = [status(), $("moRetry").hidden, db.p4.segments.length === truoc2];
+  ctx.fetch = luu; giong = doc([0.75]);
+  $("moRetry").fire("click"); await wait();
+  r.gui_lai = [status().startsWith("Đã lưu giọng"), $("moRetry").hidden, db.p4.segments.map((s) => s.take)];
+  type("moScript", "- mèo con ngủ say\n**chó con chạy**\n> thêm"); await cho();
+  r.sua_loi = canh();
+  $("moFile").files = [{ name: "Ghi âm.M4A" }]; giong = doc([1, 0.75, 0.5]);
+  $("moFile").fire("change"); await wait();
+  r.nap_file = [canh(), nhan[nhan.length - 1][1], loi_nhac.length];
+  giong = Float32Array.from({ length: 48000 }, () => 0);
+  nut(0).fire("click"); await wait();
+  r.thu_im_lang = [status().includes("không nghe thấy giọng"), canh(), $("moRetry").hidden];
   fs.writeFileSync(out, JSON.stringify(r));
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
@@ -139,6 +177,14 @@ MONG_DOI = {
     "phat": ["⏸ Dừng", 0.5],
     "keo_thi_dung": ["▶ Phát", "0.5"],
     "het_thi_dung": ["▶ Phát", True, 0],
+    "chua_co_canh": [True, True],
+    "bo_luot_thu": ["Đã bỏ lượt thu", ["Chưa ", "Chưa "], False, 0, ["mèo con ngủ trưa", "chó con chạy"]],
+    "thu_ca_bai": [True, ["✓ Đã ", "✓ Đã "], "p4/take,ext=wav,WAV", ["t1.wav", "t1.wav"], 1, True],
+    "gui_hong": ["Lỗi: đĩa đầy", False, True],
+    "gui_lai": [True, True, ["t1.wav", "t2.wav"]],
+    "sua_loi": ["⚠ Lời", "✓ Đã ", "Chưa "],
+    "nap_file": [["✓ Đã ", "✓ Đã ", "✓ Đã "], "ext=M4A", 1],
+    "thu_im_lang": [True, ["✓ Đã ", "✓ Đã ", "✓ Đã "], True],
     "luu_kieu_hinh": ["vo", "9:16"],
     "du_an_rong": [True, "0:00 / 0:00", "bang"],
 }

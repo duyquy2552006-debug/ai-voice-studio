@@ -33,6 +33,17 @@
     .mo-warn { color: var(--warning); margin-bottom: 6px; }
     .mo-help { margin-top: 12px; color: var(--text-muted); }
     .mo-help code { color: var(--text); }
+    .mo-rec { margin-top: 12px; text-align: center; }
+    .mo-rec p { margin: 6px 0; min-height: 1.4em; }
+    #moRecNow { font-size: 24px; font-weight: 700; line-height: 1.4; }
+    #moRecCount { font-size: 24px; font-weight: 800; min-width: 1em; }
+    #moRecLevel { flex: 0 0 120px; }
+    .mo-rec .mo-player { justify-content: center; flex-wrap: wrap; }
+    .mo-rec [id="moRecNote"] { white-space: normal; }
+    .mo-rec[hidden], #moVoiceBar[hidden], #moRetry[hidden] { display: none; }
+    #moVoiceBar { flex-wrap: wrap; }
+    .mo-scene-voice { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--text-muted); }
+    .mo-scene-voice.warn { color: var(--warning); }
     @media (max-width: 900px) { .mo-grid { grid-template-columns: minmax(0, 1fr); } #moScript { min-height: 40vh; } }
   </style>
 </head>
@@ -43,7 +54,7 @@
         <div class="brand-icon">🎬</div>
         <div>
           <h1>Video kiến thức</h1>
-          <p>Gõ kịch bản, xem ngay hình chuyển động</p>
+          <p>Gõ kịch bản, xem ngay hình chuyển động, tự đọc giọng của bạn</p>
         </div>
       </div>
       <div class="topbar-actions">
@@ -86,6 +97,26 @@
           <input id="moSeek" type="range" min="0" max="0" step="0.01" value="0" aria-label="Kéo thời gian" />
           <span id="moClock" class="mo-time">0:00 / 0:00</span>
         </div>
+        <div id="moRec" class="mo-rec" hidden>
+          <p id="moRecPrev" class="mo-say"></p>
+          <p id="moRecNow"></p>
+          <p id="moRecNext" class="mo-say"></p>
+          <div class="mo-player">
+            <span id="moRecCount" aria-live="assertive"></span>
+            <meter id="moRecLevel" min="0" max="1" low="0.05" value="0" aria-label="Độ to của micro"></meter>
+            <span id="moRecNote" class="mo-time" role="status"></span>
+          </div>
+          <div class="mo-player">
+            <button id="moRecStop" class="btn btn-primary btn-sm" type="button">⏹ Xong</button>
+            <button id="moRecCancel" class="btn btn-sm" type="button">Bỏ lượt này</button>
+          </div>
+        </div>
+        <div id="moVoiceBar" class="mo-player">
+          <button id="moRecord" class="btn btn-sm" type="button">🎙 Thu giọng cả video</button>
+          <button id="moImport" class="btn btn-sm" type="button">Nạp file đã thu</button>
+          <button id="moRetry" class="btn btn-sm" type="button" hidden>Gửi lại bản thu vừa rồi</button>
+          <input id="moFile" type="file" accept="audio/*,video/*,.m4a,.aac,.opus,.amr" hidden />
+        </div>
       </section>
       <section class="card">
         <div class="card-header">
@@ -103,6 +134,9 @@
   <script src="motion/mo_kinetic.js"></script>
   <script src="motion/mo_scenes.js"></script>
   <script src="motion/mo_player.js"></script>
+  <script src="motion/mo_align.js"></script>
+  <script src="motion/mo_voice.js"></script>
+  <script src="motion/mo_record.js"></script>
   <script src="motion/mo_page.js"></script>
 </body>
 </html>

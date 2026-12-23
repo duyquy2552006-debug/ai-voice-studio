@@ -1,0 +1,272 @@
+/* MotionAlign — ghép giọng thu với kịch bản: tìm chỗ lặng, chia nhịp, giờ thật của từng cảnh. Hàm thuần, không đụng trang. */
+(function (global) {
+  "use strict";
+
+  const Core = global.MotionCore;
+  const FRAME = 0.01;       // giây mỗi khung đo độ to
+  const MIN_PAUSE = 0.12;   // chỗ lặng ngắn nhất được tính
+  const LEAD = 0.15;        // hình đổi trước tiếng một chút cho thuận mắt
+  const HEAD = 0.3, TAIL = 0.5;   // chừa trước tiếng đầu / sau tiếng cuối của lượt thu
+
+  // ---------- nghe: chỗ nào có tiếng, chỗ nào lặng ----------
+  function levels(pcm, sr) {
+    const hop = Math.max(1, Math.round(sr * FRAME));
+    const db = new Float32Array(Math.floor(pcm.length / hop));
+    for (let i = 0; i < db.length; i++) {
+      let sum = 0;
+      for (let k = i * hop, end = k + hop; k < end; k++) sum += pcm[k] * pcm[k];
+      db[i] = 10 * Math.log10(sum / hop + 1e-10);
+    }
+    return { db, step: hop / sr };
+  }
+
+  // Đoạn liền nhau cùng giá trị trong mảng 0/1 → [giá trị, từ, tới)
+  function runs(a) {
+    const out = [];
+    for (let i = 0, from = 0; i < a.length; i++) {
+      if (i + 1 === a.length || a[i + 1] !== a[i]) { out.push([a[i], from, i + 1]); from = i + 1; }
+    }
+    return out;
+  }
+
+  // → {start, end, pauses: [[từ, tới]…], rms, peak, noisy, dur} (giây) hoặc null khi không nghe thấy tiếng.
+  function analyse(pcm, sr) {
+    const { db, step } = levels(pcm, sr);
+    if (!db.length) return null;
+    const sorted = Float32Array.from(db).sort();
+    const at = (p) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];
+    const loud = at(0.95), floor = at(0.05);
+    if (loud < -55) return null;
+    // Ngưỡng: dưới tiếng nói 26 dB, nhưng phải trên tiếng nền 8 dB.
+    const cut = Math.min(loud - 10, Math.max(loud - 26, floor + 8));
+    const on = new Uint8Array(db.length);
+    db.forEach((v, i) => { on[i] = v > cut ? 1 : 0; });
+    // Tiếng lách cách ngắn (bấm chuột, chạm micro) không phải tiếng nói.
+    for (const [v, a, b] of runs(on)) if (v && (b - a) * step < 0.06) on.fill(0, a, b);
+    const parts = runs(on).filter((r) => r[0]);
+    if (!parts.length) return null;
+    const first = parts[0][1], last = parts[parts.length - 1][2];
+    const pauses = [];
+    for (let i = 1; i < parts.length; i++) {
+      const a = parts[i - 1][2] * step, b = parts[i][1] * step;
+      if (b - a >= MIN_PAUSE - 1e-6) pauses.push([a, b]);
+    }
+    let sum = 0, n = 0, peak = 0;
+    on.forEach((v, i) => { if (v) { sum += Math.pow(10, db[i] / 10); n++; } });
+    for (let i = 0; i < pcm.length; i++) { const x = Math.abs(pcm[i]); if (x > peak) peak = x; }
+    return { start: first * step, end: last * step, pauses, rms: Math.sqrt(sum / n), peak, noisy: loud - floor < 15, dur: pcm.length / sr };
+  }
+
+  // Bù to/nhỏ giữa các lượt thu: đưa tiếng nói về −20 dBFS, không để vỡ tiếng.
+  function speechGain(a) {
+    const g = Math.min(0.1 / a.rms, 0.98 / Math.max(a.peak, 1e-4));
+    return Math.round(Math.min(8, Math.max(0.1, g)) * 1000) / 1000;
+  }
+
+  // ---------- chia nhịp ----------
+  /* syl: số âm tiết từng nhịp; a: kết quả analyse. Quy hoạch động: chọn chỗ lặng làm ranh giới sao cho
+     thời gian CÓ TIẾNG của mỗi nhịp hợp với số âm tiết, ưu tiên chỗ lặng dài. Nhịp nào không có chỗ lặng để cắt
+     thì gộp với nhịp kề rồi chia theo âm tiết, và đánh dấu "weak" (cần nghe lại).
+     → {starts: giây bắt đầu từng nhịp, weak: [số thứ tự nhịp]} */
+  function alignBeats(syl, a) {
+    const N = syl.length;
+    // Trục "thời gian có tiếng": bỏ hết chỗ lặng, để ngắt lâu hay mau không làm sai phép chia.
+    let gone = 0;
+    const cuts = a.pauses.map(([s, e]) => {
+      const c = { cum: s - a.start - gone, s, e, len: e - s };
+      gone += e - s;
+      return c;
+    });
+    const V = a.end - a.start - gone;
+    const all = syl.reduce((x, y) => x + y, 0);
+    const pre = [0];
+    syl.forEach((s) => pre.push(pre[pre.length - 1] + s / all * V));   // giờ mong đợi, cộng dồn
+    const toTime = (cum) => {
+      let t = a.start + cum;
+      for (const c of cuts) { if (c.cum >= cum - 1e-6) break; t += c.len; }
+      return t;
+    };
+    const misfit = (v, e) => { const d = (v - e) / (0.25 + 0.18 * e); return d * d > 25 ? 25 : d * d; };
+
+    // Nút: 0 = đầu bài, 1..P = chỗ lặng, P+1 = hết bài. best[b][j] = chi phí khi nhịp thứ b bắt đầu ở nút j.
+    const nodes = [{ cum: 0, len: 0 }, ...cuts, { cum: V, len: 0 }];
+    const P = nodes.length - 1, MERGE = 6;
+    const best = [], from = [];
+    for (let b = 0; b <= N; b++) { best.push(new Float64Array(P + 1).fill(Infinity)); from.push(new Int32Array(P + 1).fill(-1)); }
+    const cum = Float64Array.from(nodes, (n) => n.cum), reach = V * 0.2 + 15;   // chỉ xét chỗ lặng gần giờ mong đợi: bài dài vẫn nhanh
+    best[0][0] = 0;
+    for (let b = 1; b <= N; b++) {
+      for (let j = b === N ? P : 1; j <= (b === N ? P : P - 1); j++) {
+        if (b < N && Math.abs(cum[j] - pre[b]) > reach) continue;
+        const bonus = j === P ? 0 : 1.2 * Math.min(1, nodes[j].len / 0.6);
+        const mMax = Math.min(MERGE, b), bestB = best[b], fromB = from[b];
+        for (let m = 1; m <= mMax; m++) {
+          const want = pre[b] - pre[b - m], row = best[b - m];
+          for (let i = j - 1; i >= 0; i--) {
+            const v = cum[j] - cum[i];
+            if (v > want * 2.5 + 4) break;
+            const cost = row[i] + misfit(v, want) + 3 * (m - 1) - bonus;
+            if (cost < bestB[j]) { bestB[j] = cost; fromB[j] = i * (MERGE + 1) + m; }
+          }
+        }
+      }
+    }
+
+    const starts = new Array(N).fill(0), weak = new Set();
+    const spread = (b0, b1, c0, c1) => {   // các nhịp b0+1..b1-1 không có chỗ lặng riêng
+      for (let b = b0 + 1; b < b1; b++) {
+        starts[b] = toTime(c0 + (pre[b] - pre[b0]) / (pre[b1] - pre[b0]) * (c1 - c0));
+        weak.add(b - 1);
+        weak.add(b);
+      }
+    };
+    if (from[N][P] < 0) {
+      spread(0, N, 0, V);
+    } else {
+      for (let b = N, j = P; b > 0;) {
+        const i = Math.floor(from[b][j] / (MERGE + 1)), m = from[b][j] % (MERGE + 1);
+        const v = nodes[j].cum - nodes[i].cum, want = pre[b] - pre[b - m];
+        spread(b - m, b, nodes[i].cum, nodes[j].cum);
+        if (Math.abs(v - want) > 0.5 + 0.35 * want) for (let k = b - m; k < b; k++) weak.add(k);
+        b -= m;
+        j = i;
+        if (b > 0) starts[b] = Math.max(nodes[j].s, nodes[j].e - LEAD);
+      }
+    }
+    starts[0] = Math.max(0, a.start - HEAD);
+    return { starts, weak: [...weak].sort((x, y) => x - y) };
+  }
+
+  // ---------- cảnh ↔ đoạn thu ----------
+  // Dấu nhận ra cảnh = lời đọc của các nhịp, bỏ qua hoa/thường và dấu câu (sửa dấu phẩy không làm mất giọng).
+  function sceneKey(sc) {
+    return sc.beats.map((b) => (Core.spokenText(b).normalize("NFC").toLowerCase().match(/[\p{L}\p{M}\p{N}%]+/gu) || []).join(" ")).join("|");
+  }
+
+  /* Cắt 1 lượt thu thành đoạn cho từng cảnh → {segments, rate, warn}. Không nghe thấy tiếng thì báo lỗi. */
+  function splitTake(pcm, sr, scenes, take) {
+    const a = analyse(pcm, sr);
+    if (!a) throw new Error("không nghe thấy giọng trong bản thu. Kiểm tra micro rồi thu lại.");
+    const syl = [];
+    scenes.forEach((sc) => sc.beats.forEach((b) => syl.push(Math.max(1, Core.countSyllables(Core.spokenText(b))))));
+    if (!syl.length) throw new Error("chưa có lời nào để đọc.");
+    const { starts, weak } = alignBeats(syl, a);
+    const end = Math.min(a.dur, a.end + TAIL), gain = speechGain(a);
+    const r3 = (x) => Math.round(x * 1000) / 1000;
+    let n = 0;
+    const segments = scenes.map((sc) => {
+      const at = n;
+      n += sc.beats.length;
+      const from = r3(starts[at]), to = r3(n < starts.length ? starts[n] : end);
+      return {
+        take, in: from, out: Math.max(from, to), gain, key: sceneKey(sc),
+        beats: starts.slice(at, n).map((t) => r3(t - from)),
+        weak: weak.filter((k) => k >= at && k < n).map((k) => k - at)
+      };
+    });
+    const D = Core.TIMING_DEFAULTS, total = syl.reduce((x, y) => x + y, 0);
+    const rate = total / Math.max(0.5, a.end - a.start - D.beatGap * (syl.length - 1) - D.sceneGap * (scenes.length - 1));
+    const warn = rate < 1.6 || rate > 9 ? "Bản thu " + (rate > 9 ? "ngắn" : "dài") + " hơn kịch bản nhiều: có thể đọc " + (rate > 9 ? "thiếu" : "lặp") + " đoạn."
+      : a.noisy ? "Tiếng nền to nên máy chia nhịp có thể sai." : "";
+    return { segments, rate, syllables: total, warn };
+  }
+
+  // Tỉ lệ từ giống nhau giữa 2 lời đọc (0..1).
+  function likeness(a, b) {
+    const wa = a.split(/[ |]+/), left = b.split(/[ |]+/), n = Math.max(wa.length, left.length);
+    let same = 0;
+    for (const w of wa) { const k = left.indexOf(w); if (k >= 0) { left.splice(k, 1); same++; } }
+    return same / n;
+  }
+
+  /* Cảnh nào dùng đoạn thu nào: khớp theo lời đọc (đổi chỗ, chèn cảnh vẫn đúng). Cảnh sửa lời ít (còn từ nửa số từ,
+     vẫn đủ số nhịp) → giữ giọng cũ, đánh dấu stale. → [{seg, stale} | null] theo thứ tự cảnh. */
+  function matchSegments(scenes, segments) {
+    const left = segments.filter((s) => s.key && s.beats && s.beats.length);
+    const keys = scenes.map(sceneKey);
+    const out = keys.map((key) => {
+      const j = left.findIndex((s) => s.key === key);
+      return j < 0 ? null : { seg: left.splice(j, 1)[0], stale: false };
+    });
+    return out.map((m, i) => {
+      if (m || !scenes[i].beats.length) return m;
+      let top = 0.5, j = -1;
+      left.forEach((s, k) => {
+        const v = s.beats.length === scenes[i].beats.length ? likeness(keys[i], s.key) : 0;
+        if (v > top || (v === top && j < 0)) { top = v; j = k; }
+      });
+      return j < 0 ? null : { seg: left.splice(j, 1)[0], stale: true };
+    });
+  }
+
+  // Đặt các đoạn vừa thu vào đúng cảnh: cảnh from, from+1…, kịch bản đã sửa từ lúc thu thì tìm cảnh cùng lời.
+  // Đoạn không còn cảnh nào dùng thì để cuối danh sách (viết lại lời cũ là có lại giọng).
+  function putSegments(scenes, segments, from, fresh) {
+    const now = matchSegments(scenes, segments).map((m) => m && m.seg), keys = scenes.map(sceneKey);
+    const kept = new Set(now), extra = [];
+    fresh.forEach((s, k) => {
+      const i = keys[from + k] === s.key ? from + k : keys.indexOf(s.key);
+      if (i < 0) extra.push(s); else now[i] = s;
+    });
+    return [...now.filter(Boolean), ...extra, ...segments.filter((s) => !kept.has(s)).slice(0, 50)];
+  }
+
+  // Giờ của cả video: cảnh đã thu theo giọng thật, cảnh chưa thu theo giờ ước tính.
+  function voiceTiming(scenes, segments, opts) {
+    const est = Core.estimateTiming(scenes, opts), match = matchSegments(scenes, segments || []);
+    const r3 = (x) => Math.round(x * 1000) / 1000;
+    let t = 0;
+    const out = scenes.map((sc, i) => {
+      const start = r3(t), e = est.scenes[i], m = match[i];
+      if (!m) {
+        t = start + e.dur + (i < scenes.length - 1 ? Core.TIMING_DEFAULTS.sceneGap : 0);
+        return { start, dur: e.dur, beats: e.beats.map((b) => ({ ...b, start: r3(b.start - e.start + start) })), voice: null };
+      }
+      const { take, in: from, out: to, gain, beats, weak } = m.seg, len = to - from;
+      t = start + len;
+      return {
+        start,
+        dur: r3(Math.max(beats[beats.length - 1] + 0.2, len - 0.3)),   // chừa chỗ cho hình mờ đi trước cảnh sau
+        beats: beats.map((b, k) => ({ start: r3(start + b), dur: r3((k + 1 < beats.length ? beats[k + 1] : len) - b), syllables: e.beats[k].syllables })),
+        voice: { take, in: from, out: to, gain, stale: m.stale, weak: weak || [] }
+      };
+    });
+    return { rate: est.rate, total: r3(t), scenes: out };
+  }
+
+  // Các đoạn tiếng cần phát/xuất; đoạn liền nhau của cùng 1 lượt thu thì nối lại để không có vết cắt.
+  function audioParts(timing) {
+    const out = [];
+    timing.scenes.forEach((sc) => {
+      const v = sc.voice;
+      if (!v) return;
+      const last = out[out.length - 1];
+      if (last && last.take === v.take && Math.abs(last.out - v.in) < 0.002 && Math.abs(last.at + last.out - last.in - sc.start) < 0.005) last.out = v.out;
+      else out.push({ take: v.take, in: v.in, out: v.out, gain: v.gain, at: sc.start });
+    });
+    return out;
+  }
+
+  // ---------- WAV 16-bit mono ----------
+  function encodeWav(chunks, sr) {
+    const n = chunks.reduce((a, c) => a + c.length, 0);
+    const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const text = (at, s) => { for (let i = 0; i < s.length; i++) v.setUint8(at + i, s.charCodeAt(i)); };
+    text(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); text(8, "WAVEfmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    text(36, "data"); v.setUint32(40, n * 2, true);
+    let at = 44;
+    for (const c of chunks) {
+      for (let i = 0; i < c.length; i++, at += 2) {
+        const x = Math.max(-1, Math.min(1, c[i]));
+        v.setInt16(at, Math.round(x * 32767), true);
+      }
+    }
+    return buf;
+  }
+
+  global.MotionAlign = {
+    analyse, speechGain, alignBeats, sceneKey, splitTake, matchSegments, putSegments, voiceTiming, audioParts, encodeWav
+  };
+})(window);

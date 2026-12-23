@@ -4,13 +4,15 @@
 
   const Scenes = global.MotionScenes;
 
-  // dom: {canvas, play (nút), seek (thanh kéo), clock (chữ giờ)}
-  function create(dom) {
+  // dom: {canvas, play (nút), seek (thanh kéo), clock (chữ giờ)}; voice (nếu có): MotionVoice, có tiếng thì hình chạy theo tiếng.
+  function create(dom, voice) {
     const ctx = dom.canvas.getContext("2d");
     let model = null;
     let t = 0;
     let from = null;   // đang xem ảnh tĩnh của 1 nhịp: bấm phát thì chạy từ đầu nhịp đó
     let playing = false;
+    let locked = false;   // khóa nút khi đang thu hoặc đang nạp tiếng
+    let sound = null;   // đồng hồ của tiếng đang phát
     let last = null;   // mốc giờ của khung hình trước (do requestAnimationFrame đưa)
 
     function total() { return model ? model.timing.total : 0; }
@@ -37,11 +39,18 @@
       playing = on;
       last = null;
       dom.play.textContent = on ? "⏸ Dừng" : "▶ Phát";
+      if (!on && sound) { sound = null; voice.stop(); }
+    }
+
+    function lock(on) {
+      locked = on;
+      dom.play.disabled = dom.seek.disabled = locked || !total();
     }
 
     function tick(now) {
       if (!playing) return;
-      if (last !== null) t += (now - last) / 1000;
+      if (sound) t = sound();
+      else if (last !== null) t += (now - last) / 1000;
       last = now;
       if (t >= total()) {
         t = total();
@@ -57,6 +66,7 @@
       else if (t >= total() - 0.05) t = 0;
       from = null;
       setPlaying(true);
+      sound = voice && !locked ? voice.start(t) : null;   // đang thu thì chỉ chạy hình
       global.requestAnimationFrame(tick);
     }
 
@@ -69,6 +79,7 @@
     }
 
     function seek(sec) {
+      if (sound) pause();
       from = null;
       t = Math.min(total(), Math.max(0, Number(sec) || 0));
       last = null;
@@ -78,8 +89,8 @@
     function setModel(m) {
       model = m;
       dom.seek.max = String(total());
-      dom.play.disabled = dom.seek.disabled = !total();
-      if (!total()) pause();
+      if (sound || !total()) pause();   // tiếng đang phát theo bản cũ
+      lock(locked);
       t = Math.min(t, total());
       draw();
     }
@@ -87,7 +98,7 @@
     dom.play.addEventListener("click", () => (playing ? pause() : play()));
     dom.seek.addEventListener("input", () => { pause(); seek(dom.seek.value); });
 
-    return { setModel, seek, still, play, pause, draw, isPlaying: () => playing, time: () => t };
+    return { setModel, seek, still, play, pause, draw, lock, isPlaying: () => playing, time: () => t };
   }
 
   global.MotionPlayer = { create };
