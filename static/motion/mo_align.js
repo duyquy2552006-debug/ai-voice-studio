@@ -141,7 +141,7 @@
   // Dấu nhận ra cảnh = lời đọc của các nhịp, bỏ qua hoa/thường và dấu câu ở 2 đầu từ (sửa dấu phẩy không làm mất giọng).
   // Giữ ký hiệu đọc thành lời: -5 khác 5, C++ khác C.
   function plain(text) {
-    const words = text.normalize("NFC").toLowerCase().split(/\s+/)
+    const words = text.normalize("NFC").toLowerCase().split(/\s+|[;!?…]+|[,.:](?!\d)|(?<!\d)[,.:]/)
       .map((w) => (/^[-–—.,;:!?…]+$/.test(w) ? "" : w.replace(/^["“”'‘’(\[{…]+|["“”'‘’)\]}.,;:!?…]+$/g, ""))).filter(Boolean);
     return words.join(" ") || text;
   }

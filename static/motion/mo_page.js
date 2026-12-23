@@ -227,16 +227,15 @@
   function save() { return exclusive(saveNow); }
 
   // Bản thu gửi hỏng chỉ còn trong bộ nhớ: phải hỏi trước khi bỏ.
-  function dropPending() {
-    if (pending && !window.confirm("Bản thu trước chưa gửi được. Bỏ nó để dùng bản mới?")) return false;
-    pending = null;
-    return true;
+  // Chưa xóa ngay: bản mới có rồi mới thay, lỡ bước sau hỏng thì bản cũ vẫn còn.
+  function okToReplace() {
+    return !pending || window.confirm("Bản thu trước chưa gửi được. Bỏ nó để dùng bản mới?");
   }
 
   // Thu count cảnh liền nhau, bắt đầu từ cảnh from: đọc một mạch theo video nháp.
   function record(from, count) {
     return exclusive(async () => {
-      if (!dropPending()) return;
+      if (!okToReplace()) return;
       await saveNow();   // cần mã dự án để cất bản thu
       const scenes = parsed.scenes.slice(from, from + count);
       const timing = Core.estimateTiming(scenes, { rate: readingRate() });
@@ -331,7 +330,7 @@
     $("moFile").value = "";   // chọn lại đúng file đó vẫn nhận
     if (!file) return;
     exclusive(async () => {
-      if (!dropPending()) return;
+      if (!okToReplace()) return;
       await saveNow();
       pending = { body: file, ext: file.name.split(".").pop(), from: 0, scenes: parsed.scenes };
       await sendTake();
