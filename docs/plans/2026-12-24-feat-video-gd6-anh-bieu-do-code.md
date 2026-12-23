@@ -1,5 +1,5 @@
 # Video kiến thức GĐ6 — Cảnh ảnh, biểu đồ cột, khối code
-Trạng thái: Đang làm · Người làm: Claude
+Trạng thái: Xong #26 · Người làm: Claude
 Nhánh: feat/video-gd6 · PR: #26 · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
