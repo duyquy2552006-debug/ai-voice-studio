@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 from test_studio_e2e import _find_js_runtime  # noqa: E402
 
 MOTION_JS = ROOT / "static" / "motion"
-MODULES = ["mo_core.js", "mo_draw.js", "mo_kinetic.js", "mo_scenes.js", "mo_subs.js"]
+MODULES = ["mo_core.js", "mo_types.js", "mo_draw.js", "mo_kinetic.js", "mo_scenes.js", "mo_scenes2.js", "mo_subs.js"]
 
 KHO = """# Tiêu đề video rất dài để thử xem chữ có tự thu nhỏ và xuống dòng mà không tràn ra ngoài khung hình hay không nhé
 ## Một tiêu đề phần khá dài để xem chữ có tự thu nhỏ và xuống dòng gọn gàng hay không
@@ -58,6 +58,26 @@ Rồi.
 [số] 2024 | năm
 [số] 1111 | bốn số một
 [số] 3.5x | gõ kiểu Anh
+## Phần có ảnh
+[ảnh] ngang.png | Chú thích dài hơn bình thường để xem chữ có xuống dòng gọn gàng dưới ảnh hay không nhé các bạn
+- phải trên | Bấm nút này
+- 0 90 100 10 | Rồi nhìn thanh dưới cùng
+- trái
+[ảnh] doc.png
+- giữa | Chỗ này
+[ảnh] chua-co-anh-nay-dau-ten-rat-dai-de-xem-co-tran-khong.png | Ảnh thiếu
+[biểu đồ] Sách 30% | Video dài lê thê trên mạng 70,5% | Tự làm 1.200% | Dạy lại người khác 90% | Ngủ 0% | Chơi 5% | Ăn 6% | Nghỉ 7% | Hết 8%
+[biểu đồ] 5
+## Một đoạn code
+```js
+// chú thích
+function chao(ten) {
+	const s = "xin chào";
+
+  return s + ten;
+}
+```
+Đọc phần này.
 ## Phần cuối
 """
 
@@ -70,7 +90,8 @@ vm.createContext(ctx);
 cfg.files.forEach((f) => vm.runInContext(fs.readFileSync(f, "utf8"), ctx));
 const { MotionCore: M, MotionDraw: D, MotionScenes: S, MotionKinetic: K } = ctx.window;
 const loi = [];
-const model = (src, o) => S.buildModel(M.parseScript(src).scenes, o);
+const images = new Map([["ngang.png", { img: {}, w: 1600, h: 900 }], ["doc.png", { img: {}, w: 400, h: 2000 }]]);
+const model = (src, o) => S.buildModel(M.parseScript(src).scenes, { images, ...o });
 const ve = (m, t) => { const c = fake(); S.renderFrame(c.ctx, m, t); if (c.depth()) loi.push("save/restore lệch ở giây " + t); return c; };
 const seen = (c) => c.texts.filter((x) => x.alpha > 0.3).map((x) => x.s);
 const words = (s) => s.replace(/\*\*/g, " ").split(/[\s|]+/).filter(Boolean);
@@ -91,7 +112,9 @@ for (const src of [M.SAMPLE_SCRIPT, cfg.kho]) for (const aspect of ["16:9", "9:1
       if (x.size < 24) loi.push(cho + ": chữ quá nhỏ " + x.size);
     });
     // Đọc xong nhịp nào thì chữ của nhịp đó phải đang hiện đủ.
-    const co = seen(c), thieu = words(b.text).filter((w) => !co.includes(w));
+    const hien = b.kind === "image" ? b.caption : b.kind === "focus" ? b.note : b.kind === "code" ? "" : b.text;
+    const co = seen(c), thieu = words(hien).filter((w) => !co.includes(w));
+    if (b.kind === "code" && b.code.replace(/\s/g, "") !== co.slice(-co.length + words(sc.title).length).join("").replace(/\s/g, "")) loi.push(cho + ": code hiện sai " + co);
     if (thieu.length) loi.push(cho + ": thiếu chữ " + thieu);
   }));
   // Lặp lại được: vẽ lại sau khi xóa bộ nhớ đệm vẫn ra đúng từng lệnh.
@@ -129,6 +152,19 @@ r.so_dang_chay = (() => { const m = model("[số] 2024 | a\n[số] 1111 | b\n[s�
   return out.filter((s) => s.includes("…") || s.includes(",") || /\d\.\d{3}/.test(s)); })();
 r.can_dong = (() => { const c = fake().ctx, L = D.layout(c, "một hai ba bốn năm sáu bảy tám chín", { size: 100, min: 100, maxW: 1750 });
   return L.lines.map((l) => l.toks.length); })();
+const lenh = (c, k) => c.log.filter((x) => x[0] === k);
+r.anh_vua_khung = ["ngang.png", "doc.png"].map((n) => { const m = model("[ảnh] " + n), c = ve(m, 0.9), x = lenh(c, "drawImage")[0], F = m.frame;
+  return [Math.abs(x[4] / x[5] - images.get(n).w / images.get(n).h) < 0.01, x[4] <= F.w + 1 && x[5] <= F.h + 1]; });
+r.anh_thieu = [lenh(ve(model("[ảnh] la.png"), 0.9), "drawImage").length, seen(ve(model("[ảnh] la.png"), 0.9)).join(" ")];
+r.khung_sang = (() => { const m = model("[ảnh] ngang.png\n- phải dưới | x"), b = m.timing.scenes[0].beats[1], toi = (t) => lenh(ve(m, t), "fillRect").length;
+  return toi(b.start + 0.8) - toi(b.start - 0.1); })();   // 4 mảng tối quanh vùng sáng
+r.cot_moc = (() => { const m = model("[biểu đồ] A 50 | B 100"), bs = m.timing.scenes[0].beats, cot = (t) => lenh(ve(m, t), "roundRect").map((x) => Math.round(x[4]));
+  const [a] = cot(bs[1].start - 0.05), [a2, b2] = cot(bs[1].start + bs[1].dur - 0.02), dau = cot(0.2)[0]; return [dau < a, a === a2, Math.abs(b2 / a2 - 2) < 0.02]; })();
+r.cot_sang_trang = seen(ve(model("[biểu đồ] " + "abcdefghi".split("").map((x, i) => x + " " + (i + 1)).join(" | ")), 99)).filter((s) => /[a-z]/.test(s));
+r.to_mau = S.tokens('if x == "a b": # ghi').filter((k) => k[1]).map((k) => k.join("~"));
+r.khong_to_nham = S.tokens("notify = a#b + url//2").filter((k) => k[1] === 3).length;
+r.code_dong_dai = (() => { const m = model("```\n" + "x".repeat(300) + "\n```\nlời"), t = ve(m, 0.9).texts.pop(); return [t.s.endsWith("…"), t.x1 < m.frame.x + m.frame.w]; })();
+r.code_hien_dan = (() => { const m = model("```\na\nb\nc\nd\n```\nmột hai ba bốn năm sáu bảy tám"); return [0.3, 1.9].map((t) => seen(ve(m, t)).length); })();
 fs.writeFileSync(cfg.out, JSON.stringify({ loi: loi.slice(0, 12), so_loi: loi.length, r }));
 """
 
@@ -149,6 +185,15 @@ MONG_DOI: dict[str, Any] = {
     "khong_xuong_dong_truoc_phay": ["aaaa", "bbbb,cc"],
     "ngoac_kep_cho_ten_phan": 2,
     "so_dang_chay": [],
+    "anh_vua_khung": [[True, True], [True, True]],
+    "anh_thieu": [0, "Chưa có ảnh: la.png"],
+    "khung_sang": 4,
+    "cot_moc": [True, True, True],
+    "cot_sang_trang": ["h", "i"],
+    "to_mau": ["if~3", '"a b"~2', " # ghi~1"],
+    "khong_to_nham": 0,
+    "code_dong_dai": [True, True],
+    "code_hien_dan": [1, 4],
 }
 
 

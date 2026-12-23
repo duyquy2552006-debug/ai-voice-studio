@@ -55,7 +55,7 @@
 
   // ---------- bảng loại cảnh ----------
   // Mỗi loại cảnh = 1 mục: cú pháp (match → nhịp), chữ hướng dẫn, luật cho prompt AI (GĐ7).
-  // GĐ1b gắn hàm vẽ theo id ở mo_scenes.js. Thêm loại mới = thêm 1 mục + test.
+  // Hàm vẽ cùng id ở mo_scenes.js. Loại có tài liệu kèm (ảnh, biểu đồ, code) ở mo_types.js + mo_scenes2.js.
   // match(line) trả {beats, newScene?, heading?} hoặc null. cont(line): dòng nối tiếp riêng của loại này.
   const SCENE_TYPES = [
     {
@@ -136,6 +136,9 @@
   const TYPE_BY_ID = {};
   SCENE_TYPES.forEach((t) => { TYPE_BY_ID[t.id] = t; });
 
+  // Thêm loại cảnh từ file khác (mo_types.js). check(cảnh) → [{line, msg}]: nhắc riêng của loại đó.
+  function addType(t) { SCENE_TYPES.push(t); TYPE_BY_ID[t.id] = t; }
+
   function matchLine(line) {
     const tagM = /^\[([^\]]+)\]\s*(.*)$/.exec(line);
     for (const t of SCENE_TYPES) {
@@ -160,6 +163,7 @@
     let section = "";   // tên phần ('## ') đang mở, gắn cho các cảnh sau nó
     let scene = null;
     let lastBeat = null;
+    let fence = null;   // đang ở giữa khối ``` code ```: {line, rows}
 
     function openScene(type, lineNo) {
       scene = { type, title: section, line: lineNo, beats: [] };
@@ -175,9 +179,35 @@
       }
     }
 
+    // '## Phần' chưa có nội dung → đổi thành loại của nội dung đầu tiên, tên phần thành nhịp 'heading'.
+    function addContent(m, lineNo) {
+      const bareHeading = scene && scene.type === "title" && scene.beats.length === 1 && scene.beats[0].level === 2;
+      if (bareHeading) {
+        scene.type = m.type;
+        scene.title = scene.beats[0].text;
+        scene.beats[0].kind = "heading";
+        delete scene.beats[0].level;
+      } else if (!scene || m.newScene || scene.type !== m.type) {
+        openScene(m.type, lineNo);
+      }
+      addBeats(m.beats, lineNo);
+    }
+
+    function closeFence() {
+      const { line, rows } = fence, code = rows.join("\n").replace(/^\n+|\n+$/g, "");
+      fence = null;
+      if (code) addContent({ type: "code", newScene: true, beats: [{ kind: "code", text: "Cùng xem đoạn code này.", code }] }, line);
+    }
+
     lines.forEach((raw, idx) => {
       const lineNo = idx + 1;
       const line = raw.trim();
+      if (fence) {
+        if (line === "```") closeFence();
+        else fence.rows.push(raw.trimEnd());
+        return;
+      }
+      if (/^```[\w+#.-]*$/.test(line)) { fence = { line: lineNo, rows: [] }; return; }
       if (!line) return;
 
       const cont = scene && TYPE_BY_ID[scene.type].cont ? TYPE_BY_ID[scene.type].cont(line) : null;
@@ -212,23 +242,18 @@
         return;
       }
 
-      // '## Phần' chưa có nội dung → đổi thành loại của nội dung đầu tiên, tên phần thành nhịp 'heading'.
-      const bareHeading = scene && scene.type === "title" && scene.beats.length === 1 && scene.beats[0].level === 2;
-      if (bareHeading) {
-        scene.type = m.type;
-        scene.title = scene.beats[0].text;
-        scene.beats[0].kind = "heading";
-        delete scene.beats[0].level;
-      } else if (!scene || m.newScene || scene.type !== m.type) {
-        openScene(m.type, lineNo);
-      }
-      addBeats(m.beats, lineNo);
+      addContent(m, lineNo);
     });
+    if (fence) {
+      warnings.push({ line: fence.line, msg: "Khối code chưa có dòng ``` để đóng." });
+      closeFence();
+    }
 
     if (scenes.length > LIMITS.scenes) {
       warnings.push({ line: scenes[LIMITS.scenes].line, msg: "Quá " + LIMITS.scenes + " cảnh, chưa lưu được: hãy chia thành nhiều video." });
     }
     scenes.forEach((s) => {
+      if (TYPE_BY_ID[s.type] && TYPE_BY_ID[s.type].check) warnings.push(...TYPE_BY_ID[s.type].check(s));
       if (s.beats.length > LIMITS.beats) {
         warnings.push({ line: s.beats[LIMITS.beats].line, msg: "Cảnh quá " + LIMITS.beats + " nhịp, chưa lưu được: thêm dòng '## Tên phần' để tách cảnh." });
       }
@@ -349,10 +374,12 @@
 
   global.MotionCore = {
     SCENE_TYPES,
+    addType,
     SAMPLE_SCRIPT,
     LIMITS,
     TIMING_DEFAULTS,
     parseScript,
+    splitPipe,
     spokenText,
     parseStatValue,
     formatLike,

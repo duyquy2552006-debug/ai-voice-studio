@@ -118,17 +118,27 @@ def moc(e: Edge) -> tuple[bool, str]:
     return ok, f"sóng âm {dau['song']} điểm ảnh, kéo 24 px ({24 / dau['pps']:.2f}s) → nhịp 1 ngắn đi {doi:.1f}s, hoàn tác {'đúng' if lai['giay'] == dau['giay'] else 'SAI'}"
 
 
+def anh(e: Edge) -> tuple[bool, str]:
+    """Chọn 1 ảnh màu tím qua nút «Thêm ảnh» → kịch bản có dòng [ảnh], khung xem trước vẽ đúng màu ảnh."""
+    e.js("""(async () => { const c = new OffscreenCanvas(800, 600), x = c.getContext("2d"); x.fillStyle = "#c020c0"; x.fillRect(0, 0, 800, 600);
+      const t = new DataTransfer(), i = document.getElementById("moPic"), s = document.getElementById("moScript"); s.selectionStart = s.selectionEnd = s.value.length;
+      t.items.add(new File([await c.convertToBlob()], "Ảnh thử.png")); i.files = t.files; i.dispatchEvent(new Event("change")); })(); null""")
+    tim = """(() => { const c = document.getElementById("moCanvas"), d = c.getContext("2d").getImageData(c.width / 2, c.height / 2, 1, 1).data; return d[0] > 150 && d[1] < 80 && d[2] > 150; })()"""
+    ok = e.cho('document.getElementById("moScript").value.includes("[ảnh] anh-thu.png | ")') and e.cho(tim, 5)
+    return ok, str(e.js('document.getElementById("moStatus").textContent'))
+
+
 def xuat(e: Edge, http: Http) -> tuple[bool, str]:
-    """Kịch bản 2 cảnh ngắn, xuất thật qua WebCodecs → MP4 đủ hình + tiếng, đúng độ dài, đúng màu nền."""
+    """Kịch bản 3 cảnh ngắn (1 cảnh có ảnh), xuất thật qua WebCodecs → MP4 đủ hình + tiếng, đúng độ dài, đúng màu nền."""
     import dsp
 
     status = 'document.getElementById("moStatus").textContent'
     e.js("window.confirm = () => true; null")
-    # Giữ cảnh 2 (vừa thu giọng) + 1 cảnh câm.
+    # Giữ cảnh 2 (vừa thu giọng) + 1 cảnh ảnh, 1 cảnh chữ chốt, đều câm.
     e.js("""(() => { const s = document.getElementById("moScript"), d = s.value.split("\\n");
-      s.value = d.slice(d.findIndex((x) => x.startsWith("## ")), d.findIndex((x) => x.startsWith("[số]"))).join("\\n") + "\\n**Hết rồi**";
+      s.value = d.slice(d.findIndex((x) => x.startsWith("## ")), d.findIndex((x) => x.startsWith("[số]"))).join("\\n") + "\\n[ảnh] anh-thu.png | Ảnh thử\\n**Hết rồi**";
       s.dispatchEvent(new Event("input")); })()""")
-    if not e.cho('document.querySelectorAll(".mo-scene").length === 2 && !document.getElementById("moExport").disabled'):
+    if not e.cho('document.querySelectorAll(".mo-scene").length === 3 && !document.getElementById("moExport").disabled'):
         return False, "không đổi được kịch bản"
     e.js('document.getElementById("moSubs").click()')
     e.js('document.getElementById("moExport").click()')
@@ -149,6 +159,11 @@ def xuat(e: Edge, http: Http) -> tuple[bool, str]:
         dsp._run_subprocess(["ffmpeg", "-y", "-v", "error", "-ss", "2", "-i", str(f), "-frames:v", "1", "-vf", "crop=8:8:16:16,scale=1:1",
                              "-pix_fmt", "rgb24", "-f", "rawvideo", str(f.with_suffix(".rgb"))])
         mau = tuple(f.with_suffix(".rgb").read_bytes()[:3])
+        # Giữa khung lúc cảnh ảnh đang hiện: phải là màu tím của ảnh.
+        luc = e.js('(() => { const s = MotionCore.parseScript(document.getElementById("moScript").value).scenes; return MotionCore.estimateTiming(s.slice(1), { rate: MotionApi.readingRate() }).total; })()')
+        dsp._run_subprocess(["ffmpeg", "-y", "-v", "error", "-ss", f"{total - luc + 0.9:.2f}", "-i", str(f), "-frames:v", "1", "-vf", "crop=8:8:956:500,scale=1:1",
+                             "-pix_fmt", "rgb24", "-f", "rawvideo", str(f.with_suffix(".anh"))])
+        tim = tuple(f.with_suffix(".anh").read_bytes()[:3])
     v = next(s for s in info["streams"] if s["codec_type"] == "video")
     kinds = sorted(s["codec_type"] for s in info["streams"])
     dai = float(info["format"]["duration"])
@@ -157,8 +172,9 @@ def xuat(e: Edge, http: Http) -> tuple[bool, str]:
     lech = max(abs(a - b) for a, b in zip(mau, goc))
     ok = (kinds == ["audio", "video"] and v["r_frame_rate"] == "30/1" and (v["width"], v["height"]) == (1920, 1080)
           and v.get("color_range") == "tv" and int(v["nb_frames"]) == round(dai * 30)
-          and ma_srt == 200 and len(cau) >= 5 and "-->" in cau[0] and cau[-1].endswith("Hết rồi") and abs(dai - total) < 0.1 and abs(lufs + 14) < 1 and lech <= 6)
-    return ok, f"{v['codec_name']} {v['width']}x{v['height']} {v['r_frame_rate']}, {dai:.2f}/{total:.2f}s, {lufs:.1f} LUFS, màu lệch {lech}, phụ đề {len(cau)} câu, {e.js(status)}"
+          and ma_srt == 200 and len(cau) >= 5 and "-->" in cau[0] and cau[-1].endswith("Hết rồi") and abs(dai - total) < 0.1
+          and abs(lufs + 14) < 1 and lech <= 6 and max(abs(a - b) for a, b in zip(tim, (0xc0, 0x20, 0xc0))) < 12)
+    return ok, f"{v['codec_name']} {v['width']}x{v['height']} {v['r_frame_rate']}, {dai:.2f}/{total:.2f}s, {lufs:.1f} LUFS, màu lệch {lech}, màu ảnh {tim}, phụ đề {len(cau)} câu, {e.js(status)}"
 
 
 def chay(base: str, http: Http, pid: str) -> Iterator[tuple[str, tuple[bool, str]]]:
@@ -169,4 +185,5 @@ def chay(base: str, http: Http, pid: str) -> Iterator[tuple[str, tuple[bool, str
             yield "edge-hinh", hinh(e)
             yield "edge-thu", thu(e, http, pid, wav)
             yield "edge-moc", moc(e)
+            yield "edge-anh", anh(e)
             yield "edge-xuat", xuat(e, http)
