@@ -1,6 +1,6 @@
 # Video kiến thức GĐ4 — Dòng thời gian, sửa mốc, phụ đề
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/video-gd4 · PR: # · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
+Nhánh: feat/video-gd4 · PR: #24 · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
 - 2026-12-24: viết xong; Edge thật kéo vạch bằng chuột, hoàn tác, xuất MP4 có phụ đề + `.srt` đều đúng · Bước tiếp: PR, /code-review, merge; rồi chờ người dùng thử 4 mục trong BUOI_THU trước GĐ5
