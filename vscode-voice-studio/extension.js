@@ -278,15 +278,19 @@ async function renderWebview(webview, querySuffix) {
 }
 
 function triggerProPopout(target) {
+  const openInBrowser = () => {
+    const urls = { gemini: "https://gemini.google.com/", claude: "https://claude.ai/", video: `${BASE_URL}/video.html` };
+    vscode.env.openExternal(vscode.Uri.parse(urls[target] || "https://gemini.google.com/"));
+  };
   const req = http.request(
     `${BASE_URL}/api/open-pro-window`,
     { method: "POST", headers: { "Content-Type": "application/json" } },
-    (res) => res.resume()
+    (res) => {
+      res.resume();
+      if (res.statusCode >= 400) openInBrowser(); // máy chủ bản cũ chưa biết cửa sổ này
+    }
   );
-  req.on("error", () => {
-    const urls = { gemini: "https://gemini.google.com/", claude: "https://claude.ai/", video: `${BASE_URL}/video.html` };
-    vscode.env.openExternal(vscode.Uri.parse(urls[target] || "https://gemini.google.com/"));
-  });
+  req.on("error", openInBrowser);
   req.write(JSON.stringify({ target }));
   req.end();
 }
@@ -355,8 +359,9 @@ function activate(context) {
   // Phòng video cần micro, VS Code chặn micro trong khung của nó → mở cửa sổ Edge riêng.
   context.subscriptions.push(
     vscode.commands.registerCommand("aiVoiceStudio.openVideo", async () => {
-      await ensureServerRunning();
-      triggerProPopout("video");
+      const status = await ensureServerRunning();
+      if (status.ok) triggerProPopout("video");
+      else vscode.window.showErrorMessage(status.reason || "Không khởi động được máy chủ.");
     })
   );
   context.subscriptions.push(
