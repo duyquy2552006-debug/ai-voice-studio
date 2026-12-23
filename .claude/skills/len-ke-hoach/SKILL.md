@@ -38,7 +38,10 @@ Việc nhỏ (1 file, rõ ràng) → bỏ skill này, làm luôn.
 - Lượt 2 (sau Gemini): nhận ≥ 1 ý → soát RIÊNG phần vừa sửa (nơi gọi, nhánh lỗi, test); 0 ý nhận → soát lại cả kế hoạch. Ghi «Lượt soát sau Gemini: …».
 
 ## 5. Trình + sau khi duyệt
-- Cuối kế hoạch ghi «Qua các lượt soát: đã đổi …». Trình người dùng 1 lần.
+- Cuối kế hoạch ghi «Qua các lượt soát: đã đổi …». **Người dùng chỉ duyệt 1 lần:**
+  - Phiên đang ở plan mode → trình bằng ExitPlanMode. Không ở plan mode → trình trong chat, kết bằng 1 câu hỏi duyệt; KHÔNG gọi EnterPlanMode (thành 2 lần bấm).
+  - Duyệt = đồng ý mọi GĐ: code, test, commit, PR, merge khi xanh. Việc cần xin phép riêng (tốn tiền, xóa, cài phần mềm, thứ ngoài repo) ghi sẵn trong kế hoạch để duyệt cùng lúc.
+  - Người dùng hỏi thêm giữa chừng → trả lời, sửa kế hoạch nếu cần; không trình lại cả kế hoạch, chỉ nêu ngắn phần đã đổi. Đổi phạm vi hoặc thêm việc cần xin phép riêng sau khi đã duyệt → hỏi duyệt riêng phần đó.
 - Duyệt → chép vào `docs/plans/` + 1 dòng `docs/plans/README.md`, đặt `Đang làm`, làm liền các GĐ (agent `lam-gd` cho GĐ không chung file, `soat-loi` cho GĐ rủi ro cao).
 - Mỗi GĐ: `/kiem-tra` → `KIEM_TRA: DAT` → `scripts/pr.py mo` → `/code-review` → `scripts/pr.py xong`. Ghi Nhật ký + "Bước tiếp" trước khi `/clear`.
 - Chỗ yếu thấy mà chưa làm → 2–3 dòng ý tưởng + báo người dùng 1 dòng.

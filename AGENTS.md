@@ -39,7 +39,7 @@
 - Bước kiểm chứng lặp lại nhiều lần → thêm vào script, đừng gõ tay từng lệnh.
 
 ## Quy trình làm việc với Claude
-- **Phân loại task:** nhỏ (1 file, yêu cầu rõ) → làm luôn · vừa/lớn (≥2 module, đổi API `server.py`/`routes/`, đụng DSP hoặc invariant) → Plan mode, chờ duyệt · mơ hồ → hỏi tối đa 3 câu rồi làm.
+- **Phân loại task:** nhỏ (1 file, yêu cầu rõ) → làm luôn · vừa/lớn (≥2 module, đổi API `server.py`/`routes/`, đụng DSP hoặc invariant) → tự lên kế hoạch theo skill `len-ke-hoach` (không chờ người dùng gõ lệnh), **duyệt đúng 1 lần** · mơ hồ → hỏi tối đa 3 câu rồi làm.
 - **File kế hoạch (`docs/plans/`, mẫu `_MAU.md`):** trạng thái Nháp → Đang làm → Xong / Hoãn.
   - Khi được duyệt: lưu/chép vào `docs/plans/YYYY-MM-DD-<loai>-<mo-ta>.md` (kể cả khi plan mode đã ghi sang `~/.claude/plans/`), đặt `Đang làm`, thêm 1 dòng vào bảng `docs/plans/README.md`.
   - Khi làm: tick checklist; ghi 1 dòng **Nhật ký** (có "Bước tiếp: …") trước khi `/clear` hoặc dừng phiên.
