@@ -26,6 +26,7 @@ ALLOWED_PRO_TARGETS = {
     "gemini": "https://gemini.google.com/",
     "aistudio": "https://aistudio.google.com/",
     "colab": "https://colab.research.google.com/",
+    "video": "/video.html",  # trang của chính app: thêm địa chỉ đang chạy lúc mở
 }
 
 
@@ -132,10 +133,14 @@ def put_abbreviations(req: AbbreviationsRequest) -> dict[str, Any]:
 
 
 @router.post("/api/open-pro-window")
-def open_pro_window(req: OpenProWindowRequest) -> dict[str, Any]:
+def open_pro_window(req: OpenProWindowRequest, request: Request) -> dict[str, Any]:
     url = ALLOWED_PRO_TARGETS.get(req.target)
     if not url:
         raise HTTPException(status_code=400, detail="Mục tiêu cửa sổ không nằm trong danh sách cho phép.")
+
+    size = "480,780"
+    if url.startswith("/"):
+        url, size = str(request.base_url).rstrip("/") + url, "1440,900"
 
     if os.name == "nt":
         browser_candidates = [
@@ -148,7 +153,7 @@ def open_pro_window(req: OpenProWindowRequest) -> dict[str, Any]:
         for exe in browser_candidates:
             if exe and Path(exe).is_file():
                 try:
-                    subprocess.Popen([exe, f"--app={url}", "--window-size=480,780"])
+                    subprocess.Popen([exe, f"--app={url}", f"--window-size={size}"])
                     return {"opened": True, "mode": "app-window", "url": url}
                 except Exception:
                     continue

@@ -53,9 +53,9 @@ pkill -f "uvicorn server:app.*8765" >/dev/null 2>&1 || true
 (
   sleep 2
   if command -v open >/dev/null 2>&1; then
-    open "http://127.0.0.1:8765" >/dev/null 2>&1 || true
+    open "http://127.0.0.1:8765/video.html" >/dev/null 2>&1 || true
   elif command -v xdg-open >/dev/null 2>&1; then
-    xdg-open "http://127.0.0.1:8765" >/dev/null 2>&1 || true
+    xdg-open "http://127.0.0.1:8765/video.html" >/dev/null 2>&1 || true
   fi
 ) &
 

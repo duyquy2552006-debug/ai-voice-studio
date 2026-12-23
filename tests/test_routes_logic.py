@@ -301,6 +301,26 @@ def test_clip_gemini_dau_im_lang() -> None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_mo_phong_video() -> None:
+    """Đích "video" mở đúng cổng đang chạy; test không mở cửa sổ thật."""
+    from starlette.requests import Request
+
+    req = Request({"type": "http", "method": "POST", "path": "/api/open-pro-window", "root_path": "", "scheme": "http", "query_string": b"",
+                   "headers": [(b"host", b"127.0.0.1:8799")], "server": ("127.0.0.1", 8799)})
+    mo: list[Any] = []
+    with patch.object(system.subprocess, "Popen", lambda cmd, *a, **k: mo.append(cmd)), patch.object(system.webbrowser, "open", mo.append):
+        got = system.open_pro_window(system.OpenProWindowRequest(target="video"), req)
+        assert got["url"] == "http://127.0.0.1:8799/video.html" and got["url"] in str(mo), (got, mo)
+        assert system.open_pro_window(system.OpenProWindowRequest(target="claude"), req)["url"] == "https://claude.ai/"
+        try:
+            system.open_pro_window(system.OpenProWindowRequest(target="http://la.example"), req)
+        except HTTPException as exc:
+            assert exc.status_code == 400
+        else:
+            raise AssertionError("dich la phai bi chan")
+    print("[OK] mo phong video dung cong")
+
+
 def main() -> None:
     test_tu_khoa_khop_nguyen_cum()
     test_doc_thu_khong_doi_thong_so()
@@ -313,6 +333,7 @@ def main() -> None:
     test_upload_video()
     test_chat_gui_clip_gemini()
     test_clip_gemini_dau_im_lang()
+    test_mo_phong_video()
     print("ALL TESTS PASSED")
 
 

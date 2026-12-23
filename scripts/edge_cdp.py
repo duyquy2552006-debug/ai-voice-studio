@@ -38,6 +38,8 @@ class Edge:
         self.no = 0
         self.proc = subprocess.Popen(
             [str(exe), "--headless=new", "--disable-gpu", "--no-first-run", "--remote-debugging-port=0",
+             # Hồ sơ thử không được tự đăng nhập: tiện ích đồng bộ về sẽ mở tab đè lên trang, trang bị ẩn là ngừng vẽ.
+             "--disable-sync", "--disable-extensions", "--disable-features=msImplicitSignin",
              f"--user-data-dir={self.ho_so}", f"--window-size={size}", *(co or []), url],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
@@ -73,6 +75,7 @@ class Edge:
             head += self._doc(1)
         if b" 101 " not in head:
             raise RuntimeError(f"DevTools từ chối: {head[:80]!r}")
+        self.lenh("Emulation.setFocusEmulationEnabled", enabled=True)  # tab khác có đè lên thì trang vẫn vẽ
         # Lúc mới nối, tab có thể còn là trang trắng đang chờ chuyển sang url.
         if not self.cho(f'location.href.startsWith({json.dumps(url)}) && document.readyState === "complete"'):
             raise RuntimeError("trang không tải xong")
