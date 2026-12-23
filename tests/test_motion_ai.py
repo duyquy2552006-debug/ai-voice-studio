@@ -33,6 +33,10 @@ const kb = "# Tên\nlời\n```python\n# in ra\nprint(1)\n```\ngiải thích\n**H
 r.boc_3_dau = [A.cleanAnswer("Đây:\n```\n" + kb + "\n```\nChúc bạn vui!"), A.cleanAnswer("```markdown\r\n" + kb.replace("```python", "```") + "\n```")].map((s) => [s.endsWith("**Hết**"), loai(s).join()]);
 r.khong_boc = A.cleanAnswer("Dạ vâng ạ.\n" + kb) === kb;
 r.khong_co_ten = A.cleanAnswer("Đây nhé:\n## Phần 1\n- ý\n```\n# chú thích\n```\nđọc").split("\n")[0];
+r.co_tieu_de_dan = ["```", "````"].map((m) => A.cleanAnswer("## Kịch bản\n- ghi chú\n\n" + m + "\n" + kb + "\n- thêm\n" + m)).map((s) => s === kb + "\n- thêm");
+const khong_ten = "- a\nlời\n```\n# cmt\nx=1\n```\nđọc\n**Hết**";
+r.khong_ten_co_code = [A.cleanAnswer(khong_ten) === khong_ten, A.cleanAnswer("```\n" + khong_ten + "\n```") === khong_ten, A.cleanAnswer("## V\n```python\n# in\nx\n```\nđọc").split("\n").length];
+r.boc_ngoai_khong_ten = A.cleanAnswer("Đây:\n````\nMở lời\n- a\n````\nxong") === "Mở lời\n- a" && A.cleanAnswer("````plain text\n# A\n- b\n````") === "# A\n- b";
 r.dau_gach_cheo = A.cleanAnswer("\\# Tên\n\\[số\\] 70% | quên\n\\- ý\n\\*\\*Chốt\\*\\*");
 r.ke_ngang = A.cleanAnswer("# A\n---\n### Phần nhỏ\n- b\n***\n```\n---\n```\nc");
 r.khong_phai = [A.cleanAnswer("Xin lỗi, tôi không làm được."), A.cleanAnswer("")];
@@ -48,6 +52,7 @@ const bam = (id) => $(id).h.click(), ghi = () => $("moAiNote").textContent;
   tay = false; await bam("moAiCopy"); r.chep_hong = [ghi().startsWith("Lỗi"), $("moAiIdea").value];
   $("moAiAnswer").value = "không có gì"; bam("moAiUse"); r.khong_thay = [nhan.length, ghi().startsWith("Chưa thấy")];
   $("moAiAnswer").value = "Đây:\n# A\n- b\n[lạ] c"; dong_y = false; bam("moAiUse"); r.khong_thay_kich_ban_cu = [nhan[0], $("moAiAnswer").value !== ""];
+  $("moScript").readOnly = true; bam("moAiUse"); r.dang_thu = [nhan.length, ghi().startsWith("Đang thu")]; $("moScript").readOnly = false;
   dong_y = true; bam("moAiUse"); r.dua_vao = [$("moAiAnswer").value, ghi()];
   fs.writeFileSync(cfg.out, JSON.stringify(r));
 })().catch((e) => { console.error(e); process.exit(1); });
@@ -59,6 +64,9 @@ MONG_DOI: dict[str, Any] = {
     "boc_3_dau": [[True, "title,code,kinetic"], [True, "title,code,kinetic"]],
     "khong_boc": True,
     "khong_co_ten": "## Phần 1",
+    "co_tieu_de_dan": [True, True],
+    "khong_ten_co_code": [True, True, 6],
+    "boc_ngoai_khong_ten": True,
     "dau_gach_cheo": "# Tên\n[số] 70% | quên\n- ý\n**Chốt**",
     "ke_ngang": "# A\n## Phần nhỏ\n- b\n```\n---\n```\nc",
     "khong_phai": ["", ""],
@@ -68,6 +76,7 @@ MONG_DOI: dict[str, Any] = {
     "chep_hong": [True, "ý của tôi"],
     "khong_thay": [0, True],
     "khong_thay_kich_ban_cu": [["# A\n- b\n[lạ] c", "2 cảnh, 1 chỗ cần xem lại"], True],
+    "dang_thu": [1, True],
     "dua_vao": ["", "Đã đưa vào kịch bản: 2 cảnh, 1 chỗ cần xem lại (ghi ở phần cảnh báo)."],
 }
 
