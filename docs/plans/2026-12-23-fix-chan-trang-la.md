@@ -1,5 +1,5 @@
 # Chặn trang web lạ đọc dữ liệu và gửi lệnh vào app
-Trạng thái: Đang làm · Người làm: Claude
+Trạng thái: Xong #20 · Người làm: Claude
 Nhánh: fix/chan-trang-la · PR: #20 · Tạo: 2026-12-23 · Cập nhật: 2026-12-23
 
 ## Nhật ký
