@@ -304,6 +304,8 @@ EXPECTED_ROUTES = {
     ("GET", "/api/motion/projects"), ("POST", "/api/motion/projects"),
     ("GET", "/api/motion/projects/{project_id}"), ("PUT", "/api/motion/projects/{project_id}"),
     ("POST", "/api/motion/projects/{project_id}/take"), ("GET", "/api/motion/projects/{project_id}/takes/{name}"),
+    ("POST", "/api/motion/projects/{project_id}/export/chunk"), ("POST", "/api/motion/projects/{project_id}/export/finish"),
+    ("DELETE", "/api/motion/projects/{project_id}/export/{job}"), ("GET", "/api/motion/projects/{project_id}/exports/{name}"),
 }
 
 
