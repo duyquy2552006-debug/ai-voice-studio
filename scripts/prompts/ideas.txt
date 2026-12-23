@@ -1,0 +1,8 @@
+Nghĩ hướng giải quyết cho đề bài ở file {brief} như kỹ sư cấp cao, ĐỘC LẬP (chưa có hướng nào được chọn, tự nghĩ từ đầu). CHỈ ĐỌC (không sửa, không tạo file). Đọc: đề bài; docs/PRODUCT.md (thước đo); AGENTS.md (kiến trúc + bất biến). Grep docs/DECISIONS.md theo từ khóa đề bài để biết hướng nào đã bác hoặc đã có. Mở code khi cần để biết hướng có làm được không.
+Trả 2–3 hướng KHÁC NHAU HẲN (ít nhất 1 hướng đơn giản nhất, 1 hướng không code nếu có), mỗi hướng tối đa 5 dòng:
+1. Làm gì, người dùng thấy/nghe khác ở đâu.
+2. Lợi thước đo nào (docs/PRODUCT.md).
+3. Tên file dự kiến sửa/thêm.
+4. Rủi ro + tốn gì (tiền, đổi hình/tiếng, khó hoàn tác).
+5. Đã có / đã bác chưa (dẫn DECISIONS nếu thấy).
+Cuối cùng 1 dòng: «Nếu chỉ chọn 1: hướng N vì …». Không khen, không chép lại đề bài. Ghi tên file chữ thường, không dùng link markdown.

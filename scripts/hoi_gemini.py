@@ -1,0 +1,159 @@
+"""Nhờ Gemini (gói Google AI Pro, `agy -p`) đọc repo rồi phản biện — chỉ ĐỌC, 0đ, đỡ token Claude.
+
+Chế độ:
+  --review-plan <file>        phản biện kế hoạch / spec
+  --review-diff [base]        soát diff `base...HEAD` (mặc định base = main)
+  --ideas <file đề bài>       nghĩ 2–3 hướng độc lập
+
+agy chạy với cwd = gốc repo này. Gemini chỉ được dặn bằng lời là không sửa file, nên script so NỘI DUNG các file khác HEAD
+trước/sau (bắt được cả file đang sửa dở bị ghi đè; không thấy file bị .gitignore bỏ qua): có file đổi → in cảnh báo rõ + thoát mã 2 (người dùng tự xem `git status`, KHÔNG reset --hard / clean).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PROMPTS = ROOT / "scripts" / "prompts"
+WORK = ROOT / "workspace_data" / ".hoi_gemini"  # trong .gitignore
+MAX_DIFF = 400_000  # byte; diff to hơn thì cắt, có ghi chú
+REVIEW_FORMAT = (
+    "Không khen, không tóm tắt lại. Tối đa 5 vấn đề, xếp Cao → Vừa → Thấp; mỗi vấn đề 1–3 dòng: "
+    "[mức] file:dòng – lỗi gì, vì sao quan trọng, sửa thế nào. Không thấy vấn đề thật thì ghi «Không thấy lỗi đáng kể». "
+    "Trả lời tiếng Việt, ngắn. Không đọc, in hay nhắc workspace_data/chat_config.json hay khóa API."
+)
+MODES = {"plan": "plan.txt", "diff": "diff.txt", "ideas": "ideas.txt"}
+
+
+def build_prompt(mode: str, **fields: str) -> str:
+    """Lấy chữ lệnh trong scripts/prompts/ và điền chỗ trống (hàm thuần)."""
+    text = (PROMPTS / MODES[mode]).read_text(encoding="utf-8")
+    return text.format(review_format=REVIEW_FORMAT, **fields).strip()
+
+
+def build_agy_args(agy: str, prompt: str, model: str | None = None, add_dirs: list[str] | None = None) -> list[str]:
+    """Dựng dòng lệnh agy (hàm thuần, test được, không gọi gì)."""
+    args = [agy, "-p", prompt, "--output-format", "json", "--disable-slash-commands"]
+    if model:
+        args += ["--model", model]
+    for d in add_dirs or []:
+        args += ["--add-dir", d]
+    return args
+
+
+def parse_answer(out: str) -> tuple[str, bool]:
+    """Đầu ra `--output-format json` của agy → (câu trả lời, thành công?). Không phải JSON → in nguyên, coi là lỗi."""
+    lines = [ln for ln in out.splitlines() if ln.startswith("{")]
+    try:
+        d = json.loads(lines[-1] if lines else out)
+        text = str(d.get("response") or "").strip()
+        if d.get("status") == "SUCCESS" and text:
+            return text, True
+        return f"Gemini lỗi: {d.get('error') or d.get('status') or 'trả lời rỗng'}", False
+    except (ValueError, AttributeError):
+        return out.strip()[-2000:] or "(agy không trả gì)", False
+
+
+def changed_between(before: dict[str, str], after: dict[str, str]) -> list[str]:
+    """File có dấu vân tay khác nhau giữa 2 lần chụp (hàm thuần). Gồm cả file đang sửa dở bị trả về như cũ."""
+    return sorted(f for f in before.keys() | after.keys() if before.get(f) != after.get(f))
+
+
+def snapshot(root: Path = ROOT) -> dict[str, str]:
+    """{file khác HEAD hoặc chưa track: hash nội dung}, kèm mã HEAD và vùng chờ commit (index)."""
+    names = git("diff", "--name-only", "-z", "HEAD", root=root) + git("ls-files", "-o", "--exclude-standard", "-z", root=root)
+    out = {"(HEAD)": git("rev-parse", "HEAD", root=root).strip()}
+    staged = git("diff", "--cached", "--raw", "--no-abbrev", "-z", "HEAD", root=root)
+    out["(index)"] = hashlib.sha256(staged.encode("utf-8")).hexdigest()
+    for name in filter(None, names.split("\0")):
+        p = root / name
+        out[name] = hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else "(không có)"
+    return out
+
+
+def plan_args(path: Path) -> tuple[str, list[str]]:
+    """File trong repo → dùng tên tương đối; ngoài repo (vd ~/.claude/plans) → đường dẫn đầy đủ + --add-dir."""
+    p = path.resolve()
+    try:
+        return p.relative_to(ROOT).as_posix(), []
+    except ValueError:
+        return str(p), [str(p.parent)]
+
+
+def find_agy() -> str:
+    for c in (shutil.which("agy"), Path.home() / ".gemini/bin/agy.exe", Path.home() / ".gemini/bin/agy"):
+        if c and Path(c).is_file():
+            return str(c)
+    sys.exit("Không thấy agy: mở Antigravity và đăng nhập gói Google AI Pro.")
+
+
+def git(*args: str, root: Path = ROOT) -> str:
+    r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        sys.exit(f"git {' '.join(args)} lỗi: {r.stderr.strip()[-300:]}")
+    return r.stdout
+
+
+def run_agy(prompt: str, model: str | None, timeout: int, add_dirs: list[str] | None = None) -> int:
+    """Chạy 1 lượt agy, in câu trả lời; trả 2 nếu Gemini lỡ đổi file, 1 nếu agy lỗi, 0 nếu ổn."""
+    before = snapshot()
+    args = build_agy_args(find_agy(), prompt, model, add_dirs)
+    try:
+        r = subprocess.run(args, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        out, ok = parse_answer(r.stdout or r.stderr)
+        code = r.returncode or (0 if ok else 1)
+    except subprocess.TimeoutExpired:
+        out, code = f"Quá {timeout}s, agy bị dừng.", 1
+    print(out)
+    changed = changed_between(before, snapshot())
+    if changed:
+        print("\n!!! CẢNH BÁO: Gemini đã đổi file trong repo (việc này chỉ được ĐỌC):", file=sys.stderr)
+        for ln in changed:
+            print("   " + ln, file=sys.stderr)
+        print("Xem `git status` / `git diff`, khôi phục tay phần lỡ sửa. KHÔNG dùng reset --hard hay clean.", file=sys.stderr)
+        return 2
+    return code
+
+
+def main() -> int:
+    for stream in (sys.stdout, sys.stderr):  # Windows qua ống: cp1258 không in được mọi chữ Việt
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--review-plan", metavar="FILE")
+    g.add_argument("--review-diff", nargs="?", const="main", metavar="BASE")
+    g.add_argument("--ideas", metavar="FILE")
+    ap.add_argument("--about", default="", help="--review-diff: mục tiêu của thay đổi (1 câu)")
+    ap.add_argument("--model", default=None, help="tên model agy (bỏ trống = mặc định của agy)")
+    ap.add_argument("--timeout", type=int, default=600)
+    a = ap.parse_args()
+
+    add_dirs: list[str] = []
+    if a.review_diff is not None:
+        diff = git("diff", f"{a.review_diff}...HEAD")
+        if not diff.strip():
+            sys.exit(f"Không có thay đổi so với {a.review_diff}.")
+        if len(diff) > MAX_DIFF:
+            diff = diff[:MAX_DIFF] + "\n[... diff bị cắt vì quá dài ...]\n"
+        WORK.mkdir(parents=True, exist_ok=True)
+        patch = WORK / "diff.patch"
+        patch.write_text(diff, encoding="utf-8")
+        prompt = build_prompt("diff", diff=patch.relative_to(ROOT).as_posix(), about=a.about or "(không ghi)")
+    else:
+        mode, f = ("plan", a.review_plan) if a.review_plan else ("ideas", a.ideas)
+        path = Path(f)
+        if not path.is_file():
+            sys.exit(f"Không thấy file: {f}")
+        name, add_dirs = plan_args(path)
+        prompt = build_prompt(mode, **({"target": name} if mode == "plan" else {"brief": name}))
+    return run_agy(prompt, a.model, a.timeout, add_dirs)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
