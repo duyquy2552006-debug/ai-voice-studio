@@ -1,5 +1,5 @@
 # Video kiến thức GĐ1b — Bộ vẽ: 7 loại cảnh, chữ động, xem trước
-Trạng thái: Đang làm · Người làm: Claude
+Trạng thái: Xong #21 · Người làm: Claude
 Nhánh: feat/video-gd1b · PR: #21 · Tạo: 2026-12-23 · Cập nhật: 2026-12-23
 
 ## Nhật ký
