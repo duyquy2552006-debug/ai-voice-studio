@@ -1,6 +1,6 @@
 # Video kiến thức GĐ3 — Xuất MP4
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/video-gd3 · PR: # · Tạo: 2026-12-23 · Cập nhật: 2026-12-23
+Nhánh: feat/video-gd3 · PR: #23 · Tạo: 2026-12-23 · Cập nhật: 2026-12-23
 
 ## Nhật ký
 - 2026-12-23: viết xong; Edge thật xuất 10,5 giây ra MP4 đúng hình, màu, giờ, −14 LUFS · Bước tiếp: PR, /code-review, merge; rồi chờ người dùng thử (3 mục trong BUOI_THU) trước GĐ4
