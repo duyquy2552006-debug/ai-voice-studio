@@ -210,6 +210,8 @@ def main() -> int:
         sample = re.search(r"SAMPLE_SCRIPT = (\[.*?\])\.join", core, re.S)
         if not sample:
             return False, "không đọc được SAMPLE_SCRIPT trong mo_core.js"
+        for old in motions:  # trang tự mở dự án sửa gần nhất; giờ lưu chỉ tới giây nên phải bỏ dự án của luồng motion
+            shutil.rmtree(MOTION / Path(old).name, ignore_errors=True)
         code, raw = _http("POST", "/api/motion/projects",
                           {"title": "smoke edge", "script": "\n".join(json.loads(sample.group(1)))})
         if code != 200:

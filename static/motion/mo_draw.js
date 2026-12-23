@@ -70,13 +70,18 @@
   // ---------- xếp chữ ----------
   function setFont(ctx, size, weight) { ctx.font = weight + " " + size + "px " + FONT; }
 
-  // "a **b** c" → từng từ, em = từ được nhấn. Dấu ** lẻ cặp thì bỏ, không nhấn.
+  // "a **b**, c" → từng từ, em = từ được nhấn, glue = dính liền mảnh trước (dấu phẩy sau **b**). Dấu ** lẻ cặp thì bỏ, không nhấn.
   function wordsOf(text) {
     const parts = String(text == null ? "" : text).split("**");
     const paired = parts.length % 2 === 1;
     const out = [];
+    let open = false;   // mảnh trước kết thúc không có dấu cách
     parts.forEach((part, i) => {
-      part.split(/\s+/).filter(Boolean).forEach((w) => out.push({ w, em: paired && i % 2 === 1 }));
+      if (!part) return;
+      part.split(/\s+/).filter(Boolean).forEach((w, k) => {
+        out.push({ w, em: paired && i % 2 === 1, glue: k === 0 && open && !/^\s/.test(part) });
+      });
+      open = !/\s$/.test(part);
     });
     return out;
   }
@@ -102,17 +107,24 @@
     let line = null;
     let broken = false;
     let n = 0;
-    for (const word of words) {
-      const fits = ctx.measureText(word.w).width <= maxW;
-      if (!fits) broken = true;
-      for (const tok of fits ? [word] : breakWord(ctx, word, maxW)) {
-        const width = ctx.measureText(tok.w).width;
-        if (!line || line.width + space + width > maxW) {
-          line = { toks: [], width: -space };
-          lines.push(line);
-        }
-        line.toks.push({ w: tok.w, em: tok.em, x: line.width + space, width, i: n++ });
-        line.width += space + width;
+    const add = (tok, gap, need) => {
+      const width = ctx.measureText(tok.w).width;
+      if (!line || line.width + gap + (need || width) > maxW) {
+        line = { toks: [], width: -gap };
+        lines.push(line);
+      }
+      line.toks.push({ w: tok.w, em: tok.em, x: line.width + gap, width, i: n });
+      line.width += gap + width;
+    };
+    for (let k = 0; k < words.length; n++) {
+      const unit = [words[k++]];   // các mảnh dính liền đi cùng nhau, không xuống dòng ở giữa
+      while (k < words.length && words[k].glue) unit.push(words[k++]);
+      const need = unit.reduce((a, u) => a + ctx.measureText(u.w).width, 0);
+      if (need <= maxW) {
+        unit.forEach((u, j) => add(u, j ? 0 : space, j ? 0 : need));
+      } else {
+        broken = true;
+        unit.forEach((u, j) => breakWord(ctx, u, maxW).forEach((tok, m) => add(tok, j || m ? 0 : space)));
       }
     }
     return { lines, broken, count: n };
@@ -226,6 +238,9 @@
     ctx.restore();
   }
 
+  // Nhịp hiện từng từ: base giây/từ, dồn nhanh lên khi nhịp ngắn để chữ kịp hiện hết trước khi hết nhịp.
+  function pace(base, dur, count) { return Math.min(base, dur * 0.5 / Math.max(1, count)); }
+
   // Từng từ trồi lên: từ thứ i bắt đầu sau i × step giây.
   function rise(age, step, dy) {
     return (i) => {
@@ -278,7 +293,7 @@
   }
 
   global.MotionDraw = {
-    FRAMES, THEMES, LINE, frameOf, themeOf, background, setFont, wordsOf, layout, stack, drawText, rise, chalk, box,
+    FRAMES, THEMES, LINE, frameOf, themeOf, background, setFont, wordsOf, layout, stack, drawText, pace, rise, chalk, box,
     loadFonts, clearCache
   };
 })(window);

@@ -87,7 +87,7 @@
     if (player.isPlaying()) return;
     const box = $("moScript");
     const line = box.value.slice(0, box.selectionStart).split("\n").length;
-    player.seek(Scenes.timeAtLine(model, line));
+    player.still(Scenes.spotAtLine(model, line));
   }
 
   function touch(toCursor) {
@@ -125,7 +125,7 @@
     setStatus(project ? "Đã lưu" : "Chưa lưu");
     player.pause();
     render();
-    player.seek(Scenes.timeAtLine(model, 0));
+    player.still(Scenes.spotAtLine(model, 0));
   }
 
   // Mỗi lúc chỉ 1 thao tác với máy chủ: bấm Lưu 2 lần không tạo 2 dự án.

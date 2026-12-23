@@ -49,6 +49,15 @@ KHO = """# Tiêu đề video rất dài để thử xem chữ có tự thu nhỏ
 **Ba câu**
 **Bốn câu dài hơn hẳn để xuống dòng**
 **Năm câu**
+## Phần có chữ chốt ngay sau
+**Chốt liền, (**nhấn**), xong**
+# Tiêu đề rất dài nhưng lời đọc rất ngắn nên từng từ phải hiện dồn cho kịp trước khi sang cảnh sau mới được tính là đạt yêu cầu
+Chào.
+## Tên phần dài mà lời đọc cũng chỉ có một tiếng thôi nên phải hiện nhanh hơn bình thường nhiều lần
+Rồi.
+[số] 2024 | năm
+[số] 1111 | bốn số một
+[số] 3.5x | gõ kiểu Anh
 ## Phần cuối
 """
 
@@ -64,7 +73,7 @@ const loi = [];
 const model = (src, o) => S.buildModel(M.parseScript(src).scenes, o);
 const ve = (m, t) => { const c = fake(); S.renderFrame(c.ctx, m, t); if (c.depth()) loi.push("save/restore lệch ở giây " + t); return c; };
 const seen = (c) => c.texts.filter((x) => x.alpha > 0.3).map((x) => x.s);
-const words = (s) => s.replace(/\*\*/g, "").split(/[\s|]+/).filter(Boolean);
+const words = (s) => s.replace(/\*\*/g, " ").split(/[\s|]+/).filter(Boolean);
 let khung = 0;
 
 for (const src of [M.SAMPLE_SCRIPT, cfg.kho]) for (const aspect of ["16:9", "9:16"]) for (const theme of Object.keys(D.THEMES)) {
@@ -105,10 +114,19 @@ r.so_do_lap_hop = (() => { const m = model("[sơ đồ] A->B->C->D->E->F"), bs =
 r.moi_loai_co_ham_ve = M.SCENE_TYPES.every((t) => typeof S.PAINT[t.id] === "function");
 r.chu_chot_doi_kieu = [K.NAMES.length, model("**a**\n- b\n**c**\n**d**").kineticNo];
 r.canh_cu_tat_truoc_khi_sang = (() => { const m = model("**mot**\n**hai**"), a = m.timing.scenes[0]; return seen(ve(m, a.start + a.dur + 0.4)); })();
-r.theo_dong = [0, 1, 3, 4, 99].map((n) => S.sceneAt(model("# A\n\n- b\n**c**"), S.timeAtLine(model("# A\n\n- b\n**c**"), n)));
-r.rong = [ve(model(""), 0).texts.length, S.timeAtLine(model(""), 3)];
+r.theo_dong = [0, 1, 3, 4, 99].map((n) => S.sceneAt(model("# A\n\n- b\n**c**"), S.spotAtLine(model("# A\n\n- b\n**c**"), n).at));
+r.rong = [ve(model(""), 0).texts.length, S.spotAtLine(model(""), 3).at];
 r.nhan_manh = ve(model("- a **b** c"), 0.9).texts.map((x) => x.color === D.THEMES.bang.accent);
 r.sao_le = ve(model("- a **b c"), 0.9).texts.map((x) => x.s + (x.color === D.THEMES.bang.accent ? "!" : ""));
+r.dau_phay_dinh_lien = (() => { const x = ve(model("- a **b**, (**c**) d**e**"), 1.5).texts;
+  return x.slice(1).map((w, i) => (Math.abs(w.x0 - x[i].x1) < 0.01 ? "liền" : "cách")); })();
+r.khong_xuong_dong_truoc_phay = (() => { const c = fake().ctx, L = D.layout(c, "aaaa **bbbb**, cc", { size: 100, min: 100, maxW: 560 });
+  return L.lines.map((l) => l.toks.map((k) => k.w).join("")); })();
+r.ngoac_kep_cho_ten_phan = (() => { const m = model("## Phần\n> Câu"), q = m.timing.scenes[0].beats[1].start, net = (t) => ve(m, t).log.filter((x) => x[0] === "stroke").length;
+  return net(q + 0.5) - net(q - 0.3); })();
+r.so_dang_chay = (() => { const m = model("[số] 2024 | a\n[số] 1111 | b\n[số] 3.5x | c"), bs = m.timing.scenes[0].beats, out = [];
+  bs.forEach((b) => { for (let k = 0; k < 40; k++) out.push(...ve(m, b.start + b.dur * k / 40).texts.map((x) => x.s)); });
+  return out.filter((s) => s.includes("…") || s.includes(",") || /\d\.\d{3}/.test(s)); })();
 r.can_dong = (() => { const c = fake().ctx, L = D.layout(c, "một hai ba bốn năm sáu bảy tám chín", { size: 100, min: 100, maxW: 1750 });
   return L.lines.map((l) => l.toks.length); })();
 fs.writeFileSync(cfg.out, JSON.stringify({ loi: loi.slice(0, 12), so_loi: loi.length, r }));
@@ -127,6 +145,10 @@ MONG_DOI: dict[str, Any] = {
     "nhan_manh": [False, True, False],
     "sao_le": ["a", "b", "c"],
     "can_dong": [5, 4],
+    "dau_phay_dinh_lien": ["cách", "liền", "cách", "liền", "liền", "cách", "liền"],
+    "khong_xuong_dong_truoc_phay": ["aaaa", "bbbb,cc"],
+    "ngoac_kep_cho_ten_phan": 2,
+    "so_dang_chay": [],
 }
 
 

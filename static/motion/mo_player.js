@@ -9,6 +9,7 @@
     const ctx = dom.canvas.getContext("2d");
     let model = null;
     let t = 0;
+    let from = null;   // đang xem ảnh tĩnh của 1 nhịp: bấm phát thì chạy từ đầu nhịp đó
     let playing = false;
     let last = null;   // mốc giờ của khung hình trước (do requestAnimationFrame đưa)
 
@@ -52,14 +53,23 @@
 
     function play() {
       if (playing || !total()) return;
-      if (t >= total() - 0.05) t = 0;
+      if (from !== null) t = Math.min(from, total());
+      else if (t >= total() - 0.05) t = 0;
+      from = null;
       setPlaying(true);
       global.requestAnimationFrame(tick);
     }
 
     function pause() { if (playing) setPlaying(false); }
 
+    // Ảnh tĩnh ở giây at, chỉ dùng khi đang dừng.
+    function still(spot) {
+      seek(spot.at);
+      from = spot.from;
+    }
+
     function seek(sec) {
+      from = null;
       t = Math.min(total(), Math.max(0, Number(sec) || 0));
       last = null;
       draw();
@@ -77,7 +87,7 @@
     dom.play.addEventListener("click", () => (playing ? pause() : play()));
     dom.seek.addEventListener("input", () => { pause(); seek(dom.seek.value); });
 
-    return { setModel, seek, play, pause, draw, isPlaying: () => playing, time: () => t };
+    return { setModel, seek, still, play, pause, draw, isPlaying: () => playing, time: () => t };
   }
 
   global.MotionPlayer = { create };

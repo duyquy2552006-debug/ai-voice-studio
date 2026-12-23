@@ -10,10 +10,11 @@
   const STYLES = {
     // nảy: từng từ bật ra, hơi quá cỡ rồi về
     nay(ctx, L, cx, y, age, dur, th) {
+      const step = Draw.pace(0.08, dur, L.count);
       Draw.drawText(ctx, L, cx, y, {
         align: "center", color: th.text, em: th.accent,
         word: (i) => {
-          const a = age - i * 0.08;
+          const a = age - i * step;
           const s = lerp(0.6, 1, ease("outBack", progress(a, 0, 0.26)));
           return { a: progress(a, 0, 0.05), sx: s, sy: s };
         }

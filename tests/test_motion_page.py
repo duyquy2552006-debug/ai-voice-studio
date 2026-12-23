@@ -102,6 +102,8 @@ const status = () => $("moStatus").textContent;
   r.con_tro = [moi().slice(-1)[0], $("moClock").textContent.split(" / ")[0] !== "0:00"];
   $("moScript").selectionStart = 0; moi = drawn(); $("moScript").fire("click"); r.bam_dong_1 = moi().slice(-1)[0];
   $("moAspect").value = "9:16"; const truoc = $("moSeek").value; $("moAspect").fire("input"); await cho();
+  r.phat_tu_dau_nhip = (() => { $("moPlay").fire("click"); nextFrame(0); const s = $("moSeek").value; $("moPlay").fire("click"); frames = []; return s; })();
+  $("moScript").fire("click");
   r.doi_khung = [$("moCanvas").width, $("moCanvas").height, $("moSeek").value === truoc];
   $("moScenes").kids[1].kids[0].fire("click"); nextFrame(1000); const a = Number($("moSeek").value); nextFrame(1500);
   r.phat = [$("moPlay").textContent, Math.round((Number($("moSeek").value) - a) * 100) / 100];
@@ -133,6 +135,7 @@ MONG_DOI = {
     "con_tro": ["Kết", True],
     "bam_dong_1": "Mở",
     "doi_khung": [1080, 1920, True],
+    "phat_tu_dau_nhip": "0",
     "phat": ["⏸ Dừng", 0.5],
     "keo_thi_dung": ["▶ Phát", "0.5"],
     "het_thi_dung": ["▶ Phát", True, 0],

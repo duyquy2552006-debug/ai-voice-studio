@@ -41,12 +41,16 @@
     return { num, decimals: dot < 0 ? 0 : norm.length - dot - 1, prefix: m[1], suffix: m[3] };
   }
 
-  function formatNumberVi(n, decimals) {
-    const d = Math.max(0, Math.min(6, decimals | 0));
-    const neg = n < 0;
+  // Viết số n theo đúng kiểu người dùng gõ (beat.value): "2024" không chấm nghìn, "1.200" có, "3.5" giữ dấu chấm.
+  function formatLike(n, beat) {
+    const v = String(beat.value), d = beat.decimals || 0;
+    const typed = v.slice((beat.prefix || "").length, v.length - (beat.suffix || "").length);
+    const int = d ? typed.slice(0, -d - 1) : typed;
+    const sep = d ? typed.charAt(typed.length - d - 1) : "";
+    const group = (/[.,]/.exec(int) || [""])[0];
     const [i, f] = Math.abs(n).toFixed(d).split(".");
-    const int = i.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-    return (neg ? "-" : "") + int + (f ? "," + f : "");
+    const neg = n < 0 && /[1-9]/.test(i + (f || ""));
+    return (beat.prefix || "") + (neg ? "-" : "") + i.replace(/\B(?=(\d{3})+(?!\d))/g, group) + (f ? sep + f : "") + (beat.suffix || "");
   }
 
   // ---------- bảng loại cảnh ----------
@@ -290,7 +294,9 @@
   };
 
   function ease(name, t) {
-    return (EASE[name] || EASE.linear)(clamp01(t));
+    const k = clamp01(t);
+    // Hai đầu phải đúng 0 và 1: outBack(0) tính ra 2e-16, đủ để nét chưa tới lượt hiện thành 1 chấm.
+    return k === 0 || k === 1 ? k : (EASE[name] || EASE.linear)(k);
   }
 
   // Số ngẫu nhiên có hạt giống (FNV-1a → mulberry32): cùng hạt giống → cùng dãy số.
@@ -349,7 +355,7 @@
     parseScript,
     spokenText,
     parseStatValue,
-    formatNumberVi,
+    formatLike,
     countSyllables,
     estimateTiming,
     clamp01,

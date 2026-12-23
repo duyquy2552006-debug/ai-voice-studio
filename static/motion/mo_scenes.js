@@ -50,7 +50,7 @@
       ctx.save();
       ctx.translate(F.x, lerp(F.y + (F.h - L.h * big) / 2, F.y, k));
       ctx.scale(s, s);
-      Draw.drawText(ctx, L, 0, 0, { color: th.text, em: th.accent, word: Draw.rise(c.t - b0.start, 0.06, 30) });
+      Draw.drawText(ctx, L, 0, 0, { color: th.text, em: th.accent, word: Draw.rise(c.t - b0.start, Draw.pace(0.06, b0.dur, L.count), 30) });
       Draw.chalk(ctx, 0, L.h + 12, Math.min(L.w, 340), L.h + 8, ease("outCubic", progress(c.t, b0.start + 0.35, 0.5)), th.accent, 9, c.seed);
       ctx.restore();
     } else {
@@ -69,10 +69,10 @@
       const L = Draw.layout(ctx, b.beat.text, {
         size: (F.vertical ? 128 : 156) * (level2 ? 0.8 : 1), min: 44, maxW: F.w, maxH: F.h * 0.78, weight: 800
       });
-      const y = F.y + (F.h - L.h) / 2;
-      Draw.drawText(ctx, L, F.x, y, { color: th.text, em: th.accent, word: Draw.rise(c.t - b.start, 0.07, 60) });
+      const y = F.y + (F.h - L.h) / 2, step = Draw.pace(0.07, b.dur, L.count);
+      Draw.drawText(ctx, L, F.x, y, { color: th.text, em: th.accent, word: Draw.rise(c.t - b.start, step, 60) });
       const last = L.lines[L.lines.length - 1];
-      const from = b.start + Math.min(0.9, L.count * 0.07) + 0.15;
+      const from = b.start + Math.min(0.9, L.count * step) + 0.15;
       Draw.chalk(ctx, F.x, y + L.h + 22, F.x + (last ? last.width : 0), y + L.h + 12,
         ease("outCubic", progress(c.t, from, 0.6)), th.accent, 16, c.seed);
     },
@@ -106,15 +106,14 @@
       });
       const y0 = area.y + Math.max(0, area.h - 190 - S.h) * 0.45;
       // Dấu ngoặc kép vẽ bằng 2 nét phấn, không phụ thuộc hình chữ của font.
-      const q = ease("outBack", progress(c.t, c.tm.start, 0.4));
+      const q = ease("outBack", progress(c.t, c.items[0].start, 0.4));
       for (let i = 0; i < 2; i++) {
         Draw.chalk(ctx, area.x + 56 + i * 62, y0 + 20, area.x + 28 + i * 62, y0 + 108, q, th.accent, 30, c.seed + i);
       }
       let y = y0 + 160;
       list.forEach((it, k) => {
         const L = S.items[k];
-        const step = Math.min(0.14, it.dur * 0.5 / Math.max(1, L.count));
-        Draw.drawText(ctx, L, area.x, y, { color: th.text, em: th.accent, word: Draw.rise(c.t - it.start, step, 24) });
+        Draw.drawText(ctx, L, area.x, y, { color: th.text, em: th.accent, word: Draw.rise(c.t - it.start, Draw.pace(0.14, it.dur, L.count), 24) });
         y += L.h + S.gap;
       });
     },
@@ -128,7 +127,9 @@
       const w = cw * (n > 1 ? 0.88 : 1);
       const o = { size: n > 1 ? 200 : 340, min: 48, maxW: w, maxH: ch * 0.5, weight: 800 };
       // Các số cạnh nhau cùng cỡ và cùng hàng: lấy cỡ nhỏ nhất, chiều cao lớn nhất.
-      o.size = Math.min(...list.map((it) => Draw.layout(ctx, it.beat.value, o).size));
+      // Lúc chạy, số có thể rộng hơn số cuối (1111 → 1088): thử cả khi mọi chữ số là số béo nhất.
+      const wide = (v) => [v, ...["0", "4", "8"].map((d) => v.replace(/\d/g, d))];
+      o.size = Math.min(...list.flatMap((it) => wide(it.beat.value)).map((v) => Draw.layout(ctx, v, o).size));
       const Vs = list.map((it) => Draw.layout(ctx, it.beat.value, o));
       const Ls = list.map((it) => Draw.layout(ctx, it.beat.label || "", { size: n > 1 ? 46 : 60, min: 28, maxW: w * 0.92, maxH: ch * 0.3, weight: 600 }));
       const isShare = (b) => typeof b.num === "number" && /^\s*%/.test(b.suffix || "") && b.num >= 0 && b.num <= 100;   // "phần của 100" mới vẽ thanh
@@ -143,7 +144,7 @@
         const run = ease("outCubic", progress(c.t, it.start, Math.min(1.4, Math.max(0.7, it.dur * 0.6))));
         faded(ctx, p * dim(c, it.k), () => {
           // Số đang chạy xếp bằng đúng cỡ của số cuối, nên không giật cỡ chữ.
-          const now = counts ? (b.prefix || "") + Core.formatNumberVi(b.num * run, b.decimals || 0) + (b.suffix || "") : b.value;
+          const now = counts ? Core.formatLike(b.num * run, b) : b.value;
           const N = counts && run < 1 ? Draw.layout(ctx, now, { size: V.size, min: V.size, maxW: w, maxH: V.h, weight: 800, live: true }) : V;
           Draw.drawText(ctx, N, cx, y + (vh - V.h) / 2, { align: "center", color: th.accent });
           const at = y + vh + (barH ? barH + 44 : 0);
@@ -239,6 +240,8 @@
 
     kinetic(c) {
       const b = c.items[0];
+      // Tên phần đọc trước: hiện to rồi nhường cả khung cho chữ chốt.
+      if (c.sc.beats[0].kind === "heading") faded(c.ctx, 1 - progress(c.t, b.start - 0.05, 0.2), () => header(c));
       global.MotionKinetic.draw(c.ctx, c.F, c.th, b.beat.text, c.t - b.start, b.dur, c.no);
     }
   };
@@ -264,14 +267,14 @@
     return i;
   }
 
-  // Giây mà dòng kịch bản này đã hiện xong — để vừa gõ vừa thấy đúng cảnh đang gõ.
-  function timeAtLine(model, line) {
-    let at = 0;
+  // Nhịp của dòng kịch bản này: at = giây chữ đã hiện xong (để xem lúc dừng), from = giây bắt đầu nhịp (để bấm phát).
+  function spotAtLine(model, line) {
+    let spot = { at: 0, from: 0 };
     model.scenes.forEach((sc, i) => sc.beats.forEach((b, j) => {
       const tm = model.timing.scenes[i].beats[j];
-      if (b.line <= line || (i === 0 && j === 0)) at = tm.start + tm.dur * 0.95;
+      if (b.line <= line || (i === 0 && j === 0)) spot = { at: tm.start + tm.dur * 0.95, from: tm.start };
     }));
-    return at;
+    return spot;
   }
 
   function renderFrame(ctx, model, t) {
@@ -298,5 +301,5 @@
     ctx.restore();
   }
 
-  global.MotionScenes = { PAINT, buildModel, sceneAt, timeAtLine, renderFrame };
+  global.MotionScenes = { PAINT, buildModel, sceneAt, spotAtLine, renderFrame };
 })(window);
