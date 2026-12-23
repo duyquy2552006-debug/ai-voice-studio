@@ -57,6 +57,16 @@
     return { start: first * step, end: last * step, pauses, rms: Math.sqrt(sum / n), peak, noisy: loud - floor < 15, dur: pcm.length / sr };
   }
 
+  // Độ to từng 10 ms (0..1), để vẽ sóng âm.
+  function peaks(pcm, sr) {
+    const hop = Math.max(1, Math.round(sr * FRAME)), out = new Float32Array(Math.ceil(pcm.length / hop));
+    for (let i = 0; i < pcm.length; i++) {
+      const k = Math.floor(i / hop), x = Math.abs(pcm[i]);
+      if (x > out[k]) out[k] = x;
+    }
+    return { step: hop / sr, max: out };
+  }
+
   // Bù to/nhỏ giữa các lượt thu: đưa tiếng nói về −20 dBFS, không để vỡ tiếng.
   function speechGain(a) {
     const g = Math.min(0.1 / a.rms, 0.98 / Math.max(a.peak, 1e-4));
@@ -237,10 +247,26 @@
         start,
         dur: r3(Math.max(beats[beats.length - 1] + 0.2, len - 0.3)),   // chừa chỗ cho hình mờ đi trước cảnh sau
         beats: beats.map((b, k) => ({ start: r3(start + b), dur: r3((k + 1 < beats.length ? beats[k + 1] : len) - b), syllables: e.beats[k].syllables })),
-        voice: { take, in: from, out: to, gain, stale: m.stale, weak: weak || [] }
+        voice: { take, in: from, out: to, gain, stale: m.stale, weak: weak || [], seg: m.seg }
       };
     });
     return { rate: est.rate, total: r3(t), scenes: out };
+  }
+
+  // Cảnh đọc nhanh/chậm khác hẳn các cảnh kia (thường do đọc thiếu, lặp lời, hoặc cắt sai chỗ) → "nhanh" | "cham" | "" từng cảnh.
+  function oddPace(timing) {
+    const D = Core.TIMING_DEFAULTS;
+    const rows = timing.scenes.map((s) => (!s.voice || s.voice.stale ? null : {
+      syl: s.beats.reduce((a, b) => a + b.syllables, 0),
+      talk: Math.max(0.2, s.voice.out - s.voice.in - D.beatGap * (s.beats.length - 1) - D.sceneGap)
+    }));
+    const rates = rows.filter((r) => r && r.syl >= 6).map((r) => r.syl / r.talk).sort((a, b) => a - b);
+    if (rates.length < 3) return rows.map(() => "");   // ít cảnh quá thì không biết đâu là bình thường
+    const usual = rates[Math.floor(rates.length / 2)];
+    return rows.map((r) => {
+      const want = r && r.syl / usual;
+      return !r ? "" : r.talk > want * 1.4 + 0.6 ? "cham" : r.talk < want * 0.6 - 0.3 ? "nhanh" : "";
+    });
   }
 
   // Các đoạn tiếng cần phát/xuất; đoạn liền nhau của cùng 1 lượt thu thì nối lại để không có vết cắt.
@@ -276,6 +302,6 @@
   }
 
   global.MotionAlign = {
-    analyse, speechGain, alignBeats, sceneKey, splitTake, matchSegments, putSegments, voiceTiming, audioParts, encodeWav
+    LEAD, analyse, peaks, speechGain, alignBeats, sceneKey, splitTake, matchSegments, putSegments, voiceTiming, oddPace, audioParts, encodeWav
   };
 })(window);

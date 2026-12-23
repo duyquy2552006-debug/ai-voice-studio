@@ -247,14 +247,15 @@
   };
 
   // ---------- cả video ----------
-  // Gom mọi thứ cần để vẽ. timing: giờ thật sau khi thu (GĐ2); không có thì dùng giờ ước tính.
+  // Gom mọi thứ cần để vẽ. timing: giờ thật sau khi thu; không có thì dùng giờ ước tính. subs: phụ đề (MotionSubs.cuesOf), null = tắt.
   function buildModel(scenes, o) {
     const opt = o || {};
     let chot = 0;
     return {
       scenes,
       timing: opt.timing || Core.estimateTiming(scenes),
-      frame: Draw.frameOf(opt.aspect),
+      subs: opt.subs || null,
+      frame: Draw.frameOf(opt.aspect, !!opt.subs),
       theme: Draw.themeOf(opt.theme),
       kineticNo: scenes.map((s) => (s.type === "kinetic" ? chot++ : 0))
     };
@@ -275,6 +276,14 @@
       if (b.line <= line || (i === 0 && j === 0)) spot = { at: tm.start + tm.dur * 0.95, from: tm.start };
     }));
     return spot;
+  }
+
+  // Phụ đề: tối đa 2 dòng trên nền mờ, nằm dưới phần hình.
+  function subtitle(ctx, F, th, text) {
+    const L = Draw.layout(ctx, text, { size: F.vertical ? 50 : 46, min: 30, maxW: F.w - 60, maxH: 132, weight: 600 });
+    const cx = F.x + F.w / 2, y = F.subY - L.h / 2;
+    faded(ctx, 0.88, () => Draw.box(ctx, cx - L.w / 2 - 28, y - 8, L.w + 56, L.h + 16, 18, th.box));
+    Draw.drawText(ctx, L, cx, y, { align: "center", color: th.text });
   }
 
   function renderFrame(ctx, model, t) {
@@ -298,6 +307,8 @@
         PAINT[sc.type]({ ctx, F, th, sc, tm, t, seed: "canh" + i + "-", no: model.kineticNo[i], items, pos });
       });
     }
+    const cue = model.subs && global.MotionSubs.cueAt(model.subs, t);
+    if (cue) subtitle(ctx, F, th, cue.text);
     ctx.restore();
   }
 

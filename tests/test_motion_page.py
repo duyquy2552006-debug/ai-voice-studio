@@ -24,12 +24,13 @@ const drawn = () => { const n = pen.texts.length; return () => pen.texts.slice(n
 
 function node() {
   const h = {};
-  return { value: "", textContent: "", className: "", disabled: false, kids: [], dataset: {}, selectionStart: 0,
-    getContext: () => pen.ctx,
+  return { value: "", textContent: "", className: "", disabled: false, kids: [], dataset: {}, selectionStart: 0, style: {}, clientWidth: 600, clientHeight: 96, scrollLeft: 0,
+    getContext: () => pen.ctx, setPointerCapture() {},
     append(...k) { this.kids.push(...k); }, replaceChildren(...k) { this.kids = k; },
-    addEventListener(t, f) { h[t] = f; }, fire(t) { return h[t]({}); } };
+    addEventListener(t, f) { h[t] = f; }, fire(t, e) { return h[t](e || {}); } };
 }
 const els = {}, $ = (id) => (els[id] = els[id] || node());
+$("moTlCanvas").getContext = () => fake().ctx;   // sóng âm có bút riêng, không lẫn vào khung xem trước
 const db = {};
 const nhan = [];   // bản thu máy chủ đã nhận
 let answer = true, asked = 0, hold = null, force = null;
@@ -48,7 +49,8 @@ async function fetchFake(url, o) {
   return res(200, { project: db[id] });
 }
 let frames = [];   // khung hình đang chờ của requestAnimationFrame
-const window = { confirm() { asked++; return answer; }, addEventListener() {}, requestAnimationFrame(f) { frames.push(f); } };
+const window = { confirm() { asked++; return answer; }, addEventListener() {}, requestAnimationFrame(f) { frames.push(f); },
+  getComputedStyle: () => ({ getPropertyValue: () => "#111" }) };
 const nextFrame = (ms) => { const f = frames; frames = []; f.forEach((g) => g(ms)); };
 const ctx = { window, performance, fetch: fetchFake, setTimeout, clearTimeout,
   document: { getElementById: $, createElement: node, addEventListener() {}, fonts: { load: async () => [{}] } } };
@@ -63,7 +65,8 @@ const status = () => $("moStatus").textContent;
   const r = {};
   // Micro và loa giả: thay 2 module chạm phần cứng, giữ thật mọi phần còn lại.
   let giong = null, loi_nhac = [], tieng = [];
-  const ghi = { load: async () => ({ sampleRate: 48000, getChannelData: () => giong }), setParts: async (l) => { tieng = l; }, start: () => null, stop() {} };
+  const ghi = { load: async () => ({ sampleRate: 48000, getChannelData: () => giong }), setParts: async (l) => { if (hong_tieng) throw new Error("tải hỏng"); tieng = l; }, start: () => null, stop() {}, info: () => null, reset() { r.dung_tieng = true; } };
+  let hong_tieng = false;
   cfg.files.forEach((f) => {
     if (f.endsWith("mo_page.js")) {
       ctx.window.MotionVoice.create = () => ghi;
@@ -149,20 +152,46 @@ const status = () => $("moStatus").textContent;
   ctx.fetch = luu; giong = doc([0.75]);
   $("moRetry").fire("click"); await wait();
   r.gui_lai = [status().startsWith("Đã lưu giọng"), $("moRetry").hidden, db.p4.segments.map((s) => s.take)];
+  // Bỏ lượt vừa thu → có lại giọng cũ; thu lại rồi kéo ranh giới 2 cảnh, bỏ lần kéo, lưu.
+  const nutUndo = () => [$("moUndo").hidden, $("moUndo").textContent];
+  r.nut_bo_luot = nutUndo();
+  $("moUndo").fire("click"); await wait();
+  r.bo_luot = [$("moUndo").hidden, status()]; await $("moSave").fire("click"); await wait(); r.bo_luot.push(db.p4.segments.map((s) => s.take));
+  giong = doc([1, 0.75]); $("moRecord").fire("click"); await wait();
+  const goc = JSON.stringify(db.p4.segments), pps = parseFloat($("moTlWide").style.width) / Number($("moSeek").max), x = db.p4.segments[0].out - db.p4.segments[0].in;
+  const chuot = (t, s) => $("moTlCanvas").fire(t, { offsetX: s * pps - $("moTlScroll").scrollLeft, button: 0, pointerId: 1 });
+  chuot("pointerdown", x); chuot("pointermove", x - 0.3); chuot("pointerup", x - 0.3); await wait();
+  const [a1, b1] = [$("moSeek").value, status()];
+  $("moPlay").fire("click"); nextFrame(0); const tu1 = Number($("moSeek").value); $("moPlay").fire("click"); frames = [];
+  await $("moSave").fire("click"); await wait();
+  const s4 = db.p4.segments;
+  r.keo_ranh_gioi = [Math.abs(x - 0.3 + 0.01 - a1) < 0.01, b1, Math.abs(a1 - 1.01 - tu1) < 0.02, Math.abs(s4[0].out - s4[1].in) < 1e-9, Math.abs(JSON.parse(goc)[0].out - s4[0].out - 0.3) < 0.01, nutUndo()[1]];
+  $("moUndo").fire("click"); await $("moSave").fire("click"); await wait();
+  r.bo_lan_keo = [JSON.stringify(db.p4.segments) === goc, nutUndo()[1]];
+  chuot("pointerdown", 0.6); chuot("pointerup", 0.6); r.bam_song_am = $("moSeek").value;
   type("moScript", "- mèo con ngủ say\n**chó con chạy**\n> thêm"); await cho();
   r.sua_loi = canh();
   $("moFile").files = [{ name: "Ghi âm.M4A" }]; giong = doc([1, 0.75, 0.5]);
   $("moFile").fire("change"); await wait();
   r.nap_file = [canh(), nhan[nhan.length - 1][1], loi_nhac.length];
+  const nutDay = $("moScenes").kids.map((c) => c.kids[c.kids.length - 1].kids.length);
+  giong = doc([0.75, 0.5]); $("moScenes").kids[1].kids.slice(-1)[0].kids[2].fire("click"); await wait();
+  r.thu_tu_day = [nutDay, loi_nhac.map((p) => p.text), db.p4.segments.map((s) => s.take.slice(0, -4)).map((t, _, l) => l.indexOf(t + "") && t === l[1])];
   giong = Float32Array.from({ length: 48000 }, () => 0);
   nut(0).fire("click"); await wait();
-  r.thu_im_lang = [status().includes("không nghe thấy giọng"), canh(), $("moRetry").hidden];
+  r.thu_im_lang = [status().includes("không nghe thấy giọng"), canh(), $("moRetry").hidden, $("moUndo").hidden];
 
   // Xuất MP4: hỏi khi còn cảnh câm, chạy, hủy, lỗi.
   let xin = null;
-  ctx.window.MotionExport.run = async (o) => { xin = o; o.onProgress(0.5, "Đang vẽ hình"); return { url: "/v.mp4", name: "v.mp4", path: "C:/v.mp4", duration_sec: 61 }; };
+  $("moSubs").checked = true; $("moSubs").fire("input"); await cho();
+  ctx.window.MotionExport.run = async (o) => { xin = o; o.onProgress(0.5, "Đang vẽ hình"); return { url: "/v.mp4", srt_url: "/v.srt", name: "v.mp4", path: "C:/v.mp4", duration_sec: 61 }; };
   await $("moExport").fire("click"); await wait();
   r.xuat = [status().slice(0, 17), $("moLink").href, $("moDownload").download, $("moPath").textContent, $("moDone").hidden, $("moExporting").hidden, xin.parts.length > 0, xin.id];
+  r.xuat_phu_de = [db.p4.subs, xin.srt.split("\n")[2], xin.model.subs.length, $("moSrt").href, $("moSrt").download, $("moSrt").hidden];
+  $("moSubs").checked = false; $("moSubs").fire("input"); await cho();
+  await $("moExport").fire("click"); await wait(); r.xuat_tat_phu_de = [xin.model.subs, xin.srt.length > 20, db.p4.subs];
+  hong_tieng = true; xin = null; const kb = $("moScript").value; type("moScript", kb.split("\n").reverse().join("\n")); await cho();
+  await $("moExport").fire("click"); await wait(); r.xuat_khi_hong_tieng = [status().includes("chưa nạp được giọng"), xin === null]; hong_tieng = false;
   type("moScript", "**chưa thu cảnh này**"); await cho(); answer = false; asked = 0; xin = null;
   await $("moExport").fire("click"); await wait(); answer = true;
   r.xuat_canh_cam = [asked, xin === null, $("moExport").disabled];
@@ -178,6 +207,10 @@ const status = () => $("moStatus").textContent;
   ctx.window.MotionExport.run = async (o) => { $("moExportCancel").fire("click"); if (o.signal.cancelled) throw new Error("Đã hủy xuất video"); };
   await $("moExport").fire("click"); await wait();
   r.xuat_huy = [status(), $("moDone").hidden, $("moExporting").hidden];
+  // Tiếng của máy không chạy: sau 2 giây phải dừng và báo, không đứng im.
+  $("moPlay").fire("click"); $("moPlay").fire("click"); frames = []; ghi.start = (t) => () => t;
+  $("moPlay").fire("click"); nextFrame(0); nextFrame(1500); const dang = $("moPlay").textContent; nextFrame(2100);
+  r.ket_tieng = [dang, $("moPlay").textContent, status().includes("Bấm Phát lại"), r.dung_tieng, frames.length]; delete r.dung_tieng;
   fs.writeFileSync(out, JSON.stringify(r));
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
@@ -209,15 +242,25 @@ MONG_DOI = {
     "nap_file_khong_mat_ban_cu": False,
     "dang_thu_khi_dang_phat": ["▶ Phát", True, "0"],
     "gui_lai": [True, True, ["t1.wav", "t2.wav"]],
+    "nut_bo_luot": [False, "↩ Bỏ lượt vừa thu"],
+    "bo_luot": [True, "Có thay đổi chưa lưu", ["t1.wav", "t1.wav"]],
+    "keo_ranh_gioi": [True, "Có thay đổi chưa lưu", True, True, True, "↩ Bỏ lần kéo mốc"],
+    "bo_lan_keo": [True, "↩ Bỏ lượt vừa thu"],
+    "bam_song_am": "0.6",
+    "thu_tu_day": [[2, 3, 2], ["chó con chạy", "thêm"], [False, True, True]],
+    "xuat_phu_de": [True, "mèo con ngủ say", 3, "/v.srt", "v.srt", False],
+    "xuat_tat_phu_de": [None, True, False],
     "sua_loi": ["⚠ Lời", "✓ Đã ", "Chưa "],
-    "nap_file": [["✓ Đã ", "✓ Đã ", "✓ Đã "], "ext=M4A", 1],
-    "thu_im_lang": [True, ["✓ Đã ", "✓ Đã ", "✓ Đã "], True],
+    "nap_file": [["✓ Đã ", "✓ Đã ", "✓ Đã "], "ext=M4A", 2],
+    "thu_im_lang": [True, ["✓ Đã ", "✓ Đã ", "✓ Đã "], True, True],
+    "xuat_khi_hong_tieng": [True, True],
     "xuat": ["Đã xuất video 1:0", "/v.mp4", "v.mp4", "C:/v.mp4", False, True, True, "p4"],
     "xuat_canh_cam": [1, True, False],
     "dang_xuat": [False, True, True, True, True, True],
     "luu_khi_xuat": "**viết tiếp lúc xuất**",
     "thu_khi_xuat": True,
     "xuat_xong_con_sua": [True, False],
+    "ket_tieng": ["⏸ Dừng", "▶ Phát", True, True, 0],
     "xuat_huy": ["Lỗi: Đã hủy xuất video", True, True],
     "luu_kieu_hinh": ["vo", "9:16"],
     "du_an_rong": [True, "0:00 / 0:00", "bang"],
