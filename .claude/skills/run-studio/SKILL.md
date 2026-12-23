@@ -8,6 +8,7 @@ description: Khởi chạy server AI Voice Studio ở port thử 8799, gọi cá
 Chạy 1 lệnh từ gốc repo (tool PowerShell). Script **luôn dùng port 8799**, không bao giờ 8765: đó là instance người dùng đang dùng, và `chay_voice_studio.bat` kill mọi process khớp 8765.
 ```
 .venv\Scripts\python.exe scripts\smoke_studio.py          # health, UI, profiles, upload→polish→tải, 404
+.venv\Scripts\python.exe scripts\smoke_studio.py --edge   # thêm mở video.html bằng Edge chạy ẩn (đổi static/motion, video.html)
 .venv\Scripts\python.exe scripts\smoke_studio.py --tts    # thêm edge-tts (cần mạng) + Gemini (cần key)
 .venv\Scripts\python.exe scripts\smoke_studio.py --keep   # giữ server cho người dùng mở UI xem bằng mắt
 ```

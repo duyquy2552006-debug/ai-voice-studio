@@ -9,7 +9,7 @@ Mỗi mục ghi: tên · GĐ/ngày · thước đo (⭐ Hình/Giọng) · cách 
 - Chấm ⭐ Hình và ⭐ Giọng (1–5) + 1 dòng ghi chú → báo Claude. Mục tiêu: ≤ 30 phút, Hình + Giọng ≥ 4/5.
 
 ## B. Mục cần mắt/tai bạn
-(chưa có — GĐ1b là mục đầu tiên: dán kịch bản mẫu, xem 6 loại cảnh chạy, chấm Hình)
+1. **Hình chuyển động** · GĐ1b, 23/12 · ⭐ Hình. Mở `chay_voice_studio.bat`, vào `http://127.0.0.1:8765/video.html` → «Dùng kịch bản mẫu» → ▶ Phát. Đổi thử «Bảng phấn»/«Vở ô ly» và Ngang/Dọc. Báo: chấm Hình 1–5, thích kiểu nào hơn, cảnh nào xấu.
 
 ## C. Thử khi dùng thật
 (chưa có)

@@ -6,18 +6,26 @@
   <title>AI Voice Studio v2.1 — Video kiến thức</title>
   <link rel="stylesheet" href="styles.css" />
   <style>
+    @font-face { font-family: "Be Vietnam Pro"; font-weight: 600; src: url("fonts/BeVietnamPro-SemiBold.ttf"); }
+    @font-face { font-family: "Be Vietnam Pro"; font-weight: 800; src: url("fonts/BeVietnamPro-ExtraBold.ttf"); }
     .mo-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-    .mo-grid .card + .card { margin-top: 0; }
+    .mo-side { display: grid; gap: 16px; }
+    .mo-side .card { margin-top: 0; min-width: 0; }
+    #moCanvas { display: block; max-width: 100%; max-height: 62vh; margin: 0 auto; border-radius: var(--radius-sm); }
+    .mo-player { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+    #moSeek { flex: 1 1 auto; min-width: 0; }
+    #moPlay { min-width: 84px; }
     .mo-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
     .mo-bar select, .mo-bar input, #moScript {
       background: var(--input-bg); color: var(--text); border: 1px solid var(--border);
       border-radius: var(--radius-sm); padding: 8px 10px; font: inherit;
     }
     #moTitle { flex: 1 1 220px; min-width: 0; }
-    #moProject, #moAspect { width: auto; max-width: 260px; }
+    #moProject, #moAspect, #moTheme { width: auto; max-width: 260px; }
     #moScript { width: 100%; min-height: 60vh; resize: vertical; line-height: 1.6; }
     .mo-scene { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 10px; }
-    .mo-scene-head { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
+    .mo-scene-head { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+    .mo-scene-head:hover { color: var(--primary); }
     .mo-time, .mo-say { color: var(--text-muted); font-weight: 400; }
     .mo-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
     .mo-beat { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
@@ -35,7 +43,7 @@
         <div class="brand-icon">🎬</div>
         <div>
           <h1>Video kiến thức</h1>
-          <p>Gõ kịch bản, máy tự chia cảnh và ước tính thời lượng</p>
+          <p>Gõ kịch bản, xem ngay hình chuyển động</p>
         </div>
       </div>
       <div class="topbar-actions">
@@ -52,6 +60,7 @@
         <option value="16:9">Ngang 16:9 (YouTube)</option>
         <option value="9:16">Dọc 9:16 (Shorts)</option>
       </select>
+      <select id="moTheme" aria-label="Kiểu hình"></select>
       <button id="moSave" class="btn btn-primary btn-sm" type="button">Lưu (Ctrl+S)</button>
     </div>
 
@@ -69,6 +78,15 @@
         </details>
       </section>
 
+      <div class="mo-side">
+      <section class="card">
+        <canvas id="moCanvas" width="1920" height="1080" role="img" aria-label="Xem trước video"></canvas>
+        <div class="mo-player">
+          <button id="moPlay" class="btn btn-primary btn-sm" type="button">▶ Phát</button>
+          <input id="moSeek" type="range" min="0" max="0" step="0.01" value="0" aria-label="Kéo thời gian" />
+          <span id="moClock" class="mo-time">0:00 / 0:00</span>
+        </div>
+      </section>
       <section class="card">
         <div class="card-header">
           <h2 class="card-title">Cảnh</h2>
@@ -77,9 +95,14 @@
         <div id="moWarnings"></div>
         <div id="moScenes"></div>
       </section>
+      </div>
     </div>
   </div>
   <script src="motion/mo_core.js"></script>
+  <script src="motion/mo_draw.js"></script>
+  <script src="motion/mo_kinetic.js"></script>
+  <script src="motion/mo_scenes.js"></script>
+  <script src="motion/mo_player.js"></script>
   <script src="motion/mo_page.js"></script>
 </body>
 </html>

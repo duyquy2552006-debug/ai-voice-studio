@@ -66,8 +66,8 @@ JS_CASES: list[tuple[str, str, Any]] = [
      ".concat([300,301].map(n=>M.parseScript('**a**\\n'.repeat(n)).warnings.length))", [0, 1, 0, 1]),
     ("gioi han trung server", "[M.LIMITS.scenes,M.LIMITS.beats]", [motion_store.MAX_SCENES, motion_store.MAX_BEATS]),
     ("so: khong co so", "stat('nhiều')", [None, 0, "", ""]),
-    ("hien so kieu Viet", "[M.formatNumberVi(1200.5,1),M.formatNumberVi(75,0),M.formatNumberVi(-1234567,0)]",
-     ["1.200,5", "75", "-1.234.567"]),
+    ("hien so dung kieu da go", "[[1100.5,'1.200,5đ'],[2019,'2024'],[3.4,'3.5x'],[-1234567,'-9.999.999'],[-0.2,'-5'],[1999,'$1,234,567']].map(([n,v])=>M.formatLike(n,{value:v,...M.parseStatValue(v)}))",
+     ["1.100,5đ", "2019", "3.4x", "-1.234.567", "0", "$1,999"]),
     ("am tiet", "['Xin chào các bạn','75%','API','','**chữ** chốt','chào'.normalize('NFD')].map(M.countSyllables)",
      [4, 5, 3, 0, 2, 1]),
     ("gio uoc tinh", "(t=>[t.total,t.scenes.map(s=>[s.start,s.dur])])(M.estimateTiming("
