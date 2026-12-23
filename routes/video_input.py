@@ -34,17 +34,18 @@ def video_to_wav(src: Path, dest: Path) -> None:
 
 
 def gemini_clip(src: Path, tmp_dir: Path) -> Path:
-    """File dài hơn 30 s → clip 30 s đầu đã khử ồn + cắt lặng trong tmp_dir; ngắn hơn → trả nguyên src."""
+    """File dài hơn 30 s → clip 30 s đầu đã khử ồn + cắt lặng trong tmp_dir; ngắn hơn → trả nguyên src.
+
+    30 s đầu im lặng (vd video mở bằng màn tiêu đề) → cắt lặng ra rỗng → lấy lại 30 s đầu nguyên bản, Gemini vẫn được nghe.
+    """
     if dsp.probe_audio_info(src)["duration_sec"] <= GEMINI_CLIP_SEC:
         return src
     clip = tmp_dir / "gemini_clip.wav"
-    dsp.master_multi_samples(
-        [{"file_path": str(src), "start_sec": 0.0, "end_sec": GEMINI_CLIP_SEC}],
-        clip,
-        trim_silence=True,
-        denoise=True,
-        normalize_lufs=False,
-    )
+    part = [{"file_path": str(src), "start_sec": 0.0, "end_sec": GEMINI_CLIP_SEC}]
+    try:
+        dsp.master_multi_samples(part, clip, trim_silence=True, denoise=True, normalize_lufs=False)
+    except ValueError:
+        dsp.master_multi_samples(part, clip, trim_silence=False, denoise=False, normalize_lufs=False)
     return clip
 
 

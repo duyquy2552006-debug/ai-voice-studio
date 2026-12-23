@@ -1733,7 +1733,8 @@
     drawer.addEventListener("drop", function (e) {
       if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         const file = e.dataTransfer.files[0];
-        if (/^(audio|video)\//.test(file.type) || /\.(wav|mp3|m4a|ogg|flac|mp4|mov|webm|mkv|m4v|avi)$/i.test(file.name)) {
+        // Video: chỉ 6 đuôi server xử lý (routes/video_input.VIDEO_EXTS), không nhận mọi video/* (.ts, .flv… đi nhầm đường tiếng).
+        if (/^audio\//.test(file.type) || /\.(wav|mp3|m4a|ogg|flac|mp4|mov|webm|mkv|m4v|avi)$/i.test(file.name)) {
           e.preventDefault();
           state.chatAttachedFile = file;
           sendChatMessage("Phân tích file giọng mẫu này", false);

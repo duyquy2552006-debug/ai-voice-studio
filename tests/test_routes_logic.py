@@ -284,6 +284,23 @@ def test_chat_gui_clip_gemini() -> None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_clip_gemini_dau_im_lang() -> None:
+    """30 s đầu im lặng (màn tiêu đề) → cắt lặng ra rỗng → vẫn có clip 30 s nguyên bản, không bỏ Gemini."""
+    tmp = Path(tempfile.mkdtemp(prefix="vs_clip_lang_"))
+    try:
+        src = tmp / "im_lang.wav"
+        with wave.open(str(src), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(24000)
+            wf.writeframes(b"\x00\x00" * 24000 * 40)
+        clip = video_input.gemini_clip(src, tmp)
+        dur = polish.dsp.probe_audio_info(clip)["duration_sec"]
+        assert clip != src and 29.0 <= dur <= 30.5, (clip, dur)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main() -> None:
     test_tu_khoa_khop_nguyen_cum()
     test_doc_thu_khong_doi_thong_so()
@@ -295,6 +312,7 @@ def main() -> None:
     test_tu_dien_truyen_vao_tts()
     test_upload_video()
     test_chat_gui_clip_gemini()
+    test_clip_gemini_dau_im_lang()
     print("ALL TESTS PASSED")
 
 
