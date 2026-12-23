@@ -3,7 +3,7 @@
   "displayName": "AI Voice Studio — Khung Chat & Đạo Diễn Giọng",
   "description": "Khung Chat Đạo Diễn Giọng + Studio thiết kế giọng nói tiếng Việt 0đ (Gemini Pro, Claude Pro, Rubberband DSP, Colab T4) ngay trong VS Code.",
   "publisher": "local-studio",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -42,6 +42,11 @@
         "icon": "$(layout)"
       },
       {
+        "command": "aiVoiceStudio.openVideo",
+        "title": "AI Voice Studio: Mở Phòng Video (cửa sổ Edge)",
+        "icon": "$(device-camera-video)"
+      },
+      {
         "command": "aiVoiceStudio.restartServer",
         "title": "AI Voice Studio: Khởi Động Lại Máy Chủ DSP",
         "icon": "$(refresh)"
@@ -61,6 +66,11 @@
       "view/title": [
         {
           "command": "aiVoiceStudio.openStudio",
+          "when": "view == aiVoiceStudio.chatView",
+          "group": "navigation"
+        },
+        {
+          "command": "aiVoiceStudio.openVideo",
           "when": "view == aiVoiceStudio.chatView",
           "group": "navigation"
         },

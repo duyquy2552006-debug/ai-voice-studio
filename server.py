@@ -19,7 +19,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="AI Voice Studio (Standalone + VS Code Chat)", version="2.1.0", lifespan=lifespan)
+app = FastAPI(title="AI Voice Studio (Standalone + VS Code Chat)", version="3.0.0", lifespan=lifespan)
 app.add_middleware(LocalOnlyMiddleware)  # no CORS: the UI and the VS Code iframe are same-origin
 app.include_router(system.router)
 app.include_router(synthesize.router)

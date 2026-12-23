@@ -284,7 +284,7 @@ function triggerProPopout(target) {
     (res) => res.resume()
   );
   req.on("error", () => {
-    const urls = { gemini: "https://gemini.google.com/", claude: "https://claude.ai/" };
+    const urls = { gemini: "https://gemini.google.com/", claude: "https://claude.ai/", video: `${BASE_URL}/video.html` };
     vscode.env.openExternal(vscode.Uri.parse(urls[target] || "https://gemini.google.com/"));
   });
   req.write(JSON.stringify({ target }));
@@ -352,6 +352,13 @@ function activate(context) {
     })
   );
 
+  // Phòng video cần micro, VS Code chặn micro trong khung của nó → mở cửa sổ Edge riêng.
+  context.subscriptions.push(
+    vscode.commands.registerCommand("aiVoiceStudio.openVideo", async () => {
+      await ensureServerRunning();
+      triggerProPopout("video");
+    })
+  );
   context.subscriptions.push(
     vscode.commands.registerCommand("aiVoiceStudio.openGeminiApp", () => triggerProPopout("gemini"))
   );

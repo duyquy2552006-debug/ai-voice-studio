@@ -93,6 +93,6 @@ if errorlevel 1 (
 powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object { $_.CommandLine -like '*server:app*8765*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1
 
 echo [AI Voice Studio] Dang khoi dong tai http://127.0.0.1:8765 ...
-start "" cmd /c "timeout /t 2 /nobreak >nul && start http://127.0.0.1:8765"
+start "" cmd /c "timeout /t 2 /nobreak >nul && start http://127.0.0.1:8765/video.html"
 "%VENV_PY%" -m uvicorn server:app --host 127.0.0.1 --port 8765
 pause

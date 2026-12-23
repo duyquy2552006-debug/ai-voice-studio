@@ -1,4 +1,4 @@
-"""End-to-end automated verification for AI Voice Studio v2.1."""
+"""End-to-end automated verification for AI Voice Studio v3.0."""
 
 from __future__ import annotations
 
@@ -250,6 +250,10 @@ def test_frontend_and_vsix_integrity() -> None:
     short_version = "v" + ".".join(src_version.split(".")[:2])
     title = re.search(r"<title>(.*?)</title>", html_text).group(1)
     assert short_version in title, f"{short_version} missing from <title>: {title}"
+    for name, want in (("static/video.html", short_version), ("AGENTS.md", f"({short_version})"), ("server.py", f'version="{src_version}"')):
+        assert want in (ROOT_DIR / name).read_text(encoding="utf-8"), f"{name} chua doi sang {want}"
+    for name in ("chay_voice_studio.bat", "chay_voice_studio.sh"):
+        assert "8765/video.html" in (ROOT_DIR / name).read_text(encoding="utf-8"), f"{name} phai mo phong video"
 
     vsix_path = ROOT_DIR / "ai-voice-studio-vscode.vsix"
     assert vsix_path.exists()
@@ -259,7 +263,7 @@ def test_frontend_and_vsix_integrity() -> None:
         assert "extension/package.json" in names
         assert "extension/extension.js" in names
         pkg = json.loads(zf.read("extension/package.json").decode("utf-8"))
-        assert pkg["version"] == "2.1.0"
+        assert pkg["version"] == "3.0.0"
 
     js_runtime = _find_js_runtime()
     if js_runtime:

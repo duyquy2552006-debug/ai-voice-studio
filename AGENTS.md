@@ -1,4 +1,4 @@
-# AGENTS.md — AI Voice Studio (v2.1)
+# AGENTS.md — AI Voice Studio (v3.0)
 
 ## Kiến trúc lõi
 - `server.py` (~40 dòng): dựng app FastAPI, `include_router`, gắn `routes/guard.py` (chặn trang web lạ), mount `/media/uploads` + `/media/outputs` + `/` (static mount sau cùng). Endpoint nằm trong `routes/`, mỗi file dưới 300 dòng, decorator ghi đủ URL (grep `"/api/..."` sẽ ra đúng file): `system.py` (health, cleanup, auto-dsp, profiles, abbreviations, open-pro-window) · `synthesize.py` (`/api/synthesize`, `/api/gemini/design-voice`) · `polish.py` (upload, analyze, polish, polish-batch, master-samples, export-colab) · `chat.py` (`/api/chat/*`). Hàm dùng chung: `common.py` (đường dẫn, profiles, chat config, `_synth_payload`) · `voice_dna.py` (Voice DNA + lệnh chỉnh giọng, hàm thuần) · `abbr_store.py` (từ điển viết tắt riêng → `abbreviations` của `vi_text`) · `video_input.py` (upload video → wav, clip 30s gửi Gemini). Bảng route và tên chưa định nghĩa được `test_server_structure` kiểm.
@@ -6,7 +6,8 @@
 - `tts_engine.py`: Dual TTS engine (`edge-tts` 0đ + `gemini-3.8-flash-tts` qua REST `POST /v1beta/interactions`), Voice Design/Remix (`POST /v1beta/voices`).
 - `vi_text.py`: Tách câu tiếng Việt thông minh (`split_vietnamese_chunks`), lọc thẻ cho `edge-tts` (`prepare_text_for_edge_tts`), chuẩn hóa chữ thường giữ dấu cho `F5-TTS ViVoice` (`prepare_chunks_for_f5_vivoice`).
 - `colab_gen.py`: Tạo notebook Colab T4 (`hynt/F5-TTS-Vietnamese-ViVoice`) có tự tách câu chữ thường + ghép WAV mượt.
-- `static/`: Giao diện Web 4 Tab + Khung Chat (`index.html`, `presets.js`, `app.js`, `styles.css`).
+- **Phòng video** (`/video.html`, trang mở đầu của app) = `static/video.html` + `static/motion/`: `mo_core.js` (đọc kịch bản, giờ ước tính) · `mo_draw.js`, `mo_scenes.js`, `mo_kinetic.js` (vẽ; xem trước và xuất dùng chung `renderFrame`) · `mo_record.js`, `mo_align.js`, `mo_voice.js` (thu, chia nhịp, phát) · `mo_timeline.js` (sóng âm, kéo mốc) · `mo_subs.js` (phụ đề) · `mo_export.js` (WebCodecs) · `mo_page.js` (nối các phần). Máy chủ: `routes/motion*.py`; dữ liệu `workspace_data/motion/<id>/`.
+- **Phòng giọng** (`/`) = `static/index.html`, `presets.js`, `app.js`, `styles.css`: 4 Tab + Khung Chat.
 - `vscode-voice-studio/` & `scripts/build_vsix.py`: Extension VS Code (`ai-voice-studio-vscode.vsix`).
 
 ## Ranh giới bất biến (Invariants)
@@ -52,10 +53,10 @@
   - `pr.py xong [N]`: PR phải đang mở → về nhánh PR, push bản sửa sau review → kế hoạch có `PR: #N` thì ghi `Xong #N` → chờ CI xanh → merge squash đúng HEAD, xóa nhánh → `main` + `pull --ff-only`. Dùng được cho PR của Gemini.
 - **Deny rule** (`.claude/settings.json`): chặn các dạng thường gặp của `push --force`/`-f`, `reset --hard`, `git clean` (kể cả cờ đặt sau, `git -C`), và mọi lệnh shell/Read nhắc tới `chat_config.json`. Đây là lưới an toàn khớp theo mẫu, không phải rào tuyệt đối: dù rule không bắt được thì vẫn **không** làm các việc đó. Ngoài ra không `checkout -- <file>` hay xóa nhánh chưa merge khi chưa hỏi; không đọc/in API key bằng script.
 - **Definition of Done:** `/kiem-tra` đạt; task đổi hành vi ở `server.py`/`routes/`/`dsp.py`/`tts_engine.py`/`static/` thêm `/verify`. Test đỏ → sửa, hoặc báo nguyên văn lỗi; không được báo "xong".
-- **Phiên bản:** `2.1.0` hard-code ở `vscode-voice-studio/package.json` và assert trong `tests/test_studio_e2e.py`; `<title>` của `static/index.html` phải chứa `v2.1` (test tự kiểm) — bump phải sửa đồng bộ cả ba + tiêu đề file này.
+- **Phiên bản:** `3.0.0` hard-code ở `vscode-voice-studio/package.json` và assert trong `tests/test_studio_e2e.py`; `<title>` của `static/index.html` + `video.html`, `version` trong `server.py` và tiêu đề file này phải cùng bản (test tự kiểm).
 - **Artifact không commit:** `*.vsix`, `vscode-voice-studio/studio_root.json` (do `build_vsix.py` sinh, chứa đường dẫn máy).
 - **Báo cáo cuối task (tiếng Việt):** đã đổi gì (link file) · lệnh kiểm chứng đã chạy + output thật · việc còn lại/rủi ro.
-- **Video kiến thức (v3.0, đang làm):** spec dài ở `docs/specs/video_kien_thuc.md` (kế hoạch `docs/plans/` vẫn ≤ 60 dòng, trỏ tới spec).
+- **Video kiến thức (v3.0):** spec dài ở `docs/specs/video_kien_thuc.md` (kế hoạch `docs/plans/` vẫn ≤ 60 dòng, trỏ tới spec).
 - **Thước đo & lịch thử:** `docs/PRODUCT.md` (⭐ Hình/Giọng, phút/video, 0đ) · `docs/BUOI_THU.md` (quá 5 mục chưa thử → không làm tính năng mới) · `docs/DECISIONS.md` (quyết định đã chốt, không làm ngược khi chưa hỏi).
 - **File code mới ≤ 400 dòng** (tách trước khi vượt). Lên kế hoạch theo skill `len-ke-hoach`; nhờ Gemini phản biện (chỉ đọc) bằng `scripts/hoi_gemini.py`.
 - **Agent phụ:** `lam-gd` (code 1 GĐ trong worktree), `soat-loi` (soát diff rủi ro cao, chỉ đọc); cổng chung vẫn `/kiem-tra`.

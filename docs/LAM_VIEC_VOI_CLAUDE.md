@@ -96,7 +96,7 @@ Trong [docs/plans/](plans/), bảng tổng hợp ở [docs/plans/README.md](plan
 ```
 gh repo clone duyquy2552006-debug/ai-voice-studio
 cd ai-voice-studio
-chay_voice_studio.bat            (tự dựng .venv)
+chay_voice_studio.bat            (tự dựng .venv, mở phòng video; phòng giọng ở nút góc trên)
 dong_goi_usb_ffmpeg.bat          (nếu máy chưa có FFmpeg)
 ```
 Sau đó nhập lại API key Gemini trong ⚙️ Khung Chat. Key không đồng bộ qua Git, và đó là chủ ý.
