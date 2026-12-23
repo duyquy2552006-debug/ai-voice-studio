@@ -1,6 +1,6 @@
 # Video kiến thức GĐ7 — Nhờ AI chia cảnh (0đ)
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/video-gd7 · PR: # · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
+Nhánh: feat/video-gd7 · PR: #27 · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
 - 2026-12-24: code + test xong; thêm: `/kiem-tra` chạy các file test song song · Bước tiếp: soát, merge
