@@ -16,10 +16,12 @@
 
   // Mốc bắt đầu của mọi nhịp → [{i: cảnh, j: nhịp, t: giây, drag: kéo được, weak: máy chưa chắc}]
   function marksOf(timing) {
-    const out = [];
+    const out = [], uses = new Map();   // cảnh trùng lời dùng chung 1 đoạn thu: kéo ranh giới sẽ đổi cả cảnh kia nên không cho
+    timing.scenes.forEach((sc) => { if (sc.voice) uses.set(sc.voice.seg, (uses.get(sc.voice.seg) || 0) + 1); });
+    const own = (v) => !!v && uses.get(v.seg) === 1;
     timing.scenes.forEach((sc, i) => {
-      const v = sc.voice;
-      out.push({ i, j: 0, t: sc.start, drag: i > 0 && joined(timing.scenes[i - 1].voice, v), weak: !!v && v.weak.includes(0) });
+      const v = sc.voice, prev = i ? timing.scenes[i - 1].voice : null;
+      out.push({ i, j: 0, t: sc.start, drag: own(prev) && own(v) && joined(prev, v), weak: !!v && v.weak.includes(0) });
       if (v) sc.beats.forEach((b, j) => { if (j) out.push({ i, j, t: b.start, drag: true, weak: v.weak.includes(j) }); });
     });
     return out;
@@ -46,16 +48,17 @@
   }
 
   // Dời mốc m tới giây t (t = m.t: chỉ xác nhận mốc đã đúng) → danh sách đoạn thu mới, không sửa danh sách cũ.
+  // Chỉ gỡ cảnh báo của đúng nhịp đó: nhịp bên cạnh chưa ai nghe lại.
   function move(segments, timing, m, t) {
     const v = timing.scenes[m.i].voice, prev = m.i ? timing.scenes[m.i - 1].voice : null, d = t - m.t;
-    const calm = (seg, ...ks) => (seg.weak || []).filter((k) => !ks.includes(k));
+    const weak = (v.seg.weak || []).filter((k) => k !== m.j);
     let next, left = null;
     if (m.j) {
-      next = { ...v.seg, beats: v.seg.beats.map((b, k) => (k === m.j ? r3(b + d) : b)), weak: calm(v.seg, m.j - 1, m.j) };
+      next = { ...v.seg, beats: v.seg.beats.map((b, k) => (k === m.j ? r3(b + d) : b)), weak };
     } else {
       const from = r3(v.seg.in + d);
-      next = { ...v.seg, in: from, beats: v.seg.beats.map((b, k) => (k ? r3(b - d) : b)), weak: calm(v.seg, 0) };
-      if (joined(prev, v)) left = { ...prev.seg, out: from, weak: calm(prev.seg, prev.seg.beats.length - 1) };
+      next = { ...v.seg, in: from, beats: v.seg.beats.map((b, k) => (k ? r3(b - d) : b)), weak };
+      if (m.drag) left = { ...prev.seg, out: from };
     }
     return segments.map((s) => (s === v.seg ? next : left && s === prev.seg ? left : s));
   }

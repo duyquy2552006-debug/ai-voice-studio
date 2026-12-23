@@ -255,6 +255,7 @@
     const { body, ext, from, scenes } = pending;
     setStatus("Đang làm sạch giọng…");
     const { take } = await api("POST", "/" + current.id + "/take?ext=" + encodeURIComponent(ext), null, body);
+    history = [];   // máy chủ vừa dọn lượt thừa: bản thu của lần hoàn tác cũ có thể không còn
     const sound = await voice.load(take);
     pending = null;
     render();
@@ -276,6 +277,7 @@
       if ($("moCanvas").dataset.font !== "ok") throw new Error("font chữ chưa nạp xong. Đợi vài giây rồi thử lại.");
       await saveNow();
       await soundReady;   // chưa nạp xong tiếng thì phụ đề chưa đúng giờ
+      if (!soundKey) throw new Error("chưa nạp được giọng đã thu nên phụ đề sẽ lệch. Thử xuất lại.");
       const silent = model.timing.scenes.filter((s) => !s.voice).length;
       if (silent && !window.confirm("Còn " + silent + " cảnh chưa thu giọng, video sẽ im lặng ở đó. Vẫn xuất?")) return;
       exporting = { cancelled: false };

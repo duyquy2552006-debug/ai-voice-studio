@@ -6,6 +6,7 @@ import asyncio
 import json
 import math
 import os
+import random
 import shutil
 import struct
 import subprocess
@@ -27,7 +28,7 @@ from routes import motion_export, motion_store  # noqa: E402
 from test_studio_e2e import _find_js_runtime  # noqa: E402
 
 FRAMES = 150  # 5 giây
-T1, T2 = "20260101-000000-aaaaaa.wav", "20260101-000001-bbbbbb.wav"
+T1, T2, T3 = "20260101-000000-aaaaaa.wav", "20260101-000001-bbbbbb.wav", "20260101-000002-cccccc.wav"
 
 
 class _Req:
@@ -57,6 +58,21 @@ def _ban_thu(path: Path, giay: float, bien_do: int) -> None:
         wf.setsampwidth(2)
         wf.setframerate(48000)
         wf.writeframes(b"".join(struct.pack("<h", int(bien_do * math.sin(i * 0.05) * (0.6 + 0.4 * math.sin(i * 0.0007)))) for i in range(n)))
+
+
+def _giong_lam_treo_aac(path: Path) -> None:
+    """Tiếng giả làm bộ nén AAC của FFmpeg 9.1 quay vô tận ở 192k 1 kênh."""
+    r = random.Random(5)
+    f, out = r.uniform(90, 260), bytearray()
+    for n in range(48000 * 6):
+        t = n / 48000
+        e = max(0.0, math.sin(t * 5 + 5)) ** 0.5
+        out += struct.pack("<h", int(e * (5000 * sum(math.sin(2 * math.pi * f * h * t + 0.3 * math.sin(t * 30)) / h for h in range(1, 9)) + r.gauss(0, 300))))
+    with wave.open(str(path), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(48000)
+        wf.writeframes(bytes(out))
 
 
 def _hinh(path: Path, *enc: str) -> bytes:
@@ -115,6 +131,23 @@ def test_xuat() -> None:
                 assert Path(motion_export.get_export(pid, got["name"]).path) == ra
                 ra.unlink()
             assert not list(exports.iterdir()), "khong duoc de lai file tam"
+
+            # Đoạn tiếng từng làm FFmpeg treo; và nếu FFmpeg treo thật thì phải báo lỗi, mở khóa dự án.
+            _giong_lam_treo_aac(takes / T3)
+            goc_run = subprocess.run
+            with patch.object(motion_export.subprocess, "run", lambda *a, **k: goc_run(*a, **{**k, "timeout": min(60, k.get("timeout") or 60)})):
+                _khuc(pid, (tmp / "a.h264").read_bytes(), "f" * 16, 0)
+                Path(finish("f" * 16, parts=[{"take": T3, "in": 0, "out": 5, "gain": 1, "at": 0}])["path"]).unlink()
+
+            def treo(*a: Any, **k: Any) -> Any:
+                if k.get("timeout"):
+                    raise subprocess.TimeoutExpired("ffmpeg", k["timeout"])
+                return goc_run(*a, **k)
+
+            _khuc(pid, (tmp / "a.h264").read_bytes(), "f" * 16, 0)
+            with patch.object(motion_export.subprocess, "run", treo):
+                assert _loi(finish, "f" * 16) == 500
+            assert not motion_export._JOINING and not list(exports.iterdir())
 
             # Phụ đề nằm cạnh video, cùng tên; không gửi thì không có file.
             _khuc(pid, (tmp / "a.h264").read_bytes(), "e" * 16, 0)

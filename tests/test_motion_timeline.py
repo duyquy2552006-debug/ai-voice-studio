@@ -72,6 +72,10 @@ r.keo_canh = [kc[0].out, kc[1].in, kc[0].beats, kc[0].weak, kc[1].weak, tmc.tota
 const xn = T.move(ds, tm, tim(1, 0), tim(1, 0).t);
 r.xac_nhan = [xn[1].weak, xn[1].in, xn[0].weak, A.voiceTiming(canh, xn, {}).total === tm.total];
 
+// Cảnh trùng lời dùng chung 1 đoạn thu: B, B', C → không kéo được ranh giới B'|C.
+r.dung_chung_giong = (() => { const c = [canh[1], canh[1], canh[2]], l = [seg(1, "t1", 0, 2, [0]), seg(2, "t1", 2, 4, [0], [0])];
+  const t = A.voiceTiming(c, l, {}), m = T.marksOf(t)[2], k = T.move(l, t, m, m.t); return [T.marksOf(t).map((x) => x.drag), k[0] === l[0], k[1].weak]; })();
+
 // ---------- tốc độ đọc khác thường ----------
 const bon = kb("> một hai ba bốn năm sáu bảy tám\n**một hai ba bốn năm sáu bảy tám**\n# một hai ba bốn năm sáu bảy tám\n- một hai ba bốn năm sáu bảy tám");
 const dai = (l) => A.oddPace(A.voiceTiming(bon.slice(0, l.length), l.map((d, i) => ({ take: "t", in: i * 20, out: i * 20 + d, gain: 1, key: A.sceneKey(bon[i]), beats: [0], weak: [] })), {}));
@@ -138,9 +142,10 @@ MONG_DOI: dict[str, Any] = {
     "gioi_han": [[0.1, 2.9], [1.6, 3.9], [3.1, 5.9]],
     "hut": [1.45, 1.0, 2.9, 4.65, 1.4],
     "keo_nhip": [[0, 1.2, 3], [2], True, [0, 1.5, 3]],
-    "keo_canh": [5.65, 5.65, [0, 1.5, 3], [1], [], True, [0, 4.65, 6], 2, 2],
+    "keo_canh": [5.65, 5.65, [0, 1.5, 3], [1, 2], [], True, [0, 4.65, 6], 2, 2],
     "keo_canh_giu_nhip": [True, 4.4, 4.4, [0, 0.6, 1.6]],
-    "xac_nhan": [[], 5, [1], True],
+    "xac_nhan": [[], 5, [1, 2], True],
+    "dung_chung_giong": [[False, False, False], True, []],
     "toc_do": [["", "", "", ""], ["", "", "cham", "nhanh"], ["", ""]],
     "ve": [False, 600, True, True, 0, ["1", "2", "3"]],
     "bam_cho_trong": [[2.5], None],

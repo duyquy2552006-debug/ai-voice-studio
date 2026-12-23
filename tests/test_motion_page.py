@@ -65,7 +65,8 @@ const status = () => $("moStatus").textContent;
   const r = {};
   // Micro và loa giả: thay 2 module chạm phần cứng, giữ thật mọi phần còn lại.
   let giong = null, loi_nhac = [], tieng = [];
-  const ghi = { load: async () => ({ sampleRate: 48000, getChannelData: () => giong }), setParts: async (l) => { tieng = l; }, start: () => null, stop() {}, info: () => null };
+  const ghi = { load: async () => ({ sampleRate: 48000, getChannelData: () => giong }), setParts: async (l) => { if (hong_tieng) throw new Error("tải hỏng"); tieng = l; }, start: () => null, stop() {}, info: () => null };
+  let hong_tieng = false;
   cfg.files.forEach((f) => {
     if (f.endsWith("mo_page.js")) {
       ctx.window.MotionVoice.create = () => ghi;
@@ -178,7 +179,7 @@ const status = () => $("moStatus").textContent;
   r.thu_tu_day = [nutDay, loi_nhac.map((p) => p.text), db.p4.segments.map((s) => s.take.slice(0, -4)).map((t, _, l) => l.indexOf(t + "") && t === l[1])];
   giong = Float32Array.from({ length: 48000 }, () => 0);
   nut(0).fire("click"); await wait();
-  r.thu_im_lang = [status().includes("không nghe thấy giọng"), canh(), $("moRetry").hidden];
+  r.thu_im_lang = [status().includes("không nghe thấy giọng"), canh(), $("moRetry").hidden, $("moUndo").hidden];
 
   // Xuất MP4: hỏi khi còn cảnh câm, chạy, hủy, lỗi.
   let xin = null;
@@ -189,6 +190,8 @@ const status = () => $("moStatus").textContent;
   r.xuat_phu_de = [db.p4.subs, xin.srt.split("\n")[2], xin.model.subs.length, $("moSrt").href, $("moSrt").download, $("moSrt").hidden];
   $("moSubs").checked = false; $("moSubs").fire("input"); await cho();
   await $("moExport").fire("click"); await wait(); r.xuat_tat_phu_de = [xin.model.subs, xin.srt.length > 20, db.p4.subs];
+  hong_tieng = true; xin = null; const kb = $("moScript").value; type("moScript", kb.split("\n").reverse().join("\n")); await cho();
+  await $("moExport").fire("click"); await wait(); r.xuat_khi_hong_tieng = [status().includes("chưa nạp được giọng"), xin === null]; hong_tieng = false;
   type("moScript", "**chưa thu cảnh này**"); await cho(); answer = false; asked = 0; xin = null;
   await $("moExport").fire("click"); await wait(); answer = true;
   r.xuat_canh_cam = [asked, xin === null, $("moExport").disabled];
@@ -245,7 +248,8 @@ MONG_DOI = {
     "xuat_tat_phu_de": [None, True, False],
     "sua_loi": ["⚠ Lời", "✓ Đã ", "Chưa "],
     "nap_file": [["✓ Đã ", "✓ Đã ", "✓ Đã "], "ext=M4A", 2],
-    "thu_im_lang": [True, ["✓ Đã ", "✓ Đã ", "✓ Đã "], True],
+    "thu_im_lang": [True, ["✓ Đã ", "✓ Đã ", "✓ Đã "], True, True],
+    "xuat_khi_hong_tieng": [True, True],
     "xuat": ["Đã xuất video 1:0", "/v.mp4", "v.mp4", "C:/v.mp4", False, True, True, "p4"],
     "xuat_canh_cam": [1, True, False],
     "dang_xuat": [False, True, True, True, True, True],

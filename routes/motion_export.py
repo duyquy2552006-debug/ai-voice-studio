@@ -6,6 +6,7 @@ Video xuất nằm ở workspace_data/motion/<id>/exports/ (không để ở out
 from __future__ import annotations
 
 import re
+import subprocess
 import threading
 import time
 import unicodedata
@@ -164,6 +165,18 @@ def _voice_track(project_id: str, parts: list[Part], seconds: float, dest: Path)
         wf.writeframes(bytes(track))
 
 
+def _join(args: list[str], seconds: float) -> None:
+    """Chạy FFmpeg ghép video, có giới hạn giờ: FFmpeg treo thì báo lỗi, không khóa dự án mãi."""
+    limit = 120 + 10 * seconds
+    try:
+        proc = subprocess.run([dsp._require_bin("ffmpeg"), *args], capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", check=False, timeout=limit)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"FFmpeg chạy quá {limit / 60:.0f} phút nên đã dừng. Hãy xuất lại.") from exc
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr.strip())
+
+
 def _video_args(job: _Job) -> tuple[list[str], list[str]]:
     """(tham số đọc hình, tham số ghi hình). Hình thô không mang giờ đúng: luôn tự đánh giờ theo số thứ tự khung
     (để FFmpeg đoán thì hình đứng sau vài giây)."""
@@ -203,9 +216,10 @@ def export_finish(project_id: str, req: FinishRequest) -> dict[str, Any]:
         if req.parts:  # chuẩn âm lượng 1 lần cho cả bài; bài câm thì không có gì để chuẩn
             dsp._apply_two_pass_loudnorm(track, loud, TARGET_LUFS, TAKE_RATE)
         video, encode = _video_args(cur)
-        dsp._run_subprocess(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", *video,
-                             "-i", str(loud if req.parts else track), "-map", "0:v:0", "-map", "1:a:0", *encode,
-                             "-c:a", "aac", "-b:a", "192k", "-t", f"{seconds:.3f}", "-movflags", "+faststart", str(out)])
+        # AAC 1 kênh đừng để 192k: FFmpeg 9.1 quay vô tận với vài đoạn tiếng. 128k đã dư cho giọng nói.
+        _join(["-y", "-hide_banner", "-loglevel", "error", *video,
+               "-i", str(loud if req.parts else track), "-map", "0:v:0", "-map", "1:a:0", *encode,
+               "-c:a", "aac", "-b:a", "128k", "-t", f"{seconds:.3f}", "-movflags", "+faststart", str(out)], seconds)
         frames = dsp._run_subprocess(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=nb_frames",
                                       "-of", "csv=p=0", str(out)]).stdout.strip()
         if frames != str(req.frames):  # đếm khung hình: độ dài file theo tiếng nên thiếu hình vẫn "đủ giây"
