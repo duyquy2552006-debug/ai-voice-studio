@@ -138,9 +138,16 @@
   }
 
   // ---------- cảnh ↔ đoạn thu ----------
-  // Dấu nhận ra cảnh = lời đọc của các nhịp, bỏ qua hoa/thường và dấu câu (sửa dấu phẩy không làm mất giọng).
+  // Dấu nhận ra cảnh = lời đọc của các nhịp, bỏ qua hoa/thường và dấu câu ở 2 đầu từ (sửa dấu phẩy không làm mất giọng).
+  // Giữ ký hiệu đọc thành lời: -5 khác 5, C++ khác C.
+  function plain(text) {
+    const words = text.normalize("NFC").toLowerCase().split(/\s+/)
+      .map((w) => (/^[-–—.,;:!?…]+$/.test(w) ? "" : w.replace(/^["“”'‘’(\[{…]+|["“”'‘’)\]}.,;:!?…]+$/g, ""))).filter(Boolean);
+    return words.join(" ") || text;
+  }
+
   function sceneKey(sc) {
-    return sc.beats.map((b) => (Core.spokenText(b).normalize("NFC").toLowerCase().match(/[\p{L}\p{M}\p{N}%]+/gu) || []).join(" ")).join("|");
+    return sc.beats.map((b) => plain(Core.spokenText(b))).join("|");
   }
 
   /* Cắt 1 lượt thu thành đoạn cho từng cảnh → {segments, rate, warn}. Không nghe thấy tiếng thì báo lỗi. */
@@ -180,7 +187,7 @@
   }
 
   /* Cảnh nào dùng đoạn thu nào: khớp theo lời đọc (đổi chỗ, chèn cảnh vẫn đúng). Cảnh sửa lời ít (còn từ nửa số từ,
-     vẫn đủ số nhịp) → giữ giọng cũ, đánh dấu stale. → [{seg, stale} | null] theo thứ tự cảnh. */
+     vẫn đủ số nhịp) → giữ giọng cũ, đánh dấu stale. Hai cảnh trùng lời mà chỉ thu 1 → dùng chung. → [{seg, stale} | null] theo thứ tự cảnh. */
   function matchSegments(scenes, segments) {
     const left = segments.filter((s) => s.key && s.beats && s.beats.length);
     const keys = scenes.map(sceneKey);
@@ -190,6 +197,8 @@
     });
     return out.map((m, i) => {
       if (m || !scenes[i].beats.length) return m;
+      const twin = segments.find((s) => s.key === keys[i] && s.beats.length);
+      if (twin) return { seg: twin, stale: false };
       let top = 0.5, j = -1;
       left.forEach((s, k) => {
         const v = s.beats.length === scenes[i].beats.length ? likeness(keys[i], s.key) : 0;
@@ -208,7 +217,7 @@
       const i = keys[from + k] === s.key ? from + k : keys.indexOf(s.key);
       if (i < 0) extra.push(s); else now[i] = s;
     });
-    return [...now.filter(Boolean), ...extra, ...segments.filter((s) => !kept.has(s)).slice(0, 50)];
+    return [...now.filter(Boolean), ...extra, ...segments.filter((s) => !kept.has(s)).slice(0, 1500)];
   }
 
   // Giờ của cả video: cảnh đã thu theo giọng thật, cảnh chưa thu theo giờ ước tính.

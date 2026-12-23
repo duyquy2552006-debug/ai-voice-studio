@@ -67,7 +67,7 @@ const status = () => $("moStatus").textContent;
   cfg.files.forEach((f) => {
     if (f.endsWith("mo_page.js")) {
       ctx.window.MotionVoice.create = () => ghi;
-      ctx.window.MotionRecord.create = () => ({ capture: async (p) => { loi_nhac = p; return giong && { wav: "WAV" }; } });
+      ctx.window.MotionRecord.create = () => ({ capture: async (p) => { loi_nhac = p; r.dang_thu = [$("moPlay").textContent, $("moPlay").disabled, $("moSeek").value]; return giong && { wav: "WAV" }; } });
     }
     vm.runInContext(fs.readFileSync(f, "utf8"), ctx);
   });
@@ -133,7 +133,9 @@ const status = () => $("moStatus").textContent;
   const nut = (i) => { const c = $("moScenes").kids[i].kids; return c[c.length - 1].kids[1]; };
   r.chua_co_canh = [$("moRecord").disabled, $("moImport").disabled];
   type("moScript", "- mèo con ngủ trưa\n**chó con chạy**"); await cho();
+  $("moPlay").fire("click"); nextFrame(0); nextFrame(900);   // hình đang chạy thì bấm thu: nháp phải về đầu
   $("moRecord").fire("click"); await wait();
+  r.dang_thu_khi_dang_phat = r.dang_thu;
   r.bo_luot_thu = [status(), canh(), $("moScript").readOnly, nhan.length, loi_nhac.map((p) => p.text)];
   giong = doc([1, 0.75]);
   $("moRecord").fire("click"); await wait();
@@ -142,6 +144,8 @@ const status = () => $("moStatus").textContent;
   ctx.fetch = async (u, o) => (u.includes("?") ? { ok: false, status: 500, json: async () => ({ detail: "đĩa đầy" }) } : luu(u, o));
   nut(1).fire("click"); await wait();
   r.gui_hong = [status(), $("moRetry").hidden, db.p4.segments.length === truoc2];
+  answer = false; $("moFile").files = [{ name: "b.wav" }]; $("moFile").fire("change"); await wait(); answer = true;
+  r.nap_file_khong_mat_ban_cu = $("moRetry").hidden;
   ctx.fetch = luu; giong = doc([0.75]);
   $("moRetry").fire("click"); await wait();
   r.gui_lai = [status().startsWith("Đã lưu giọng"), $("moRetry").hidden, db.p4.segments.map((s) => s.take)];
@@ -181,6 +185,8 @@ MONG_DOI = {
     "bo_luot_thu": ["Đã bỏ lượt thu", ["Chưa ", "Chưa "], False, 0, ["mèo con ngủ trưa", "chó con chạy"]],
     "thu_ca_bai": [True, ["✓ Đã ", "✓ Đã "], "p4/take,ext=wav,WAV", ["t1.wav", "t1.wav"], 1, True],
     "gui_hong": ["Lỗi: đĩa đầy", False, True],
+    "nap_file_khong_mat_ban_cu": False,
+    "dang_thu_khi_dang_phat": ["▶ Phát", True, "0"],
     "gui_lai": [True, True, ["t1.wav", "t2.wav"]],
     "sua_loi": ["⚠ Lời", "✓ Đã ", "Chưa "],
     "nap_file": [["✓ Đã ", "✓ Đã ", "✓ Đã "], "ext=M4A", 1],

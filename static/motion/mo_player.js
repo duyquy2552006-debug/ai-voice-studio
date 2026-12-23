@@ -60,13 +60,14 @@
       if (playing) global.requestAnimationFrame(tick);
     }
 
-    function play() {
-      if (playing || !total()) return;
+    // silent: chỉ chạy hình (video nháp lúc thu), chạy được cả khi nút đang khóa.
+    function play(silent) {
+      if (playing || !total() || (locked && !silent)) return;
       if (from !== null) t = Math.min(from, total());
       else if (t >= total() - 0.05) t = 0;
       from = null;
       setPlaying(true);
-      sound = voice && !locked ? voice.start(t) : null;   // đang thu thì chỉ chạy hình
+      sound = voice && !silent ? voice.start(t) : null;
       global.requestAnimationFrame(tick);
     }
 
@@ -79,7 +80,7 @@
     }
 
     function seek(sec) {
-      if (sound) pause();
+      pause();   // tiếng phải bắt đầu lại từ chỗ mới
       from = null;
       t = Math.min(total(), Math.max(0, Number(sec) || 0));
       last = null;
@@ -95,8 +96,8 @@
       draw();
     }
 
-    dom.play.addEventListener("click", () => (playing ? pause() : play()));
-    dom.seek.addEventListener("input", () => { pause(); seek(dom.seek.value); });
+    dom.play.addEventListener("click", () => { if (playing) pause(); else play(); });
+    dom.seek.addEventListener("input", () => seek(dom.seek.value));
 
     return { setModel, seek, still, play, pause, draw, lock, isPlaying: () => playing, time: () => t };
   }

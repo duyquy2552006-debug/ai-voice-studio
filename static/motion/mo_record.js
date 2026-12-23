@@ -5,6 +5,7 @@
 
   const Align = global.MotionAlign;
   const COUNT = 3;
+  const MAX_SEC = 19.5 * 60;   // máy chủ nhận tối đa 20 phút: tự dừng trước đó để không mất công đọc
 
   function micError(err) {
     const name = err && err.name;
@@ -51,7 +52,7 @@
     function capture(prompts) {
       return new Promise((resolve, reject) => {
         const chunks = [];
-        let mic = null, recording = false, done = false, peak = 0, loudest = 0, shown = -2, began = null, timer = 0;
+        let mic = null, recording = false, done = false, peak = 0, loudest = 0, shown = -2, began = null, timer = 0, length = 0;
 
         const finish = (result, err) => {
           if (done) return;
@@ -105,7 +106,7 @@
           recording = true;
           dom.stop.disabled = false;
           began = null;
-          player.play();
+          player.play(true);
         };
 
         dom.count.textContent = "…";
@@ -118,7 +119,10 @@
         openMic((c) => {
           if (!c) { pack(); return; }
           for (let i = 0; i < c.length; i++) { const x = Math.abs(c[i]); if (x > peak) peak = x; }
-          if (recording) chunks.push(c);
+          if (!recording) return;
+          chunks.push(c);
+          length += c.length;
+          if (length > MAX_SEC * mic.sampleRate) stop();
         }, stop).then((m) => {
           mic = m;
           if (done) { m.close(); return; }

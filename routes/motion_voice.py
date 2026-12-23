@@ -47,9 +47,12 @@ def _prune(project_id: str) -> None:
 
 def _clean(raw: Path, dest: Path) -> float:
     try:
-        if dsp.probe_audio_info(raw)["duration_sec"] > MAX_TAKE_SEC:
+        duration = float(dsp.probe_audio_info(raw)["duration_sec"])
+        if duration <= MAX_TAKE_SEC:  # 0 = file không ghi độ dài (WebM do trình duyệt thu): biết sau khi đổi
+            duration = float(dsp.apply_vocal_dsp(raw, dest, CLEAN, sample_rate=TAKE_RATE)["duration_sec"])
+        if duration > MAX_TAKE_SEC:
             raise HTTPException(status_code=400, detail=f"Bản thu dài quá {MAX_TAKE_SEC // 60} phút. Hãy chia thành nhiều video.")
-        return float(dsp.apply_vocal_dsp(raw, dest, CLEAN, sample_rate=TAKE_RATE)["duration_sec"])
+        return duration
     except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=f"Không đọc được bản thu: {str(exc)[-240:]}") from exc
 

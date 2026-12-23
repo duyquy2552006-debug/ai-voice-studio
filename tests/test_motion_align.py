@@ -89,6 +89,10 @@ r.khop = {
   sua_dau_cau: khop("# Mở bài, hôm nay!\n> một câu nói hay.\n**Chốt lại nhé**"),
   sua_1_tu: khop("# Mở bài hôm nay\n> Một câu nói rất hay\n**Chốt lại nhé**"),
   viet_moi: khop("# Mở bài hôm nay\n> Hoàn toàn khác hẳn trước\n**Chốt lại nhé**"),
+  doi_dau_am: khop("- Nhiệt độ -5°C", [seg(S("- Nhiệt độ 5°C")[0], "x")]),
+  chi_ky_hieu: khop("**→**\n# 🎉", [seg(S("**→**")[0], "x"), seg(S("# 🎉")[0], "y")]),
+  trung_loi_thu_1: khop("**Làm ngay**\n> giữa\n**Làm ngay**", A.putSegments(S("**Làm ngay**\n> giữa\n**Làm ngay**"), [], 2, [seg(S("**Làm ngay**")[0], "x")])),
+  trung_loi_thu_2: khop("**Làm ngay**\n**Làm ngay**", A.putSegments(S("**Làm ngay**\n**Làm ngay**"), [seg(S("**Làm ngay**")[0], "x"), seg(S("**Làm ngay**")[0], "y")], 1, [seg(S("**Làm ngay**")[0], "z")])),
   du_an_cu: khop("# Mở bài hôm nay", [{ take: "a", in: 0, out: 1, gain: 1, key: "", beats: [], weak: [] }]),
 };
 r.thu_lai = {
@@ -132,7 +136,8 @@ MONG_DOI: dict[str, Any] = {
     "nen_on": [True, False],
     "bu_to_nho": True,
     "khop": {"y_nguyen": ["t0", "t1", "t2"], "doi_cho": ["t2", "t0", "t1"], "chen_canh": ["t0", "-", "t1", "t2"],
-             "sua_dau_cau": ["t0", "t1", "t2"], "sua_1_tu": ["t0", "t1?", "t2"], "viet_moi": ["t0", "-", "t2"], "du_an_cu": ["-"]},
+             "sua_dau_cau": ["t0", "t1", "t2"], "sua_1_tu": ["t0", "t1?", "t2"], "viet_moi": ["t0", "-", "t2"], "du_an_cu": ["-"],
+             "doi_dau_am": ["x?"], "chi_ky_hieu": ["x", "y"], "trung_loi_thu_1": ["x", "-", "x"], "trung_loi_thu_2": ["x", "z"]},
     "thu_lai": {"giua": ["t0", "moi", "t2"], "canh_dau": ["moi", "t1", "t2"], "canh_cuoi": ["t0", "t1", "moi"],
                 "ca_bai": ["moi", "moi", "moi"], "canh_da_doi_cho": ["moi"], "giu_doan_thua": ["moi", "t1", "t2"]},
     "gio": [[0, 3, 5], 2.7, [True, True, False], True],
@@ -217,6 +222,8 @@ def test_nhan_ban_thu() -> None:
                 assert _gui(pid, data) == 413
             with patch.object(motion_voice, "MAX_TAKE_SEC", 1):
                 assert _gui(pid, data) == 400
+                with patch.object(motion_voice.dsp, "probe_audio_info", return_value={"duration_sec": 0}):
+                    assert _gui(pid, data) == 400, "file khong ghi do dai van phai bi chan khi qua dai"
             assert sorted(p.name for p in takes.iterdir()) == truoc, "ban thu hong khong duoc de rac"
             for bad in ("../project.json", "project.json", name.replace(".wav", ".goc.wav"), "..", name + "\n"):
                 try:

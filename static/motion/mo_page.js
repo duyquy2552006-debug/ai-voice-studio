@@ -226,19 +226,27 @@
 
   function save() { return exclusive(saveNow); }
 
+  // Bản thu gửi hỏng chỉ còn trong bộ nhớ: phải hỏi trước khi bỏ.
+  function dropPending() {
+    if (pending && !window.confirm("Bản thu trước chưa gửi được. Bỏ nó để dùng bản mới?")) return false;
+    pending = null;
+    return true;
+  }
+
   // Thu count cảnh liền nhau, bắt đầu từ cảnh from: đọc một mạch theo video nháp.
   function record(from, count) {
     return exclusive(async () => {
-      if (pending && !window.confirm("Bản thu trước chưa gửi được. Bỏ nó để thu bản mới?")) return;
-      pending = null;
+      if (!dropPending()) return;
       await saveNow();   // cần mã dự án để cất bản thu
       const scenes = parsed.scenes.slice(from, from + count);
       const timing = Core.estimateTiming(scenes, { rate: readingRate() });
       const prompts = scenes.flatMap((sc, i) => sc.beats.map((b, j) => ({ t: timing.scenes[i].beats[j].start, text: Core.spokenText(b) })));
+      if (timing.total > 15 * 60) throw new Error("đọc một mạch hơn 15 phút dễ hỏng cả bài. Hãy thu từng cảnh.");
       recording = true;
       $("moScript").readOnly = true;
       $("moVoiceBar").hidden = true;
       try {
+        player.pause();
         player.lock(true);
         player.setModel(Scenes.buildModel(scenes, { aspect: $("moAspect").value, theme: $("moTheme").value, timing }));
         player.seek(0);
@@ -323,6 +331,7 @@
     $("moFile").value = "";   // chọn lại đúng file đó vẫn nhận
     if (!file) return;
     exclusive(async () => {
+      if (!dropPending()) return;
       await saveNow();
       pending = { body: file, ext: file.name.split(".").pop(), from: 0, scenes: parsed.scenes };
       await sendTake();
