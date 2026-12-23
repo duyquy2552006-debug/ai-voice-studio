@@ -1,5 +1,5 @@
 # Video kiến thức GĐ4 — Dòng thời gian, sửa mốc, phụ đề
-Trạng thái: Đang làm · Người làm: Claude
+Trạng thái: Xong #24 · Người làm: Claude
 Nhánh: feat/video-gd4 · PR: #24 · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
