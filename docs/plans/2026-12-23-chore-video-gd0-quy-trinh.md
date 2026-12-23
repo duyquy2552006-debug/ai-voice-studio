@@ -1,6 +1,6 @@
 # GĐ0 Video kiến thức: mang quy trình repo video sang
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/video-gd0 · PR: <#> · Tạo: 2026-12-23 · Cập nhật: 2026-12-23
+Nhánh: feat/video-gd0 · PR: #17 · Tạo: 2026-12-23 · Cập nhật: 2026-12-23
 
 ## Nhật ký
 - 2026-12-23: viết xong tài liệu + skill + 2 agent + `scripts/hoi_gemini.py` + test; `/kiem-tra` → DAT; `--review-plan` chạy thật (174 s, không đổi file). Gemini góp ý (chưa sửa spec):
