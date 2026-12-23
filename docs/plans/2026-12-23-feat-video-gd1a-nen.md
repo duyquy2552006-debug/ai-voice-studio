@@ -1,6 +1,6 @@
 # Video kiến thức GĐ1a — Nền: dữ liệu dự án + đọc kịch bản
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/video-gd1a-nen · PR: <#> · Tạo: 2026-12-23 · Cập nhật: 2026-12-23
+Nhánh: feat/video-gd1a-nen · PR: #18 · Tạo: 2026-12-23 · Cập nhật: 2026-12-23
 
 ## Nhật ký
 - 2026-12-23: bắt đầu (chạy song song GĐ0 ở worktree riêng) · Bước tiếp: viết mo_core.js + routes/motion*.py + test_motion.py
