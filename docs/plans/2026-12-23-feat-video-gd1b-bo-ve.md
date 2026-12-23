@@ -1,6 +1,6 @@
 # Video kiến thức GĐ1b — Bộ vẽ: 7 loại cảnh, chữ động, xem trước
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/video-gd1b · PR: # · Tạo: 2026-12-23 · Cập nhật: 2026-12-23
+Nhánh: feat/video-gd1b · PR: #21 · Tạo: 2026-12-23 · Cập nhật: 2026-12-23
 
 ## Nhật ký
 - 2026-12-23: viết xong bộ vẽ + xem trước, 800 khung hình không tràn, SMOKE_OK có `--edge` · Bước tiếp: PR, /code-review, merge; rồi GĐ2 (thu giọng)
