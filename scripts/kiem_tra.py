@@ -8,14 +8,17 @@ Trên CI (CI=true, GitHub Actions tự đặt): thiếu kiểm tra V8 = KHÔNG �
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PY = sys.executable
 ON_CI = os.environ.get("CI", "").strip().lower() in {"1", "true", "yes"}
 TAIL = 40
+SHARED = re.compile(r"UPLOADS_DIR|OUTPUTS_DIR|DATA_DIR|workspace_data")
 
 
 def _run(args: list[str]) -> tuple[int, str]:
@@ -47,8 +50,13 @@ def main() -> int:
     test_files = sorted((ROOT / "tests").glob("test_*.py"))
     all_out = ""
     bad: list[str] = []
-    for tf in test_files:
-        code, out = _run([PY, "-u", f"tests/{tf.name}"])
+    # File chỉ dùng thư mục tạm riêng → chạy cùng lúc; file đụng workspace_data chung → nối đuôi nhau trong 1 làn.
+    shared = [tf for tf in test_files if SHARED.search(tf.read_text(encoding="utf-8"))]
+    lanes = [shared] + [[tf] for tf in test_files if tf not in shared]
+    with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
+        ran = pool.map(lambda lane: [(tf, _run([PY, "-u", f"tests/{tf.name}"])) for tf in lane], lanes)
+        results = dict(pair for lane in ran for pair in lane)
+    for tf, (code, out) in sorted(results.items()):
         all_out += out
         if code != 0 or "ALL TESTS PASSED" not in out:
             bad.append(tf.name)

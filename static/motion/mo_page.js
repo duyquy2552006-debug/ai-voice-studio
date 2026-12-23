@@ -341,12 +341,15 @@
       await refreshList();
     });
   });
-  $("moSample").addEventListener("click", () => {
-    if ($("moScript").value.trim() && !window.confirm("Thay kịch bản đang có bằng kịch bản mẫu?")) return;
-    $("moScript").value = Core.SAMPLE_SCRIPT;
-    $("moScript").selectionStart = $("moScript").selectionEnd = 0;   // cho xem cảnh đầu
-    touch(true);
-  });
+  function replaceScript(text, ask) {
+    const box = $("moScript");
+    if (box.readOnly || (box.value.trim() && !window.confirm(ask))) return false;
+    box.value = text;
+    box.selectionStart = box.selectionEnd = 0;   // cho xem cảnh đầu
+    touch(true); return true;
+  }
+  $("moSample").addEventListener("click", () => replaceScript(Core.SAMPLE_SCRIPT, "Thay kịch bản đang có bằng kịch bản mẫu?"));
+  window.MotionAi.create($, (text, sum) => replaceScript(text, "Kịch bản của AI có " + sum + ". Thay kịch bản đang có?"));
   $("moRecord").addEventListener("click", () => record(0, parsed.scenes.length));
   $("moUndo").addEventListener("click", () => { if (!busy && history.length) changeVoice(history.pop().segments); });
   $("moExport").addEventListener("click", exportVideo);
