@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import socket
 import subprocess
 import sys
@@ -26,6 +27,7 @@ PORT = 8799
 BASE = f"http://127.0.0.1:{PORT}"
 UPLOADS = ROOT / "workspace_data" / "uploads"
 OUTPUTS = ROOT / "workspace_data" / "outputs"
+MOTION = ROOT / "workspace_data" / "motion"
 LOG_TAIL = 30
 EDGE_HOST = ("speech.platform.bing.com", 443)  # máy chủ edge-tts
 ABBR_KEY, ABBR_READ = "KOLSMOKE", "cây ô eo xờ mốc"  # khóa riêng của smoke, không đè từ điển người dùng
@@ -93,6 +95,7 @@ def main() -> int:
     results: list[tuple[str, str, str]] = []  # (luồng, PASS|FAIL|BLOCKED, chi tiết)
     uploads: list[str] = []
     outputs: list[str] = []
+    motions: list[str] = []
     health: dict[str, Any] = {}
     abbr_orig: list[dict[str, str]] = []  # từ điển thật của người dùng, khôi phục ở finally
 
@@ -166,6 +169,29 @@ def main() -> int:
         ok = up.get("from_video") is True and up["file_id"].endswith(".wav") and 2.5 <= up.get("duration_sec", 0) <= 3.5
         return ok, f"from_video={up.get('from_video')} → {up['file_id'][-20:]} {up.get('duration_sec')}s"
 
+    def f_motion() -> tuple[bool, str]:
+        for path in ("/video.html", "/motion/mo_core.js", "/motion/mo_page.js"):
+            code, _ = _http("GET", path)
+            if code != 200:
+                return False, f"GET {path} → {code}"
+        code, raw = _http("POST", "/api/motion/projects", {"title": "smoke"})
+        if code != 200:
+            return False, f"POST /api/motion/projects → {code} {raw[:200]!r}"
+        pid = json.loads(raw)["project"]["id"]
+        motions.append(pid)
+        url = f"/api/motion/projects/{pid}"
+        body = {"title": "smoke", "script": "- ý một", "scenes": [
+            {"type": "bullets", "beats": [{"kind": "bullet", "text": "ý một", "line": 1}]}]}
+        code, raw = _http("PUT", url, body)
+        if code != 200:
+            return False, f"PUT {url} → {code} {raw[:200]!r}"
+        code, raw = _http("GET", url)
+        got = json.loads(raw)["project"] if code == 200 else {}
+        beat = (got.get("scenes") or [{"beats": [{}]}])[0]["beats"][0]
+        bad, _ = _http("GET", "/api/motion/projects/..%5Cx")
+        return got.get("script") == body["script"] and beat.get("line") == 1 and bad == 400, (
+            f"lưu/đọc {code} id lạ={bad}")
+
     def f_404() -> tuple[bool, str]:
         code, _ = _http("POST", "/api/polish", {"file_id": "khong_ton_tai_smoke.wav", "dsp": {}})
         return code == 404, f"→ {code}"
@@ -217,6 +243,7 @@ def main() -> int:
             run("video", f_video)
             run("loi-404", f_404)
             run("abbr", f_abbr)
+            run("motion", f_motion)
             if args.tts:
                 run("tts-edge", f_tts("edge"))
                 run("tts-gemini", f_tts("gemini"))
@@ -232,6 +259,8 @@ def main() -> int:
             (UPLOADS / Path(fid).name).unlink(missing_ok=True)
         for name in outputs:
             (OUTPUTS / Path(name).name).unlink(missing_ok=True)
+        for pid in motions:
+            shutil.rmtree(MOTION / Path(pid).name, ignore_errors=True)
         if not args.keep:
             proc.terminate()
             try:

@@ -11,6 +11,7 @@ workspace_data/outputs/*
 workspace_data/*.corrupt-*.json
 workspace_data/*.tmp
 workspace_data/abbreviations.json
+workspace_data/motion/
 workspace_data/chat_config.json
 *.vsix
 vscode-voice-studio/studio_root.json

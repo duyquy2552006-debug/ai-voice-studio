@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Voice Studio v2.1 — Video kiến thức</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .mo-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .mo-grid .card + .card { margin-top: 0; }
+    .mo-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+    .mo-bar select, .mo-bar input, #moScript {
+      background: var(--input-bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 8px 10px; font: inherit;
+    }
+    #moTitle { flex: 1 1 220px; min-width: 0; }
+    #moProject, #moAspect { width: auto; max-width: 260px; }
+    #moScript { width: 100%; min-height: 60vh; resize: vertical; line-height: 1.6; }
+    .mo-scene { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 10px; }
+    .mo-scene-head { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
+    .mo-time, .mo-say { color: var(--text-muted); font-weight: 400; }
+    .mo-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .mo-beat { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
+    .mo-say { font-size: 12.5px; }
+    .mo-warn { color: var(--warning); margin-bottom: 6px; }
+    .mo-help { margin-top: 12px; color: var(--text-muted); }
+    .mo-help code { color: var(--text); }
+    @media (max-width: 900px) { .mo-grid { grid-template-columns: minmax(0, 1fr); } #moScript { min-height: 40vh; } }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">🎬</div>
+        <div>
+          <h1>Video kiến thức</h1>
+          <p>Gõ kịch bản, máy tự chia cảnh và ước tính thời lượng</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="moStatus" class="badge-chip" role="status">Chưa lưu</span>
+        <a class="btn btn-sm" href="/">🎙️ Phòng giọng</a>
+      </div>
+    </header>
+
+    <div class="mo-bar">
+      <select id="moProject" aria-label="Chọn dự án"></select>
+      <button id="moNew" class="btn btn-sm" type="button">Dự án mới</button>
+      <input id="moTitle" type="text" maxlength="200" placeholder="Tên video" aria-label="Tên video" />
+      <select id="moAspect" aria-label="Khung hình">
+        <option value="16:9">Ngang 16:9 (YouTube)</option>
+        <option value="9:16">Dọc 9:16 (Shorts)</option>
+      </select>
+      <button id="moSave" class="btn btn-primary btn-sm" type="button">Lưu (Ctrl+S)</button>
+    </div>
+
+    <div class="mo-grid">
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Kịch bản</h2>
+          <button id="moSample" class="btn btn-sm" type="button">Dùng kịch bản mẫu</button>
+        </div>
+        <textarea id="moScript" maxlength="100000" spellcheck="false" aria-label="Kịch bản"></textarea>
+        <details class="mo-help">
+          <summary>Cách viết từng loại cảnh</summary>
+          <ul id="moSyntax"></ul>
+          <p>Dòng không có ký hiệu là lời bạn sẽ đọc cho dòng ngay phía trên.</p>
+        </details>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Cảnh</h2>
+          <span id="moTotal" class="mo-time"></span>
+        </div>
+        <div id="moWarnings"></div>
+        <div id="moScenes"></div>
+      </section>
+    </div>
+  </div>
+  <script src="motion/mo_core.js"></script>
+  <script src="motion/mo_page.js"></script>
+</body>
+</html>
