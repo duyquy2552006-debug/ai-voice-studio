@@ -21,7 +21,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | [2026-11-28-feat-tu-dien-viet-tat](2026-11-28-feat-tu-dien-viet-tat.md) (G4) | Claude | Xong | PR #13 |
 | [2026-11-28-fix-test-chon-engine](2026-11-28-fix-test-chon-engine.md) | Claude | Xong | PR #15 |
 | [2026-11-28-feat-giong-mau-tu-video](2026-11-28-feat-giong-mau-tu-video.md) | Claude | Xong | PR #16 |
-| [2026-12-23-feat-video-gd3-xuat-mp4](2026-12-23-feat-video-gd3-xuat-mp4.md) | Claude | Đang làm | PR #23 |
+| [2026-12-23-feat-video-gd3-xuat-mp4](2026-12-23-feat-video-gd3-xuat-mp4.md) | Claude | Xong | PR #23 |
 | [2026-12-23-feat-video-gd2-thu-giong](2026-12-23-feat-video-gd2-thu-giong.md) | Claude | Xong | PR #22 |
 | [2026-12-23-feat-video-gd1b-bo-ve](2026-12-23-feat-video-gd1b-bo-ve.md) | Claude | Xong | PR #21 |
 | [2026-12-23-fix-chan-trang-la](2026-12-23-fix-chan-trang-la.md) | Claude | Xong | PR #20 |
