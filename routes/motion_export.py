@@ -227,8 +227,9 @@ def export_finish(project_id: str, req: FinishRequest) -> dict[str, Any]:
         final = folder / _file_name(req.title)
         if req.srt.strip():
             tmp.with_suffix(".srt").write_text(req.srt, encoding="utf-8")
-            tmp.with_suffix(".srt").replace(final.with_suffix(".srt"))
         out.replace(final)
+        if req.srt.strip():
+            tmp.with_suffix(".srt").replace(final.with_suffix(".srt"))
     except (RuntimeError, OSError) as exc:
         raise HTTPException(status_code=500, detail=f"Không ghép được video: {str(exc)[-300:]}") from exc
     finally:

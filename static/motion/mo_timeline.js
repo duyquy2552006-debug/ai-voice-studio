@@ -130,12 +130,13 @@
       resize();
     }
 
-    // Vạch đang phát; ra ngoài khung nhìn thì cuộn theo.
+    // Vạch đang phát; ra ngoài khung nhìn thì cuộn theo. Giờ không đổi (trang chỉ vẽ lại) thì để yên chỗ bạn đang xem.
     function at(t) {
+      const moved = t !== now;
       now = t;
       const x = t * pps, w = dom.scroll.clientWidth, left = dom.scroll.scrollLeft;
       dom.head.style.transform = "translateX(" + x + "px)";
-      if (!drag && w && (x < left || x > left + w - 2)) dom.scroll.scrollLeft = x - w * 0.15;
+      if (moved && !drag && w && (x < left || x > left + w - 2)) dom.scroll.scrollLeft = x - w * 0.15;
     }
 
     function zoom(k) {
@@ -178,7 +179,7 @@
       const d = drag;
       drag = null;
       if (!d) return;
-      if ((d.moved || d.m.weak) && hooks.canEdit()) hooks.onMove(move(hooks.segments(), timing, d.m, d.t), d.t);
+      if ((d.t !== d.m.t || (d.m.weak && !d.moved)) && hooks.canEdit()) hooks.onMove(move(hooks.segments(), timing, d.m, d.t), d.t);
       else { draw(); hooks.onSeek(d.m.t); }
     });
     dom.canvas.addEventListener("pointercancel", () => { drag = null; draw(); });

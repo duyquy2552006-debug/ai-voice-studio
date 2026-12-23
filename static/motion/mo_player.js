@@ -4,7 +4,7 @@
 
   const Scenes = global.MotionScenes;
 
-  // dom: {canvas, play (nút), seek (thanh kéo), clock (chữ giờ), onTime(giây, đang phát) gọi mỗi khung hình}; voice (nếu có): MotionVoice, có tiếng thì hình chạy theo tiếng.
+  // dom: {canvas, play (nút), seek (thanh kéo), clock (chữ giờ), onTime(giây, đang phát) gọi mỗi khung hình, onStuck() khi tiếng không chạy}; voice (nếu có): MotionVoice, có tiếng thì hình chạy theo tiếng.
   function create(dom, voice) {
     const ctx = dom.canvas.getContext("2d");
     let model = null;
@@ -13,6 +13,7 @@
     let playing = false;
     let locked = false;   // khóa nút khi đang thu hoặc đang nạp tiếng
     let sound = null;   // đồng hồ của tiếng đang phát
+    let still0 = null;   // {t, now}: từ lúc nào tiếng đứng yên một chỗ
     let last = null;   // mốc giờ của khung hình trước (do requestAnimationFrame đưa)
 
     function total() { return model ? model.timing.total : 0; }
@@ -38,7 +39,7 @@
 
     function setPlaying(on) {
       playing = on;
-      last = null;
+      last = still0 = null;
       dom.play.textContent = on ? "⏸ Dừng" : "▶ Phát";
       if (!on && sound) { sound = null; voice.stop(); }
     }
@@ -50,7 +51,16 @@
 
     function tick(now) {
       if (!playing) return;
-      if (sound) t = sound();
+      if (sound) {
+        t = sound();
+        if (!still0 || still0.t !== t) still0 = { t, now };
+        else if (now - still0.now > 2000) {   // loa của máy không chạy: đừng để hình đứng im mà không báo
+          setPlaying(false);
+          voice.reset();
+          if (dom.onStuck) dom.onStuck();
+          return;
+        }
+      }
       else if (last !== null) t += (now - last) / 1000;
       last = now;
       if (t >= total()) {

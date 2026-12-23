@@ -65,7 +65,7 @@ const status = () => $("moStatus").textContent;
   const r = {};
   // Micro và loa giả: thay 2 module chạm phần cứng, giữ thật mọi phần còn lại.
   let giong = null, loi_nhac = [], tieng = [];
-  const ghi = { load: async () => ({ sampleRate: 48000, getChannelData: () => giong }), setParts: async (l) => { if (hong_tieng) throw new Error("tải hỏng"); tieng = l; }, start: () => null, stop() {}, info: () => null };
+  const ghi = { load: async () => ({ sampleRate: 48000, getChannelData: () => giong }), setParts: async (l) => { if (hong_tieng) throw new Error("tải hỏng"); tieng = l; }, start: () => null, stop() {}, info: () => null, reset() { r.dung_tieng = true; } };
   let hong_tieng = false;
   cfg.files.forEach((f) => {
     if (f.endsWith("mo_page.js")) {
@@ -207,6 +207,10 @@ const status = () => $("moStatus").textContent;
   ctx.window.MotionExport.run = async (o) => { $("moExportCancel").fire("click"); if (o.signal.cancelled) throw new Error("Đã hủy xuất video"); };
   await $("moExport").fire("click"); await wait();
   r.xuat_huy = [status(), $("moDone").hidden, $("moExporting").hidden];
+  // Tiếng của máy không chạy: sau 2 giây phải dừng và báo, không đứng im.
+  $("moPlay").fire("click"); $("moPlay").fire("click"); frames = []; ghi.start = (t) => () => t;
+  $("moPlay").fire("click"); nextFrame(0); nextFrame(1500); const dang = $("moPlay").textContent; nextFrame(2100);
+  r.ket_tieng = [dang, $("moPlay").textContent, status().includes("Bấm Phát lại"), r.dung_tieng, frames.length]; delete r.dung_tieng;
   fs.writeFileSync(out, JSON.stringify(r));
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
@@ -256,6 +260,7 @@ MONG_DOI = {
     "luu_khi_xuat": "**viết tiếp lúc xuất**",
     "thu_khi_xuat": True,
     "xuat_xong_con_sua": [True, False],
+    "ket_tieng": ["⏸ Dừng", "▶ Phát", True, True, 0],
     "xuat_huy": ["Lỗi: Đã hủy xuất video", True, True],
     "luu_kieu_hinh": ["vo", "9:16"],
     "du_an_rong": [True, "0:00 / 0:00", "bang"],

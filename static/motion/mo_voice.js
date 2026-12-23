@@ -71,10 +71,17 @@
       playing = [];
     }
 
+    // Đường tiếng bị kẹt: bỏ đi, lần phát sau mở đường mới (file đã nạp vẫn dùng được).
+    function reset() {
+      stop();
+      if (ctx) ctx.close();
+      ctx = null;
+    }
+
     // Sóng âm và chỗ lặng của lượt thu đã nạp; chưa nạp thì null.
     function info(take) { return infos.get(take) || null; }
 
-    return { load, setParts, start, stop, info };
+    return { load, setParts, start, stop, reset, info };
   }
 
   global.MotionVoice = { create };

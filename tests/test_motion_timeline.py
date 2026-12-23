@@ -49,6 +49,10 @@ for (const doc of [false, true]) {
   r["phu_de_mau_" + (doc ? "doc" : "ngang")] = [c.every((x) => x.text.length <= max), c.every((x, i) => x.end > x.start && (!i || x.start >= c[i - 1].end - 1e-9)), c[c.length - 1].end <= gio.total,
     c.map((x) => x.text).join(" ") === mau.flatMap((s) => s.beats.map(M.spokenText)).join(" ").replace(/\s+/g, " ")];
 }
+// Cảnh đã thu, đoạn thu bắt đầu ở giây 10 của lượt: giờ phụ đề phải tính theo chỗ lặng của lượt thu rồi đổi về giờ video.
+r.phu_de_theo_giong = (() => { const c = kb("# Mở\n> một hai, ba bốn"), l = [{ take: "a", in: 3, out: 5, gain: 1, key: A.sceneKey(c[0]), beats: [0], weak: [] }, { take: "a", in: 10, out: 14, gain: 1, key: A.sceneKey(c[1]), beats: [0], weak: [] }];
+  const t = A.voiceTiming(c, l, {}), info = { start: 3.2, end: 13.5, pauses: [[4.4, 10.2], [11.2, 12.5]] };
+  return [P.cuesOf(c, t, () => info, false).map((x) => [x.start, x.end, x.text]), P.wordTimes(["một", "hai,", "ba", "bốn"], P.soundSpans(info, 10, 14)).map((x) => r2(x[0]))]; })();
 r.srt = P.toSrt([{ start: 0.5, end: 2, text: "Một" }, { start: 3661.0456, end: 3662, text: "Hai" }]);
 r.tim_cau = [P.cueAt([{ start: 1, end: 2, text: "a" }], 1).text, P.cueAt([{ start: 1, end: 2, text: "a" }], 2)];
 
@@ -95,6 +99,7 @@ chuot("pointerdown", 2.5 * pps); chuot("pointerup", 2.5 * pps);
 r.bam_cho_trong = [tua.splice(0), ra];
 chuot("pointerdown", 1.5 * pps + 2); chuot("pointermove", 1.5 * pps + 2 - 0.12 * pps); chuot("pointerup", 0);
 r.keo_that = [ra[0][0].beats, ra[1], tua.length]; ra = null;
+chuot("pointerdown", 3 * pps); chuot("pointermove", 3.4 * pps); chuot("pointermove", 3 * pps); chuot("pointerup", 0); r.keo_roi_tra_lai = [ra, tua.splice(0)];
 chuot("pointerdown", 6 * pps); chuot("pointermove", 5 * pps); chuot("pointerup", 5 * pps);   // ranh giới 2 lượt thu: không kéo được, chỉ tua
 r.khong_keo_giua_2_luot = [ra, tua.splice(0).length];
 chuot("pointerdown", 4 * pps); chuot("pointerup", 4 * pps);
@@ -104,6 +109,7 @@ cho = false; chuot("pointerdown", 1.5 * pps); chuot("pointermove", 1 * pps); chu
 r.huy_va_khoa = [ra, tua.splice(0).length];
 dom.zoomIn.fire("click"); dom.zoomIn.fire("click");
 const w1 = parseFloat(dom.wide.style.width); line.at(7); const cuon = dom.scroll.scrollLeft > 0;
+dom.scroll.scrollLeft = 5; line.at(7); r.ve_lai_khong_giat = dom.scroll.scrollLeft;
 for (let i = 0; i < 9; i++) dom.zoomOut.fire("click");
 r.phong_to = [w1 > 1400, cuon, parseFloat(dom.wide.style.width) <= 600];
 line.set(A.voiceTiming(canh, [], {})); r.chua_thu_thi_an = dom.box.hidden;
@@ -136,6 +142,7 @@ MONG_DOI: dict[str, Any] = {
     "khoang_tieng": [[[0.5, 2.5], [3.5, 5.5]], [[0, 3]], [[0, 1]]],
     "chia_dong": [["Xin chào"], ["Hôm nay trời đẹp,", "mình ra ngoài chơi"], ["một hai ba bốn", "năm sáu bảy tám"], ["x" * 60, "y"]],
     "phu_de_mau_ngang": [True, True, True, True], "phu_de_mau_doc": [True, True, True, True],
+    "phu_de_theo_giong": [[[0.2, 1.8, "Mở"], [2.2, 6, "một hai, ba bốn"]], [0.2, 0.7, 2.5, 3]],
     "srt": "1\n00:00:00,500 --> 00:00:02,000\nMột\n\n2\n01:01:01,046 --> 01:01:02,000\nHai\n",
     "tim_cau": ["a", None],
     "moc": ["0 0 0 false false", "0 1 1.5 true true", "0 2 3 true true", "1 0 4 true true", "2 0 6 false false"],
@@ -153,6 +160,8 @@ MONG_DOI: dict[str, Any] = {
     "khong_keo_giua_2_luot": [None, 1],
     "bam_moc_vang": [[], 4],
     "huy_va_khoa": [None, 1],
+    "keo_roi_tra_lai": [None, [3]],
+    "ve_lai_khong_giat": 5,
     "phong_to": [True, True, True],
     "chua_thu_thi_an": True,
     "phu_de_tren_hinh": [[[], False], [[], True]],

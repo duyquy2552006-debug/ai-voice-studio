@@ -28,7 +28,8 @@
   let exporting = null;    // {cancelled} khi đang xuất video
   let pending = null;      // bản thu chưa xử lý xong {body, ext, from, scenes}: giữ lại để gửi lại được
   const voice = window.MotionVoice.create((take) => Api.BASE + "/" + current.id + "/takes/" + take);
-  const player = window.MotionPlayer.create({ canvas: $("moCanvas"), play: $("moPlay"), seek: $("moSeek"), clock: $("moClock"), onTime: (t) => timeline.at(t) }, voice);
+  const player = window.MotionPlayer.create({ canvas: $("moCanvas"), play: $("moPlay"), seek: $("moSeek"), clock: $("moClock"), onTime: (t) => timeline.at(t),
+    onStuck: () => setStatus("Máy chưa phát được tiếng. Bấm Phát lại.") }, voice);
   const timeline = window.MotionTimeline.create({
     box: $("moTimeline"), scroll: $("moTlScroll"), wide: $("moTlWide"), canvas: $("moTlCanvas"), head: $("moTlHead"),
     zoomIn: $("moZoomIn"), zoomOut: $("moZoomOut")
