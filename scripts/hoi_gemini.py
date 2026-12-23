@@ -66,9 +66,11 @@ def changed_between(before: dict[str, str], after: dict[str, str]) -> list[str]:
 
 
 def snapshot(root: Path = ROOT) -> dict[str, str]:
-    """{file khác HEAD hoặc chưa track: hash nội dung}, kèm mã HEAD để bắt cả trường hợp lỡ commit."""
+    """{file khác HEAD hoặc chưa track: hash nội dung}, kèm mã HEAD và vùng chờ commit (index)."""
     names = git("diff", "--name-only", "-z", "HEAD", root=root) + git("ls-files", "-o", "--exclude-standard", "-z", root=root)
     out = {"(HEAD)": git("rev-parse", "HEAD", root=root).strip()}
+    staged = git("diff", "--cached", "--raw", "--no-abbrev", "-z", "HEAD", root=root)
+    out["(index)"] = hashlib.sha256(staged.encode("utf-8")).hexdigest()
     for name in filter(None, names.split("\0")):
         p = root / name
         out[name] = hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else "(không có)"

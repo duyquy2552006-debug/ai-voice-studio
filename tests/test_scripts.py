@@ -156,6 +156,9 @@ def test_hoi_gemini() -> None:
         (repo / "do_dang.txt").write_text("nguoi dung sua", encoding="utf-8")
         (repo / "sach.txt").unlink()
         assert doi() == ["sach.txt"]
+        (repo / "sach.txt").write_text("goc", encoding="utf-8")
+        g("add", "do_dang.txt")
+        assert doi() == ["(index)"], "chỉ đổi vùng chờ commit cũng phải bị bắt"
     finally:
         for p in repo.rglob("*"):  # Windows: file trong .git chỉ đọc, rmtree không xóa được
             p.chmod(0o777)
