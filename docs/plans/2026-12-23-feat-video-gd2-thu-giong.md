@@ -1,6 +1,6 @@
 # Video kiến thức GĐ2 — Thu giọng tự đọc, máy tự chia nhịp
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/video-gd2 · PR: # · Tạo: 2026-12-23 · Cập nhật: 2026-12-23
+Nhánh: feat/video-gd2 · PR: #22 · Tạo: 2026-12-23 · Cập nhật: 2026-12-23
 
 ## Nhật ký
 - 2026-12-23: viết xong; Edge thật + micro giả: 4 nhịp lệch 0,00 s, phát lại đúng · Bước tiếp: PR, /code-review, merge; rồi GĐ3 (xuất MP4)
