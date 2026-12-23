@@ -89,8 +89,9 @@ def thu(e: Edge, http: Http, pid: str, wav: Path) -> tuple[bool, str]:
     t0 = float(e.js('document.getElementById("moSeek").value'))
     time.sleep(1)
     di = float(e.js('document.getElementById("moSeek").value')) - t0
+    nut = e.js('document.getElementById("moPlay").textContent + " " + document.getElementById("moSeek").value + " " + document.getElementById("moStatus").textContent')
     ok = len(beats) == len(giay) and not seg.get("weak") and lech < 0.12 and chay and 0.6 < di < 1.6 and bool(nhac)
-    return ok, f"{len(beats)} nhịp, lệch mốc {lech:.2f}s, nghi ngờ {seg.get('weak')}, phát lại 1 s → đi {di:.2f}s ({bat_dau}→{t0}, {e.js('document.getElementById("moPlay").textContent + " " + document.getElementById("moSeek").value')}, {e.js(status)})"
+    return ok, f"{len(beats)} nhịp, lệch mốc {lech:.2f}s, nghi ngờ {seg.get('weak')}, phát lại 1 s → đi {di:.2f}s ({bat_dau}→{t0}, {nut})"
 
 
 def moc(e: Edge) -> tuple[bool, str]:
