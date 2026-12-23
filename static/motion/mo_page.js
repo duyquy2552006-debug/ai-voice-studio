@@ -7,8 +7,9 @@
   const Scenes = window.MotionScenes;
   const Align = window.MotionAlign;
   const Subs = window.MotionSubs;
+  const Assets = window.MotionAssets;
   const Api = window.MotionApi;
-  const { el, mmss, rows } = window.MotionList;
+  const { el, option, mmss, rows } = window.MotionList;
   const api = Api.call;
   const $ = (id) => document.getElementById(id);
 
@@ -25,9 +26,12 @@
   let soundReady = Promise.resolve();   // xong khi tiếng đã nạp: lúc đó mới biết chỗ lặng để đặt phụ đề
   let cues = [];           // phụ đề cả video (MotionSubs)
   let history = [];        // [{segments, take}] để hoàn tác: lượt thu gần nhất, rồi các lần kéo mốc sau nó
-  let exporting = null;    // {cancelled} khi đang xuất video
+  let exporting = false;
+  let picsReady = Promise.resolve();    // xong khi mọi ảnh trong kịch bản đã nạp (hoặc máy chủ báo không có)
   let pending = null;      // bản thu chưa xử lý xong {body, ext, from, scenes}: giữ lại để gửi lại được
   const voice = window.MotionVoice.create((take) => Api.BASE + "/" + current.id + "/takes/" + take);
+  const assets = Assets.create((name) => Api.BASE + "/" + current.id + "/assets/" + name);
+  const exportUi = window.MotionExportUi.create($, setStatus);
   const player = window.MotionPlayer.create({ canvas: $("moCanvas"), play: $("moPlay"), seek: $("moSeek"), clock: $("moClock"), onTime: (t) => timeline.at(t),
     onStuck: () => setStatus("Máy chưa phát được tiếng. Bấm Phát lại.") }, voice);
   const timeline = window.MotionTimeline.create({
@@ -50,9 +54,9 @@
 
   // Đang xuất vẫn viết tiếp và lưu được; chỉ khóa việc đổi dự án và thu giọng.
   function syncButtons() {
-    const locked = busy || !!exporting;
+    const locked = busy || exporting;
     $("moSave").disabled = busy;
-    ["moNew", "moProject", "moRetry"].forEach((id) => { $(id).disabled = locked; });
+    ["moNew", "moProject", "moRetry", "moAddPic"].forEach((id) => { $(id).disabled = locked; });
     ["moRecord", "moImport", "moExport"].forEach((id) => { $(id).disabled = locked || !parsed.scenes.length; });
     $("moRetry").hidden = !pending;
     const last = history[history.length - 1];
@@ -65,7 +69,7 @@
     parsed = Core.parseScript($("moScript").value);
     const timing = Align.voiceTiming(parsed.scenes, segments, { rate: Api.readingRate() });
     cues = Subs.cuesOf(parsed.scenes, timing, (take) => { const i = voice.info(take); return i && i.sound; }, $("moAspect").value === "9:16");
-    model = Scenes.buildModel(parsed.scenes, { aspect: $("moAspect").value, theme: $("moTheme").value, timing, subs: $("moSubs").checked ? cues : null });
+    model = Scenes.buildModel(parsed.scenes, { aspect: $("moAspect").value, theme: $("moTheme").value, timing, subs: $("moSubs").checked ? cues : null, images: assets.images });
     const voiced = timing.scenes.filter((s) => s.voice).length, n = parsed.scenes.length;
     $("moTotal").textContent = !n ? "" : n + " cảnh · " + (voiced === n ? "" : "ước tính ") + mmss(timing.total) + (voiced ? " · đã thu " + voiced + "/" + n : "");
     syncButtons();
@@ -76,6 +80,11 @@
     $("moScenes").replaceChildren(...list);
     timeline.set(timing);
     player.setModel(model);
+    if (current) {
+      const pics = assets.sync(Assets.namesOf(parsed.scenes));
+      picsReady = pics.ready;
+      if (pics.fresh) picsReady.then(() => player.draw());
+    }
     loadSound(Align.audioParts(timing));
   }
 
@@ -132,16 +141,8 @@
 
   async function refreshList() {
     const { projects } = await api("GET", "");
-    const opts = projects.map((p) => {
-      const o = el("option", "", p.title || p.id);
-      o.value = p.id;
-      return o;
-    });
-    if (!current) {
-      const o = el("option", "", "(dự án mới, chưa lưu)");
-      o.value = "";
-      opts.unshift(o);
-    }
+    const opts = projects.map((p) => option(p.id, p.title || p.id));
+    if (!current) opts.unshift(option("", "(dự án mới, chưa lưu)"));
     $("moProject").replaceChildren(...opts);
     $("moProject").value = current ? current.id : "";
     return projects;
@@ -152,6 +153,7 @@
     segments = project ? project.segments : [];
     pending = null;
     history = [];
+    assets.clear();
     $("moDone").hidden = true;
     $("moTitle").value = project ? project.title : "";
     $("moAspect").value = project ? project.aspect : "16:9";
@@ -235,7 +237,7 @@
       try {
         player.pause();
         player.lock(true);
-        player.setModel(Scenes.buildModel(scenes, { aspect: $("moAspect").value, theme: $("moTheme").value, timing }));
+        player.setModel(Scenes.buildModel(scenes, { aspect: $("moAspect").value, theme: $("moTheme").value, timing, images: assets.images }));
         player.seek(0);
         const wav = await recorder.capture(prompts);
         if (!wav) { setStatus("Đã bỏ lượt thu"); return; }
@@ -279,39 +281,33 @@
       await saveNow();
       await soundReady;   // chưa nạp xong tiếng thì phụ đề chưa đúng giờ
       if (!soundKey) throw new Error("chưa nạp được giọng đã thu nên phụ đề sẽ lệch. Thử xuất lại.");
-      const silent = model.timing.scenes.filter((s) => !s.voice).length;
-      if (silent && !window.confirm("Còn " + silent + " cảnh chưa thu giọng, video sẽ im lặng ở đó. Vẫn xuất?")) return;
-      exporting = { cancelled: false };
-      job = { id: current.id, title: $("moTitle").value, model, parts: Align.audioParts(model.timing), srt: Subs.toSrt(cues), signal: exporting };
+      await picsReady;
+      const silent = model.timing.scenes.filter((s) => !s.voice).length, lost = Assets.namesOf(parsed.scenes).filter((n) => !assets.images.has(n));
+      const miss = (silent ? "Còn " + silent + " cảnh chưa thu giọng, video sẽ im lặng ở đó. " : "") + (lost.length ? "Chưa có ảnh: " + lost.join(", ") + ". " : "");
+      if (miss && !window.confirm(miss + "Vẫn xuất?")) return;
+      exporting = true;
+      job = { id: current.id, title: $("moTitle").value, model, parts: Align.audioParts(model.timing), srt: Subs.toSrt(cues) };
     });
     if (!job) return;
-    const began = performance.now();
     player.pause();
-    $("moDone").hidden = true;
-    $("moExporting").hidden = false;
-    try {
-      const got = await window.MotionExport.run({
-        ...job,
-        onProgress: (p, text) => {
-          $("moProgress").value = p;
-          $("moExportNote").textContent = text + " " + Math.round(p * 100) + "%";
-          $("moExportCancel").disabled = p > 0.9;   // máy chủ đang ghép: không dừng được nữa
-        }
-      });
-      $("moLink").href = $("moDownload").href = got.url;
-      $("moDownload").download = got.name;
-      $("moSrt").hidden = !got.srt_url;
-      if (got.srt_url) { $("moSrt").href = got.srt_url; $("moSrt").download = got.name.replace(/mp4$/, "srt"); }
-      $("moPath").textContent = got.path;
-      $("moDone").hidden = false;
-      setStatus("Đã xuất video " + mmss(got.duration_sec) + " (mất " + mmss((performance.now() - began) / 1000) + ")" + (isDirty() ? " · còn thay đổi chưa lưu" : ""));
-    } catch (err) {
-      setStatus("Lỗi: " + err.message);
-    } finally {
-      exporting = null;
-      $("moExporting").hidden = true;
-      syncButtons();
-    }
+    await exportUi.run(job, () => (isDirty() ? " · còn thay đổi chưa lưu" : ""));
+    exporting = false;
+    syncButtons();
+  }
+
+  // Cất ảnh lên máy chủ rồi chèn dòng [ảnh] vào chỗ con trỏ (kịch bản đang nhắc tới ảnh đó rồi thì chỉ nạp lại).
+  function addPicture(file) {
+    return exclusive(async () => {
+      if (!current) await saveNow();
+      setStatus("Đang gửi ảnh…");
+      const { name } = await api("POST", "/" + current.id + "/asset?name=" + encodeURIComponent(file.name), null, file);
+      const used = Assets.namesOf(Core.parseScript($("moScript").value).scenes).includes(name);
+      assets.forget(name);
+      if (!used) { Assets.insertInto($("moScript"), name); editNo++; }
+      render();
+      showCursorScene();
+      setStatus("Đã thêm ảnh " + name + (used ? "" : ". Viết chú thích sau dấu |"));
+    });
   }
 
   function okToLeave() {
@@ -323,11 +319,7 @@
     li.append(el("code", "", t.syntax));
     return li;
   }));
-  $("moTheme").append(...Object.entries(Draw.THEMES).map(([id, th]) => {
-    const o = el("option", "", th.label);
-    o.value = id;
-    return o;
-  }));
+  $("moTheme").append(...Object.entries(Draw.THEMES).map(([id, th]) => option(id, th.label)));
   $("moTheme").value = "bang";
   $("moScript").addEventListener("input", () => touch(true));
   ["moTitle", "moAspect", "moTheme", "moSubs"].forEach((id) => $(id).addEventListener("input", () => touch(false)));
@@ -358,9 +350,14 @@
   $("moRecord").addEventListener("click", () => record(0, parsed.scenes.length));
   $("moUndo").addEventListener("click", () => { if (!busy && history.length) changeVoice(history.pop().segments); });
   $("moExport").addEventListener("click", exportVideo);
-  $("moExportCancel").addEventListener("click", () => { if (exporting) exporting.cancelled = true; });
   $("moRetry").addEventListener("click", () => exclusive(sendTake));
   $("moImport").addEventListener("click", () => $("moFile").click());
+  $("moAddPic").addEventListener("click", () => $("moPic").click());
+  $("moPic").addEventListener("change", () => {
+    const file = $("moPic").files[0];
+    $("moPic").value = "";
+    if (file) addPicture(file);
+  });
   $("moFile").addEventListener("change", () => {
     const file = $("moFile").files[0];
     $("moFile").value = "";   // chọn lại đúng file đó vẫn nhận

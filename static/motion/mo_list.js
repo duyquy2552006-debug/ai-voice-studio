@@ -12,6 +12,12 @@
     return e;
   }
 
+  function option(value, text) {
+    const o = el("option", "", text);
+    o.value = value;
+    return o;
+  }
+
   function mmss(sec) {
     const s = Math.round(sec);
     return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
@@ -62,5 +68,5 @@
     });
   }
 
-  global.MotionList = { el, mmss, rows };
+  global.MotionList = { el, option, mmss, rows };
 })(window);

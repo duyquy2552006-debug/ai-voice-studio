@@ -1,5 +1,5 @@
 /* MotionScenes — vẽ từng loại cảnh theo giây. renderFrame(ctx, model, t) dùng chung cho xem trước và xuất video.
-   Thêm loại cảnh: 1 mục trong Core.SCENE_TYPES (cú pháp) + 1 hàm cùng id trong PAINT ở đây. */
+   Thêm loại cảnh: 1 mục trong Core.SCENE_TYPES (cú pháp) + 1 hàm cùng id trong PAINT (ở đây hoặc mo_scenes2.js). */
 (function (global) {
   "use strict";
 
@@ -9,7 +9,7 @@
   const EXIT = 0.35;   // giây cảnh mờ đi trước khi sang cảnh sau (nằm trong khoảng nghỉ giữa cảnh)
 
   // ---------- bối cảnh của 1 khung hình ----------
-  // c: {ctx, F, th, sc, tm, t, seed, no, items, pos} — items: nhịp nội dung (bỏ nhịp tiêu đề phần), pos: nhịp đang đọc.
+  // c: {ctx, F, th, sc, tm, t, seed, no, items, pos, images} — items: nhịp nội dung (bỏ nhịp tiêu đề phần), pos: nhịp đang đọc.
   function appear(c, it, dur, name) { return ease(name || "outCubic", progress(c.t, it.start, dur || 0.45)); }
 
   // Nhịp đã đọc qua thì mờ bớt để mắt theo nhịp đang đọc.
@@ -248,6 +248,7 @@
 
   // ---------- cả video ----------
   // Gom mọi thứ cần để vẽ. timing: giờ thật sau khi thu; không có thì dùng giờ ước tính. subs: phụ đề (MotionSubs.cuesOf), null = tắt.
+  // images: Map tên ảnh → {img, w, h} (MotionAssets), ảnh chưa có thì vẽ khung báo thiếu.
   function buildModel(scenes, o) {
     const opt = o || {};
     let chot = 0;
@@ -255,6 +256,7 @@
       scenes,
       timing: opt.timing || Core.estimateTiming(scenes),
       subs: opt.subs || null,
+      images: opt.images || null,
       frame: Draw.frameOf(opt.aspect, !!opt.subs),
       theme: Draw.themeOf(opt.theme),
       kineticNo: scenes.map((s) => (s.type === "kinetic" ? chot++ : 0))
@@ -304,7 +306,7 @@
       const out = last ? 0 : progress(t, tm.start + tm.dur, EXIT);
       faded(ctx, 1 - out, () => {
         ctx.translate(0, -40 * out * out);
-        PAINT[sc.type]({ ctx, F, th, sc, tm, t, seed: "canh" + i + "-", no: model.kineticNo[i], items, pos });
+        PAINT[sc.type]({ ctx, F, th, sc, tm, t, seed: "canh" + i + "-", no: model.kineticNo[i], items, pos, images: model.images });
       });
     }
     const cue = model.subs && global.MotionSubs.cueAt(model.subs, t);
@@ -312,5 +314,5 @@
     ctx.restore();
   }
 
-  global.MotionScenes = { PAINT, buildModel, sceneAt, spotAtLine, renderFrame };
+  global.MotionScenes = { PAINT, kit: { header, faded, page, appear }, buildModel, sceneAt, spotAtLine, renderFrame };
 })(window);

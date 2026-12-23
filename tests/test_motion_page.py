@@ -35,7 +35,14 @@ const db = {};
 const nhan = [];   // bản thu máy chủ đã nhận
 let answer = true, asked = 0, hold = null, force = null;
 
+const kho = {}, xinAnh = [];   // ảnh máy chủ đã nhận
+async function anhFake(url, o) {
+  if (o) { const ten = "anh-" + (Object.keys(kho).length + 1) + ".png"; kho[ten] = o.body; return { ok: true, status: 200, json: async () => ({ name: ten }) }; }
+  const ten = url.split("/").pop(); xinAnh.push(ten);
+  return { ok: ten in kho, blob: async () => kho[ten] };
+}
 async function fetchFake(url, o) {
+  if (/\/assets?[/?]/.test(url)) return anhFake(url, o);
   const [duong, hoi] = url.split("?"), id = duong.split("/projects")[1].slice(1), body = o.body && !hoi ? JSON.parse(o.body) : null;
   const res = (status, data) => ({ ok: status < 400, status, json: async () => JSON.parse(JSON.stringify(data)) });
   if (hold && o.method === "GET" && id) await hold;
@@ -52,7 +59,7 @@ let frames = [];   // khung hình đang chờ của requestAnimationFrame
 const window = { confirm() { asked++; return answer; }, addEventListener() {}, requestAnimationFrame(f) { frames.push(f); },
   getComputedStyle: () => ({ getPropertyValue: () => "#111" }) };
 const nextFrame = (ms) => { const f = frames; frames = []; f.forEach((g) => g(ms)); };
-const ctx = { window, performance, fetch: fetchFake, setTimeout, clearTimeout,
+const ctx = { window, performance, fetch: fetchFake, setTimeout, clearTimeout, createImageBitmap: async () => ({ width: 200, height: 100 }),
   document: { getElementById: $, createElement: node, addEventListener() {}, fonts: { load: async () => [{}] } } };
 vm.createContext(ctx);
 const wait = () => new Promise((r) => setTimeout(r, 5));
@@ -207,6 +214,15 @@ const status = () => $("moStatus").textContent;
   ctx.window.MotionExport.run = async (o) => { $("moExportCancel").fire("click"); if (o.signal.cancelled) throw new Error("Đã hủy xuất video"); };
   await $("moExport").fire("click"); await wait();
   r.xuat_huy = [status(), $("moDone").hidden, $("moExporting").hidden];
+  // Thêm ảnh: chèn dòng sau con trỏ, vẽ được ngay, xuất kèm ảnh; ảnh thiếu thì hỏi trước.
+  type("moScript", "- một\nlời một\n- hai"); await cho(); $("moScript").selectionStart = 2;
+  $("moPic").files = [{ name: "Ảnh chụp.png" }]; $("moPic").fire("change"); await wait();
+  r.them_anh = [$("moScript").value, status().startsWith("Đã thêm ảnh anh-1.png"), xinAnh.join(), pen.log.filter((x) => x[0] === "drawImage").length > 0];
+  xin = null; ctx.window.MotionExport.run = async (o) => { xin = o; return { url: "", name: "", path: "", duration_sec: 5 }; };
+  await $("moExport").fire("click"); await wait(); r.xuat_co_anh = [xin.model.images.has("anh-1.png")];
+  type("moScript", "[ảnh] mat.png | x"); await cho(); let hoiGi = ""; const cu = ctx.window.confirm; ctx.window.confirm = (s) => { hoiGi = s; return false; };
+  xin = null; await $("moExport").fire("click"); await wait(); ctx.window.confirm = cu;
+  r.xuat_thieu_anh = [hoiGi.includes("Chưa có ảnh: mat.png"), xin === null];
   // Tiếng của máy không chạy: sau 2 giây phải dừng và báo, không đứng im.
   $("moPlay").fire("click"); $("moPlay").fire("click"); frames = []; ghi.start = (t) => () => t;
   $("moPlay").fire("click"); nextFrame(0); nextFrame(1500); const dang = $("moPlay").textContent; nextFrame(2100);
@@ -262,6 +278,9 @@ MONG_DOI = {
     "xuat_xong_con_sua": [True, False],
     "ket_tieng": ["⏸ Dừng", "▶ Phát", True, True, 0],
     "xuat_huy": ["Lỗi: Đã hủy xuất video", True, True],
+    "them_anh": ["- một\nlời một\n[ảnh] anh-1.png | \n- hai", True, "anh-1.png", True],
+    "xuat_co_anh": [True],
+    "xuat_thieu_anh": [True, True],
     "luu_kieu_hinh": ["vo", "9:16"],
     "du_an_rong": [True, "0:00 / 0:00", "bang"],
 }

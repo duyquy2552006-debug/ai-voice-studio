@@ -92,6 +92,8 @@
       <section class="card">
         <div class="card-header">
           <h2 class="card-title">Kịch bản</h2>
+          <button id="moAddPic" class="btn btn-sm" type="button" title="Ảnh png, jpg, webp: chèn vào chỗ con trỏ">🖼 Thêm ảnh</button>
+          <input id="moPic" type="file" accept="image/png,image/jpeg,image/webp" hidden />
           <button id="moSample" class="btn btn-sm" type="button">Dùng kịch bản mẫu</button>
         </div>
         <textarea id="moScript" maxlength="100000" spellcheck="false" aria-label="Kịch bản"></textarea>
@@ -166,9 +168,12 @@
     </div>
   </div>
   <script src="motion/mo_core.js"></script>
+  <script src="motion/mo_types.js"></script>
   <script src="motion/mo_draw.js"></script>
   <script src="motion/mo_kinetic.js"></script>
   <script src="motion/mo_scenes.js"></script>
+  <script src="motion/mo_scenes2.js"></script>
+  <script src="motion/mo_assets.js"></script>
   <script src="motion/mo_player.js"></script>
   <script src="motion/mo_align.js"></script>
   <script src="motion/mo_subs.js"></script>
@@ -177,6 +182,7 @@
   <script src="motion/mo_api.js"></script>
   <script src="motion/mo_export.js"></script>
   <script src="motion/mo_list.js"></script>
+  <script src="motion/mo_export_ui.js"></script>
   <script src="motion/mo_timeline.js"></script>
   <script src="motion/mo_page.js"></script>
 </body>
