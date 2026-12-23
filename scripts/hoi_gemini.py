@@ -5,13 +5,14 @@ Chế độ:
   --review-diff [base]        soát diff `base...HEAD` (mặc định base = main)
   --ideas <file đề bài>       nghĩ 2–3 hướng độc lập
 
-agy chạy với cwd = gốc repo này. Gemini chỉ được dặn bằng lời là không sửa file, nên script so `git status --porcelain`
-trước/sau: có file đổi → in cảnh báo rõ + thoát mã 2 (người dùng tự xem `git status`, KHÔNG reset --hard / clean).
+agy chạy với cwd = gốc repo này. Gemini chỉ được dặn bằng lời là không sửa file, nên script so NỘI DUNG các file khác HEAD
+trước/sau (bắt được cả file đang sửa dở bị ghi đè; không thấy file bị .gitignore bỏ qua): có file đổi → in cảnh báo rõ + thoát mã 2 (người dùng tự xem `git status`, KHÔNG reset --hard / clean).
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess
@@ -59,10 +60,19 @@ def parse_answer(out: str) -> tuple[str, bool]:
         return out.strip()[-2000:] or "(agy không trả gì)", False
 
 
-def changed_between(before: str, after: str) -> list[str]:
-    """Các dòng `git status --porcelain` có ở sau mà không có ở trước (file mới đổi/thêm)."""
-    seen = set(before.splitlines())
-    return [ln for ln in after.splitlines() if ln not in seen]
+def changed_between(before: dict[str, str], after: dict[str, str]) -> list[str]:
+    """File có dấu vân tay khác nhau giữa 2 lần chụp (hàm thuần). Gồm cả file đang sửa dở bị trả về như cũ."""
+    return sorted(f for f in before.keys() | after.keys() if before.get(f) != after.get(f))
+
+
+def snapshot(root: Path = ROOT) -> dict[str, str]:
+    """{file khác HEAD hoặc chưa track: hash nội dung}, kèm mã HEAD để bắt cả trường hợp lỡ commit."""
+    names = git("diff", "--name-only", "-z", "HEAD", root=root) + git("ls-files", "-o", "--exclude-standard", "-z", root=root)
+    out = {"(HEAD)": git("rev-parse", "HEAD", root=root).strip()}
+    for name in filter(None, names.split("\0")):
+        p = root / name
+        out[name] = hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else "(không có)"
+    return out
 
 
 def plan_args(path: Path) -> tuple[str, list[str]]:
@@ -81,8 +91,8 @@ def find_agy() -> str:
     sys.exit("Không thấy agy: mở Antigravity và đăng nhập gói Google AI Pro.")
 
 
-def git(*args: str) -> str:
-    r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+def git(*args: str, root: Path = ROOT) -> str:
+    r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         sys.exit(f"git {' '.join(args)} lỗi: {r.stderr.strip()[-300:]}")
     return r.stdout
@@ -90,7 +100,7 @@ def git(*args: str) -> str:
 
 def run_agy(prompt: str, model: str | None, timeout: int, add_dirs: list[str] | None = None) -> int:
     """Chạy 1 lượt agy, in câu trả lời; trả 2 nếu Gemini lỡ đổi file, 1 nếu agy lỗi, 0 nếu ổn."""
-    before = git("status", "--porcelain")
+    before = snapshot()
     args = build_agy_args(find_agy(), prompt, model, add_dirs)
     try:
         r = subprocess.run(args, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
@@ -99,7 +109,7 @@ def run_agy(prompt: str, model: str | None, timeout: int, add_dirs: list[str] | 
     except subprocess.TimeoutExpired:
         out, code = f"Quá {timeout}s, agy bị dừng.", 1
     print(out)
-    changed = changed_between(before, git("status", "--porcelain"))
+    changed = changed_between(before, snapshot())
     if changed:
         print("\n!!! CẢNH BÁO: Gemini đã đổi file trong repo (việc này chỉ được ĐỌC):", file=sys.stderr)
         for ln in changed:
@@ -110,6 +120,8 @@ def run_agy(prompt: str, model: str | None, timeout: int, add_dirs: list[str] | 
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):  # Windows qua ống: cp1258 không in được mọi chữ Việt
+        stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--review-plan", metavar="FILE")
@@ -119,7 +131,6 @@ def main() -> int:
     ap.add_argument("--model", default=None, help="tên model agy (bỏ trống = mặc định của agy)")
     ap.add_argument("--timeout", type=int, default=600)
     a = ap.parse_args()
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     add_dirs: list[str] = []
     if a.review_diff is not None:

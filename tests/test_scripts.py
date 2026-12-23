@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -13,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import do_token  # noqa: E402
-import hoi_gemini  # noqa: E402,F401
+import hoi_gemini  # noqa: E402
 import pr  # noqa: E402
 
 PLAN = """# Kế hoạch thử
@@ -114,8 +116,6 @@ def test_do_token() -> None:
 
 
 def test_hoi_gemini() -> None:
-    import hoi_gemini
-
     # 3 chế độ: lệnh agy đủ cờ, chữ lệnh điền đúng chỗ, không còn {…} chưa điền
     p1 = hoi_gemini.build_prompt("plan", target="docs/specs/x.md")
     p2 = hoi_gemini.build_prompt("diff", diff="workspace_data/.hoi_gemini/diff.patch", about="thử")
@@ -133,12 +133,37 @@ def test_hoi_gemini() -> None:
     assert name == "docs/plans/_MAU.md" and dirs == [], (name, dirs)
     name, dirs = hoi_gemini.plan_args(Path(tempfile.gettempdir()) / "ke_hoach.md")
     assert dirs and Path(name).name == "ke_hoach.md", (name, dirs)
-    # phát hiện file đổi: 2 chuỗi git status giả lập
-    before = " M AGENTS.md\n?? ghi_chu.txt\n"
-    assert hoi_gemini.changed_between(before, before) == []
-    assert hoi_gemini.changed_between(before, " M AGENTS.md\n?? ghi_chu.txt\n M dsp.py\n") == [" M dsp.py"]
-    assert hoi_gemini.changed_between("", "?? moi.py\n") == ["?? moi.py"]
-    assert hoi_gemini.changed_between(before, "") == [], "file được khôi phục không phải cảnh báo"
+    # phát hiện file đổi trên repo git thật ở thư mục tạm
+    repo = Path(tempfile.mkdtemp(prefix="avs_hg_"))
+    try:
+        g = lambda *a: hoi_gemini.git("-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=", *a, root=repo)  # noqa: E731
+        g("init", "-q")
+        for f in ("sach.txt", "do_dang.txt"):
+            (repo / f).write_text("goc", encoding="utf-8")
+        g("add", ".")
+        g("commit", "-q", "-m", "goc")
+        (repo / "do_dang.txt").write_text("nguoi dung sua", encoding="utf-8")
+        (repo / "kế hoạch.md").write_text("nhap", encoding="utf-8")
+        before = hoi_gemini.snapshot(repo)
+        doi = lambda: hoi_gemini.changed_between(before, hoi_gemini.snapshot(repo))  # noqa: E731
+        assert doi() == []
+        (repo / "do_dang.txt").write_text("gemini de len", encoding="utf-8")
+        (repo / "kế hoạch.md").write_text("gemini de len", encoding="utf-8")
+        assert doi() == ["do_dang.txt", "kế hoạch.md"], "file đang sửa dở / chưa track bị ghi đè phải bị bắt"
+        (repo / "do_dang.txt").write_text("goc", encoding="utf-8")
+        (repo / "kế hoạch.md").write_text("nhap", encoding="utf-8")
+        assert doi() == ["do_dang.txt"], "bản sửa dở bị trả về như cũ cũng là mất việc"
+        (repo / "do_dang.txt").write_text("nguoi dung sua", encoding="utf-8")
+        (repo / "sach.txt").unlink()
+        assert doi() == ["sach.txt"]
+    finally:
+        for p in repo.rglob("*"):  # Windows: file trong .git chỉ đọc, rmtree không xóa được
+            p.chmod(0o777)
+        shutil.rmtree(repo, ignore_errors=True)
+    # --help in được khi đầu ra qua ống với bảng mã cp1258
+    r = subprocess.run([sys.executable, str(hoi_gemini.ROOT / "scripts" / "hoi_gemini.py"), "--help"],
+                       capture_output=True, env={**os.environ, "PYTHONIOENCODING": "cp1258"}, check=False)
+    assert r.returncode == 0, r.stderr[-300:]
     # đọc câu trả lời JSON của agy
     assert hoi_gemini.parse_answer('log\n{"status": "SUCCESS", "response": "ổn"}') == ("ổn", True)
     assert hoi_gemini.parse_answer('{"status": "ERROR", "error": "hết hạn mức"}') == ("Gemini lỗi: hết hạn mức", False)
