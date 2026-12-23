@@ -166,6 +166,15 @@ const status = () => $("moStatus").textContent;
   type("moScript", "**chưa thu cảnh này**"); await cho(); answer = false; asked = 0; xin = null;
   await $("moExport").fire("click"); await wait(); answer = true;
   r.xuat_canh_cam = [asked, xin === null, $("moExport").disabled];
+  // Đang xuất: viết tiếp + lưu được, không đổi dự án / thu được.
+  let xong; ctx.window.MotionExport.run = async (o) => { o.onProgress(0.95, "x"); await new Promise((f) => { xong = f; }); return { url: "", name: "", path: "", duration_sec: 5 }; };
+  $("moExport").fire("click"); await wait();
+  type("moScript", "**viết tiếp lúc xuất**"); await cho();
+  r.dang_xuat = ["moSave", "moProject", "moRecord", "moImport", "moExport", "moExportCancel"].map((id) => $(id).disabled);
+  await $("moSave").fire("click"); await wait(); r.luu_khi_xuat = db.p4.script;
+  nut(0).fire("click"); r.thu_khi_xuat = status().startsWith("Đang xuất");
+  type("moScript", "**viết thêm nữa**"); xong(); await wait();
+  r.xuat_xong_con_sua = [status().endsWith("chưa lưu"), $("moExport").disabled];
   ctx.window.MotionExport.run = async (o) => { $("moExportCancel").fire("click"); if (o.signal.cancelled) throw new Error("Đã hủy xuất video"); };
   await $("moExport").fire("click"); await wait();
   r.xuat_huy = [status(), $("moDone").hidden, $("moExporting").hidden];
@@ -205,6 +214,10 @@ MONG_DOI = {
     "thu_im_lang": [True, ["✓ Đã ", "✓ Đã ", "✓ Đã "], True],
     "xuat": ["Đã xuất video 1:0", "/v.mp4", "v.mp4", "C:/v.mp4", False, True, True, "p4"],
     "xuat_canh_cam": [1, True, False],
+    "dang_xuat": [False, True, True, True, True, True],
+    "luu_khi_xuat": "**viết tiếp lúc xuất**",
+    "thu_khi_xuat": True,
+    "xuat_xong_con_sua": [True, False],
     "xuat_huy": ["Lỗi: Đã hủy xuất video", True, True],
     "luu_kieu_hinh": ["vo", "9:16"],
     "du_an_rong": [True, "0:00 / 0:00", "bang"],

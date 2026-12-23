@@ -44,13 +44,22 @@
   function setStatus(text) { $("moStatus").textContent = text; }
   function isDirty() { return editNo !== savedNo; }
 
+  // Đang xuất vẫn viết tiếp và lưu được; chỉ khóa việc đổi dự án và thu giọng.
+  function syncButtons() {
+    const locked = busy || !!exporting;
+    $("moSave").disabled = busy;
+    ["moNew", "moProject", "moRetry"].forEach((id) => { $(id).disabled = locked; });
+    ["moRecord", "moImport", "moExport"].forEach((id) => { $(id).disabled = locked || !parsed.scenes.length; });
+    $("moRetry").hidden = !pending;
+  }
+
   function render() {
     parsed = Core.parseScript($("moScript").value);
     const timing = Align.voiceTiming(parsed.scenes, segments, { rate: Api.readingRate() });
     model = Scenes.buildModel(parsed.scenes, { aspect: $("moAspect").value, theme: $("moTheme").value, timing });
     const voiced = timing.scenes.filter((s) => s.voice).length, n = parsed.scenes.length;
     $("moTotal").textContent = !n ? "" : n + " cảnh · " + (voiced === n ? "" : "ước tính ") + mmss(timing.total) + (voiced ? " · đã thu " + voiced + "/" + n : "");
-    ["moRecord", "moImport", "moExport"].forEach((id) => { $(id).disabled = !n; });
+    syncButtons();
     $("moWarnings").replaceChildren(...parsed.warnings.map((w) => el("div", "mo-warn", "Dòng " + w.line + ": " + w.msg)));
 
     const list = parsed.scenes.map((sc, i) => {
@@ -156,17 +165,14 @@
   async function exclusive(fn) {
     if (busy) return;
     busy = true;
-    const controls = ["moSave", "moNew", "moProject", "moRecord", "moImport", "moRetry", "moExport"].map($);
-    controls.forEach((c) => { c.disabled = true; });
+    syncButtons();
     try {
       await fn();
     } catch (err) {
       setStatus("Lỗi: " + err.message);
     } finally {
       busy = false;
-      controls.forEach((c) => { c.disabled = false; });
-      ["moRecord", "moImport", "moExport"].forEach((id) => { $(id).disabled = !parsed.scenes.length; });
-      $("moRetry").hidden = !pending;
+      syncButtons();
       $("moProject").value = current ? current.id : "";
     }
   }
@@ -209,6 +215,7 @@
 
   // Thu count cảnh liền nhau, bắt đầu từ cảnh from: đọc một mạch theo video nháp.
   function record(from, count) {
+    if (exporting) { setStatus("Đang xuất video, đợi xong rồi thu."); return null; }
     return exclusive(async () => {
       if (!okToReplace()) return;
       await saveNow();   // cần mã dự án để cất bản thu
@@ -256,33 +263,43 @@
     setStatus(cut.warn ? "⚠ " + cut.warn : "Đã lưu giọng. Bấm Phát để nghe.");
   }
 
-  // Xuất đúng bản đang xem. Đang xuất vẫn sửa kịch bản được: chỗ sửa vào lần xuất sau.
-  function exportVideo() {
-    return exclusive(async () => {
+  // Xuất đúng bản đang xem. Đang xuất vẫn sửa và lưu kịch bản được: chỗ sửa vào lần xuất sau.
+  async function exportVideo() {
+    let job = null;
+    await exclusive(async () => {
       if ($("moCanvas").dataset.font !== "ok") throw new Error("font chữ chưa nạp xong. Đợi vài giây rồi thử lại.");
       await saveNow();
       const silent = model.timing.scenes.filter((s) => !s.voice).length;
       if (silent && !window.confirm("Còn " + silent + " cảnh chưa thu giọng, video sẽ im lặng ở đó. Vẫn xuất?")) return;
-      const began = performance.now();
       exporting = { cancelled: false };
-      player.pause();
-      $("moDone").hidden = true;
-      $("moExporting").hidden = false;
-      try {
-        const got = await window.MotionExport.run({
-          id: current.id, title: $("moTitle").value, model, parts: Align.audioParts(model.timing), signal: exporting,
-          onProgress: (p, text) => { $("moProgress").value = p; $("moExportNote").textContent = text + " " + Math.round(p * 100) + "%"; }
-        });
-        $("moLink").href = $("moDownload").href = got.url;
-        $("moDownload").download = got.name;
-        $("moPath").textContent = got.path;
-        $("moDone").hidden = false;
-        setStatus("Đã xuất video " + mmss(got.duration_sec) + " (mất " + mmss((performance.now() - began) / 1000) + ")");
-      } finally {
-        exporting = null;
-        $("moExporting").hidden = true;
-      }
+      job = { id: current.id, title: $("moTitle").value, model, parts: Align.audioParts(model.timing), signal: exporting };
     });
+    if (!job) return;
+    const began = performance.now();
+    player.pause();
+    $("moDone").hidden = true;
+    $("moExporting").hidden = false;
+    try {
+      const got = await window.MotionExport.run({
+        ...job,
+        onProgress: (p, text) => {
+          $("moProgress").value = p;
+          $("moExportNote").textContent = text + " " + Math.round(p * 100) + "%";
+          $("moExportCancel").disabled = p > 0.9;   // máy chủ đang ghép: không dừng được nữa
+        }
+      });
+      $("moLink").href = $("moDownload").href = got.url;
+      $("moDownload").download = got.name;
+      $("moPath").textContent = got.path;
+      $("moDone").hidden = false;
+      setStatus("Đã xuất video " + mmss(got.duration_sec) + " (mất " + mmss((performance.now() - began) / 1000) + ")" + (isDirty() ? " · còn thay đổi chưa lưu" : ""));
+    } catch (err) {
+      setStatus("Lỗi: " + err.message);
+    } finally {
+      exporting = null;
+      $("moExporting").hidden = true;
+      syncButtons();
+    }
   }
 
   function okToLeave() {

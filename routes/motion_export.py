@@ -29,7 +29,7 @@ router = APIRouter()
 FPS = 30
 TARGET_LUFS = -14.0  # mức của YouTube
 MAX_CHUNK = 64 * 2**20
-MAX_VIDEO = 4 * 2**30
+MAX_VIDEO = 6 * 2**30  # đủ cho 1 giờ ở 10 Mbps
 MAX_FRAMES = 60 * 60 * FPS
 JOB_RE = re.compile(r"[0-9a-f]{16}")
 NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,99}\.mp4")
@@ -44,6 +44,8 @@ class _Job:
 
 
 _JOBS: dict[tuple[str, str], _Job] = {}
+_JOINING: set[str] = set()  # dự án đang ghép: file tạm của nó không được đụng
+TMP = "_tmp-"  # NAME_RE không cho "_" ở đầu nên không bao giờ trùng tên video đã xuất
 _LOCK = threading.Lock()
 
 
@@ -73,7 +75,7 @@ def _drop(project_id: str, job: str | None = None) -> None:
     with _LOCK:
         for key in [k for k in _JOBS if k[0] == project_id and job in (None, k[1])]:
             _JOBS.pop(key)
-    for path in _exports_dir(project_id).glob(f"tmp-{job or '*'}.*"):
+    for path in _exports_dir(project_id).glob(f"{TMP}{job or '*'}.*"):
         try:
             path.unlink(missing_ok=True)
         except OSError:  # Windows: FFmpeg còn giữ file → lần xuất sau dọn tiếp
@@ -93,11 +95,13 @@ async def export_chunk(project_id: str, request: Request, job: str, no: int,
         if len(body) > MAX_CHUNK:
             raise HTTPException(status_code=413, detail="Khúc hình quá lớn.")
     if no == 0:
+        if project_id in _JOINING:
+            raise HTTPException(status_code=409, detail="Dự án này đang ghép một video khác. Đợi xong rồi xuất lại.")
         _drop(project_id)
         folder = _exports_dir(project_id)
         folder.mkdir(parents=True, exist_ok=True)
         with _LOCK:
-            _JOBS[(project_id, job)] = _Job(folder / f"tmp-{job}.{'h264' if codec == 'h264' else 'ivf'}", codec)
+            _JOBS[(project_id, job)] = _Job(folder / f"{TMP}{job}.{'h264' if codec == 'h264' else 'ivf'}", codec)
     with _LOCK:
         cur = _JOBS.get((project_id, job))
         if not cur:
@@ -108,7 +112,7 @@ async def export_chunk(project_id: str, request: Request, job: str, no: int,
         cur.size += len(body)
     if cur.size > MAX_VIDEO:
         _drop(project_id, job)
-        raise HTTPException(status_code=413, detail="Video quá lớn (tối đa 4 GB).")
+        raise HTTPException(status_code=413, detail="Video quá lớn (tối đa 6 GB).")
 
     def write() -> None:
         with open(cur.path, "ab") as fh:
@@ -144,7 +148,10 @@ def _voice_track(project_id: str, parts: list[Part], seconds: float, dest: Path)
             wf.setpos(first)
             raw = wf.readframes(max(0, round(p.out * TAKE_RATE) - first))
         if abs(p.gain - 1) > 1e-3:
-            raw = array("h", [max(-32768, min(32767, round(x * p.gain))) for x in array("h", raw)]).tobytes()
+            louder = bytearray()  # từng giây một: list số của cả bài 15 phút tốn hơn 1 GB
+            for i in range(0, len(raw), 2 * TAKE_RATE):
+                louder += array("h", [max(-32768, min(32767, round(x * p.gain))) for x in array("h", raw[i:i + 2 * TAKE_RATE])]).tobytes()
+            raw = bytes(louder)
         raw = dsp._apply_linear_fade_pcm16(raw, TAKE_RATE, fade_ms=10)
         at = 2 * round(p.at * TAKE_RATE)
         raw = raw[:max(0, len(track) - at)]
@@ -181,12 +188,14 @@ def _file_name(title: str) -> str:
 @router.post("/api/motion/projects/{project_id}/export/finish")
 def export_finish(project_id: str, req: FinishRequest) -> dict[str, Any]:
     with _LOCK:
-        cur = _JOBS.pop((project_id, req.job), None) if JOB_RE.fullmatch(req.job) else None
-    if not cur or not motion_store.ID_RE.fullmatch(project_id):
+        cur = _JOBS.pop((project_id, req.job), None)
+        if cur:
+            _JOINING.add(project_id)
+    if not cur:
         raise HTTPException(status_code=404, detail="Lần xuất này không còn. Hãy xuất lại.")
     seconds = req.frames / FPS
     folder = _exports_dir(project_id)
-    tmp = folder / f"tmp-{req.job}"
+    tmp = folder / f"{TMP}{req.job}"
     track, loud, out = tmp.with_suffix(".goc.wav"), tmp.with_suffix(".wav"), tmp.with_suffix(".mp4")
     try:
         _voice_track(project_id, req.parts, seconds, track)
@@ -206,6 +215,8 @@ def export_finish(project_id: str, req: FinishRequest) -> dict[str, Any]:
         raise HTTPException(status_code=500, detail=f"Không ghép được video: {str(exc)[-300:]}") from exc
     finally:
         _drop(project_id, req.job)
+        with _LOCK:
+            _JOINING.discard(project_id)
     return {"name": final.name, "url": f"/api/motion/projects/{project_id}/exports/{final.name}",
             "path": str(final), "duration_sec": seconds}
 

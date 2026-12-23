@@ -174,7 +174,16 @@ def test_hoi_gemini() -> None:
     print("[OK] hoi_gemini")
 
 
+def test_cu_phap() -> None:
+    """Script chỉ chạy tay (smoke_edge…) không được test nào import: ít nhất phải đúng cú pháp ở Python 3.10 (CI)."""
+    files = sorted((ROOT / "scripts").glob("*.py"))
+    for path in files:
+        compile(path.read_text(encoding="utf-8"), str(path), "exec")
+    print(f"[OK] cu phap {len(files)} script")
+
+
 def main() -> None:
+    test_cu_phap()
     test_ghi_pr_ke_hoach()
     test_tim_ke_hoach()
     test_do_token()

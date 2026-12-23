@@ -84,6 +84,8 @@ def thu(e: Edge, http: Http, pid: str, wav: Path) -> tuple[bool, str]:
     lech = max((abs((b - beats[1]) - (w - want[1])) for b, w in zip(beats[1:], want[1:])), default=9)
     e.js('document.querySelectorAll(".mo-scene-head")[1].click()')
     chay = e.cho('document.getElementById("moPlay").textContent.includes("Dừng")', 3)
+    bat_dau = float(e.js('document.getElementById("moSeek").value'))
+    e.cho(f'Number(document.getElementById("moSeek").value) > {bat_dau}', 10)  # máy bận thì loa khởi động chậm
     t0 = float(e.js('document.getElementById("moSeek").value'))
     time.sleep(1)
     di = float(e.js('document.getElementById("moSeek").value')) - t0
@@ -105,7 +107,7 @@ def xuat(e: Edge, http: Http) -> tuple[bool, str]:
         return False, "không đổi được kịch bản"
     e.js('document.getElementById("moExport").click()')
     if not e.cho(f'/^(Đã xuất|Lỗi)/.test({status})', 120) or not e.js(status).startswith("Đã xuất"):
-        return False, f"{e.js(status)} · {e.js('document.getElementById("moExportNote").textContent')}"
+        return False, str(e.js(status + ' + " · " + document.getElementById("moExportNote").textContent'))
     url, total = e.js('new URL(document.getElementById("moLink").href).pathname'), float(e.js('document.getElementById("moSeek").max'))
     code, mp4 = http("GET", url)
     if code != 200:

@@ -123,6 +123,22 @@ def test_xuat() -> None:
             assert cam["name"].startswith("video-") and _im_lang(Path(cam["path"]), 0, 5)
             Path(cam["path"]).unlink()
 
+            # Video đã xuất không bao giờ bị coi là file tạm, kể cả khi tên bắt đầu bằng "tmp"; đang ghép thì chưa cho xuất mới.
+            _khuc(pid, data, "c" * 16, 0)
+            giu = finish("c" * 16, parts=[], title="TMP bài 1")
+            _khuc(pid, data, "c" * 16, 0)
+            assert Path(giu["path"]).is_file(), "xuat lan sau xoa mat video cu"
+            Path(giu["path"]).unlink()
+            goc, dang = dsp._apply_two_pass_loudnorm, []
+
+            def chen_ngang(*args: Any) -> str:
+                dang.append(_loi(_khuc, pid, data, "d" * 16, 0))
+                return goc(*args)
+
+            with patch.object(dsp, "_apply_two_pass_loudnorm", chen_ngang):
+                Path(finish("c" * 16)["path"]).unlink()
+            assert dang == [409] and not motion_export._JOINING
+
             # Thứ tự khúc, mã lạ, lần dở, hủy.
             a, b = "a" * 16, "b" * 16
             assert _loi(_khuc, pid, data, a, 1) == 404 and _loi(_khuc, pid, data, "../x", 0) == 400 and _loi(_khuc, "khong-co", data, a, 0) == 404
@@ -158,16 +174,17 @@ def test_xuat() -> None:
 KICH_BAN = r"""
 const fs = require("fs"), vm = require("vm"), cfg = JSON.parse(process.env.AVS_CFG);
 // VideoEncoder giả: mỗi khung ra 1 khúc; bo = số khung bị bỏ; hong = báo lỗi giữa chừng; h264 = máy có mã hóa H.264.
-let bo = 0, hong = false, h264 = true, gui = [], kf = [], ts = [];
+let bo = 0, hong = false, h264 = true, dung = [], gui = [], kf = [], ts = [];
 class VideoEncoder {
   static async isConfigSupported(c) { return { supported: c.codec.startsWith("vp09") || h264 }; }
   constructor(o) { this.o = o; this.n = 0; this.encodeQueueSize = 0; this.state = "unconfigured"; }
-  configure() { this.state = "configured"; }
+  configure(c) { this.cfg = c; dung.push(c.codec.slice(0, 4) + c.latencyMode[0]); this.state = "configured"; }
   encode(f, o) {
+    const c = { timestamp: f.timestamp, byteLength: 3, copyTo: (d) => d.set([1, 2, 3]) };
     this.encodeQueueSize++; kf.push(o.keyFrame); ts.push(f.timestamp);
     setTimeout(() => {
       this.encodeQueueSize--;
-      if (hong) this.o.error(new Error("hết bộ nhớ")); else if (this.n++ >= bo) this.o.output({ byteLength: 3, copyTo: (d) => d.set([1, 2, 3]) });
+      if (hong) this.o.error(new Error("hết bộ nhớ")); else if (this.cfg.latencyMode === "quality" && bo < 99 || this.n++ >= bo) this.o.output(c);
       if (this.ondequeue) this.ondequeue();
     }, 0);
   }
@@ -187,7 +204,7 @@ vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(cfg.js, "utf8"), ctx);
 const E = window.MotionExport, r = {};
 const xuat = async (total, signal) => {
-  gui = []; kf = []; ts = [];
+  gui = []; kf = []; ts = []; dung = [];
   const model = { frame: { W: 1920, H: 1080 }, timing: { total }, ve: [] };
   try { const got = await E.run({ id: "p", title: "t", model, parts: [], signal: signal || {}, onProgress() {} }); return [got.name, model.ve.length]; } catch (e) { return [e.message, model.ve.length]; }
 };
@@ -198,7 +215,11 @@ const xuat = async (total, signal) => {
   h264 = false;
   r.vp9 = [await xuat(1), gui[0][1].endsWith("codec=vp9"), gui[0][3].size, Buffer.from(gui[0][3].dau).toString("latin1", 0, 4)];
   h264 = true;
-  bo = 2; r.mat_khung = (await xuat(1))[0].includes("bỏ mất 2 khung"); bo = 0;
+  bo = 2; r.mat_khung = [(await xuat(1))[0], dung]; bo = 1000; r.mat_khung_moi_cach = [(await xuat(1))[0].includes("bỏ mất khung"), dung]; bo = 0;
+  r.qua_dai = [(await xuat(3601))[0].includes("1 giờ"), dung.length];
+  let cuoi = { cancelled: false }; const goc = window.MotionApi.call;
+  window.MotionApi.call = async (m, p, b, raw) => { cuoi.cancelled = true; return goc(m, p, b, raw); };
+  r.huy_luc_gui_khuc_cuoi = [(await xuat(1, cuoi))[0], gui.map((g) => g[0])]; window.MotionApi.call = goc;
   hong = true; r.may_loi = (await xuat(1))[0].includes("hết bộ nhớ"); hong = false;
   const tin = { cancelled: false }; setTimeout(() => { tin.cancelled = true; }, 5);
   const h = await xuat(600, tin); r.huy = [h[0], h[1] < 18000];
@@ -215,7 +236,8 @@ MONG_DOI: dict[str, Any] = {
     "goi": ["POST /p/export/chunk?job=JOB&no=0&codec=h264", "POST /p/export/finish"],
     "gui_du": [225, 75, [0, 60], 1000000],
     "vp9": [["x.mp4", 30], True, 32 + 30 * 15, "DKIF"],
-    "mat_khung": True, "may_loi": True, "khong_ho_tro": True,
+    "mat_khung": ["x.mp4", ["avc1r", "avc1q"]], "mat_khung_moi_cach": [True, ["avc1r", "avc1q", "avc1q", "vp09q"]],
+    "qua_dai": [True, 0], "huy_luc_gui_khuc_cuoi": ["Đã hủy xuất video", ["POST", "DELETE"]], "may_loi": True, "khong_ho_tro": True,
     "huy": ["Đã hủy xuất video", True],
     "ivf": [32, "DKIF", 32, "VP90", 1080, 1920, 30, 7, 14, 2, 5, 9],
 }

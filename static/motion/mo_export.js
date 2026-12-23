@@ -6,6 +6,7 @@
   const Api = global.MotionApi;
   const FPS = 30;
   const CHUNK = 4 * 1024 * 1024;   // gom chừng này byte rồi gửi 1 lần
+  const MAX_SEC = 3600;            // bằng MAX_FRAMES của máy chủ: báo ngay, không để vẽ xong mới từ chối
   const CANCELLED = "Đã hủy xuất video";
 
   // ---------- IVF: vỏ bọc đơn giản cho VP9 để FFmpeg đọc được ----------
@@ -30,20 +31,23 @@
     return b;
   }
 
-  // H.264 trước (máy chủ chỉ việc ghép); máy không mã hóa được thì VP9.
-  async function pickCodec(W, H) {
+  /* Các cách mã hóa máy này làm được, theo thứ tự ưu tiên. "realtime" không có khung B nhưng được phép bỏ khung khi quá tải;
+     gặp bỏ khung thì chuyển sang cách sau. */
+  async function codecs(W, H) {
     if (!global.VideoEncoder) throw new Error("trình duyệt này không xuất được video. Hãy mở trang bằng Edge hoặc Chrome.");
-    const base = { width: W, height: H, framerate: FPS, bitrate: 10_000_000, latencyMode: "realtime" };   // realtime: không có khung B, giờ khung = thứ tự khung
-    const tries = [
-      ["h264", { ...base, codec: "avc1.640028", avc: { format: "annexb" } }],
-      ["h264", { ...base, codec: "avc1.42E028", avc: { format: "annexb" } }],
-      ["vp9", { ...base, codec: "vp09.00.40.08" }]
-    ];
-    for (const [name, config] of tries) {
+    const base = { width: W, height: H, framerate: FPS, bitrate: 10_000_000 }, h264 = { ...base, codec: "avc1.640028", avc: { format: "annexb" } };
+    const out = [];
+    for (const [name, config] of [
+      ["h264", { ...h264, latencyMode: "realtime" }],
+      ["h264", { ...h264, latencyMode: "quality" }],
+      ["h264", { ...h264, codec: "avc1.42E028", latencyMode: "quality" }],
+      ["vp9", { ...base, codec: "vp09.00.40.08", latencyMode: "quality" }]
+    ]) {
       const got = await global.VideoEncoder.isConfigSupported(config).catch(() => null);
-      if (got && got.supported) return { name, config };
+      if (got && got.supported) out.push({ name, config });
     }
-    throw new Error("trình duyệt này không mã hóa được video. Hãy cập nhật Edge hoặc Chrome.");
+    if (!out.length) throw new Error("trình duyệt này không mã hóa được video. Hãy cập nhật Edge hoặc Chrome.");
+    return out;
   }
 
   // Nhường máy cho trang vẽ nút bấm. Không dùng setTimeout: tab chạy nền bị ép còn 1 lần/giây.
@@ -51,13 +55,10 @@
     return new Promise((r) => { const c = new global.MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
   }
 
-  /* o: {id, title, model, parts, onProgress(0..1, chữ), signal: {cancelled}} → {name, url, path, duration_sec} */
-  async function run(o) {
-    const { W, H } = o.model.frame, total = o.model.timing.total;
-    const frames = Math.max(1, Math.ceil(total * FPS - 1e-6));
-    const { name: codec, config } = await pickCodec(W, H);
+  // Vẽ + mã hóa + gửi cả video bằng 1 cách mã hóa → mã lần xuất. Trình duyệt bỏ khung hoặc đảo thứ tự khung → lỗi có .dropped.
+  async function encode(o, path, frames, { name: codec, config }) {
+    const { W, H } = o.model.frame;
     const job = Array.from(global.crypto.getRandomValues(new Uint8Array(8)), (x) => x.toString(16).padStart(2, "0")).join("");
-    const path = "/" + o.id + "/export/";
     let queue = [], size = 0, no = 0, made = 0, failed = null, wake = null;
 
     const push = (bytes) => { queue.push(bytes); size += bytes.length; };
@@ -68,6 +69,7 @@
       size = 0;
       await Api.call("POST", path + "chunk?job=" + job + "&no=" + no++ + "&codec=" + codec, null, body);
     };
+    const dropped = () => Object.assign(new Error("trình duyệt bỏ mất khung hình. Đóng bớt ứng dụng rồi xuất lại."), { dropped: true });
     const check = () => {
       if (o.signal.cancelled) throw new Error(CANCELLED);
       if (failed) throw failed;
@@ -75,6 +77,7 @@
 
     const encoder = new global.VideoEncoder({
       output: (chunk) => {
+        if (Math.abs(chunk.timestamp - made * 1e6 / FPS) > 5e5 / FPS) { failed = failed || dropped(); return; }
         const data = new Uint8Array(chunk.byteLength);
         chunk.copyTo(data);
         push(codec === "vp9" ? ivfFrame(data, made) : data);
@@ -101,16 +104,33 @@
       }
       await encoder.flush();
       check();
-      if (made !== frames) throw new Error("trình duyệt bỏ mất " + (frames - made) + " khung hình. Đóng bớt ứng dụng rồi xuất lại.");
+      if (made !== frames) throw dropped();
       await send();
-      o.onProgress(0.92, "Đang ghép tiếng");
-      return await Api.call("POST", path + "finish", { job, frames, title: o.title, parts: o.parts });
+      check();
+      return job;
     } catch (err) {
       if (no) Api.call("DELETE", path + job).catch(() => {});   // dọn phần đã gửi; lỗi gốc mới là thứ cần báo
       throw err;
     } finally {
       if (encoder.state !== "closed") encoder.close();
     }
+  }
+
+  /* o: {id, title, model, parts, onProgress(0..1, chữ), signal: {cancelled}} → {name, url, path, duration_sec}.
+     Từ 0,9 trở đi máy chủ đang ghép, không hủy được nữa. */
+  async function run(o) {
+    const frames = Math.max(1, Math.ceil(o.model.timing.total * FPS - 1e-6));
+    if (frames > MAX_SEC * FPS) throw new Error("video dài quá 1 giờ. Hãy chia thành nhiều video.");
+    const path = "/" + o.id + "/export/", list = await codecs(o.model.frame.W, o.model.frame.H);
+    let job = null;
+    for (let i = 0; !job; i++) {
+      job = await encode(o, path, frames, list[i]).catch((err) => {
+        if (!err.dropped || i + 1 >= list.length) throw err;
+        return null;
+      });
+    }
+    o.onProgress(0.92, "Đang ghép tiếng");
+    return Api.call("POST", path + "finish", { job, frames, title: o.title, parts: o.parts });
   }
 
   global.MotionExport = { run, ivfHeader, ivfFrame, FPS };
