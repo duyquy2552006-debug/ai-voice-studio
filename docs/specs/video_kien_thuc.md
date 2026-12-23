@@ -33,6 +33,8 @@ Không code: PowerPoint Morph + Record (Microsoft 365 có phí) hoặc CapCut/Ca
 Dòng thường (không ký hiệu) = **lời đọc** của nhịp ngay trên. Nhịp không có lời thì đọc chính chữ hiện. Màn hình hiện chữ ngắn, lúc thu thì hiện lời đọc.
 Mỗi loại cảnh = 1 mục trong bảng `SCENE_TYPES` (cú pháp, bố cục, hàm vẽ, luật cho prompt AI) → thêm loại mới chỉ thêm 1 mục + test.
 
+**Phát file dự án:** mọi file trong `workspace_data/motion/<id>/` (bản thu, MP4, `.srt`, ảnh) phát qua endpoint riêng có kiểm id + tên file; không mount tĩnh (xem DECISIONS «Bảo mật»).
+
 ## GĐ0 – Mang quy trình repo video sang (agent general-purpose sonnet, worktree riêng)
 - Làm: `docs/PRODUCT.md` (app làm gì, thước đo, loại video ưu tiên) · `docs/BUOI_THU.md` (mục cần mắt/tai bạn; quá 5 mục chưa thử thì không làm tính năng mới) · `docs/DECISIONS.md` (mỗi quyết định 1 dòng + lý do; mở đầu bằng quyết định của kế hoạch này + chép dòng 15/12 «không bấm phím khi đọc») · `docs/specs/video_kien_thuc.md` = kế hoạch này (spec dài ở docs/specs; file docs/plans vẫn ≤ 60 dòng, trỏ tới spec) · skill `.claude/skills/len-ke-hoach/` (bản hợp repo này) · `.claude/agents/lam-gd.md` + `soat-loi.md` (đường dẫn repo này, cổng `/kiem-tra`, `pr.py`) · `scripts/hoi_gemini.py` (~150 dòng: `agy -p` chạy TRONG repo này, chế độ `--review-plan`/`--review-diff`/`--ideas`, chữ lệnh chép từ tools/prompts repo video, so `git status` trước/sau để bắt Gemini lỡ sửa file) · AGENTS.md thêm 4 dòng (spec, PRODUCT, BUOI_THU, file mới ≤ 400 dòng) · docs/LAM_VIEC_VOI_CLAUDE.md.
 - Không làm: hook check_process, selftest, merge_agent, ab_branch (repo này đã có `/kiem-tra` + CI + `pr.py`). Không đổi phân công: Gemini vẫn chỉ sửa lõi âm thanh, thêm việc **chỉ đọc** là phản biện kế hoạch/diff.

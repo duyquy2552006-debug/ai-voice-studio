@@ -10,6 +10,7 @@ Mã thoát: 0 = SMOKE_OK, 1 = SMOKE_FAIL. Luôn in bảng kết quả, kể cả
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import shutil
 import socket
@@ -149,8 +150,9 @@ def main() -> int:
         pol = json.loads(raw)
         outputs.append(pol["filename"])
         dcode, _ = _http("GET", pol["audio_url"])
-        ok = pol.get("dsp_mode") == "rubberband" and pol.get("loudnorm_mode") == "two-pass" and dcode == 200
-        return ok, f"dsp_mode={pol.get('dsp_mode')} loudnorm={pol.get('loudnorm_mode')} tải={dcode}"
+        gcode, _ = _http("GET", pol["original_url"])
+        ok = pol.get("dsp_mode") == "rubberband" and pol.get("loudnorm_mode") == "two-pass" and dcode == gcode == 200
+        return ok, f"dsp_mode={pol.get('dsp_mode')} loudnorm={pol.get('loudnorm_mode')} tải={dcode} gốc={gcode}"
 
     def f_video() -> tuple[bool, str]:
         from test_routes_logic import _make_test_video  # tái dùng video tổng hợp của test
@@ -191,6 +193,31 @@ def main() -> int:
         bad, _ = _http("GET", "/api/motion/projects/..%5Cx")
         return got.get("script") == body["script"] and beat.get("line") == 1 and bad == 400, (
             f"lưu/đọc {code} id lạ={bad}")
+
+    def f_chan_la() -> tuple[bool, str]:
+        """Trang web lạ không vào được; gửi thô qua http.client để giữ nguyên Host và %2e%2e."""
+        me = f"127.0.0.1:{PORT}"
+        cases = [
+            ("GET", "/api/health", {"Host": me, "Origin": BASE}, 200),
+            ("GET", "/api/health", {"Host": me, "Origin": "https://trang-la.example"}, 403),
+            ("POST", "/api/profiles/import", {"Host": me, "Origin": "https://trang-la.example"}, 403),
+            ("GET", "/api/health", {"Host": f"trang-la.example:{PORT}"}, 403),
+            ("GET", "/media/profiles.json", {"Host": me}, 404),
+            ("GET", "/media/outputs/..%2Fprofiles.json", {"Host": me}, 404),
+            ("GET", "/media/uploads/%2e%2e/profiles.json", {"Host": me}, 404),
+            ("GET", "/media/outputs/..%5Cprofiles.json", {"Host": me}, 404),
+        ]
+        bad = []
+        for method, path, headers, want in cases:
+            conn = http.client.HTTPConnection("127.0.0.1", PORT, timeout=10)
+            try:
+                conn.request(method, path, headers=headers)
+                resp = conn.getresponse()
+                if resp.status != want or resp.getheader("access-control-allow-origin"):
+                    bad.append(f"{method} {path} {headers} → {resp.status}")
+            finally:
+                conn.close()
+        return not bad, "; ".join(bad)[:300] or f"{len(cases)} ca đúng"
 
     def f_404() -> tuple[bool, str]:
         code, _ = _http("POST", "/api/polish", {"file_id": "khong_ton_tai_smoke.wav", "dsp": {}})
@@ -244,6 +271,7 @@ def main() -> int:
             run("loi-404", f_404)
             run("abbr", f_abbr)
             run("motion", f_motion)
+            run("chan-la", f_chan_la)
             if args.tts:
                 run("tts-edge", f_tts("edge"))
                 run("tts-gemini", f_tts("gemini"))

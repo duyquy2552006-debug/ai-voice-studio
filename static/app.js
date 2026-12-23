@@ -113,6 +113,11 @@
       .replace(/"/g, "&quot;");
   }
 
+  // Số lấy từ hồ sơ (có thể nhập từ file lạ) đưa vào innerHTML: ép về số thật.
+  function numText(v) {
+    return String(Number(v) || 0);
+  }
+
   function broadcastStateSnapshot() {
     const snap = readFormState();
     try {
@@ -1331,8 +1336,8 @@
       card.innerHTML =
         `<div>` +
         `  <h4>${escapeHtml(prof.voiceName || "Giọng chưa đặt tên")} ${isCurrent ? '<span class="mini-pill">Đang mở</span>' : ""}</h4>` +
-        `  <p>${prof.gender === "female" ? "Nữ" : "Nam"}, ${prof.age} tuổi • ${escapeHtml(prof.region)}</p>` +
-        `  <p style="margin-top:4px;">Formant: ${d.formant_semitones ?? 0}st | Pitch: ${d.pitch_semitones ?? 0}st | Bass: ${d.bass_db ?? 0}dB</p>` +
+        `  <p>${prof.gender === "female" ? "Nữ" : "Nam"}, ${escapeHtml(prof.age)} tuổi • ${escapeHtml(prof.region)}</p>` +
+        `  <p style="margin-top:4px;">Formant: ${numText(d.formant_semitones)}st | Pitch: ${numText(d.pitch_semitones)}st | Bass: ${numText(d.bass_db)}dB</p>` +
         `</div>` +
         `<div class="btn-row">` +
         `  <button class="btn btn-primary btn-sm load-prof-btn" type="button">Nạp Form</button>` +
