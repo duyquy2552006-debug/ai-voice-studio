@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from routes import chat, polish, synthesize, system
+from routes import chat, motion, polish, synthesize, system
 from routes.common import DATA_DIR, STATIC_DIR, _cleanup_temp_files, _ensure_starter_profiles
 
 
@@ -30,6 +30,7 @@ app.include_router(system.router)
 app.include_router(synthesize.router)
 app.include_router(polish.router)
 app.include_router(chat.router)
+app.include_router(motion.router)
 # Static mounts last: "/" would otherwise shadow every /api route.
 app.mount("/media", StaticFiles(directory=str(DATA_DIR)), name="media")
 app.mount("/", StaticFiles(directory=str(STATIC_DIR), html=True), name="static")

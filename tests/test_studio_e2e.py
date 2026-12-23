@@ -26,7 +26,7 @@ if str(ROOT_DIR) not in sys.path:
 
 import server
 import tts_engine
-from routes import chat, common, polish, synthesize, system, video_input, voice_dna
+from routes import chat, common, motion, motion_store, polish, synthesize, system, video_input, voice_dna
 
 
 def _drive_coro(coro: Any) -> Any:
@@ -301,6 +301,8 @@ EXPECTED_ROUTES = {
     ("POST", "/api/polish"), ("POST", "/api/polish-batch"), ("POST", "/api/master-samples"),
     ("POST", "/api/export-colab"),
     ("GET", "/api/chat/config"), ("POST", "/api/chat/config"), ("POST", "/api/chat/message"),
+    ("GET", "/api/motion/projects"), ("POST", "/api/motion/projects"),
+    ("GET", "/api/motion/projects/{project_id}"), ("PUT", "/api/motion/projects/{project_id}"),
 }
 
 
@@ -321,7 +323,7 @@ def test_server_structure() -> None:
         for c in t.get_children():
             yield from scopes(c)
 
-    for mod in (server, common, voice_dna, chat, polish, synthesize, system, video_input):
+    for mod in (server, common, voice_dna, chat, motion, motion_store, polish, synthesize, system, video_input):
         table = symtable.symtable(Path(mod.__file__).read_text(encoding="utf-8"), mod.__file__, "exec")
         missing = sorted({
             s.get_name() for t in scopes(table) for s in t.get_symbols()
