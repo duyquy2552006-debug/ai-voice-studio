@@ -1,6 +1,6 @@
 # Video kiến thức GĐ5 — Đổi mặt app v3.0
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/video-gd5 · PR: # · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
+Nhánh: feat/video-gd5 · PR: #25 · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
 - 2026-12-24: viết xong; tìm ra vì sao smoke Edge hỏng chập chờn (tab lạ đè lên trang thử) và đã sửa · Bước tiếp: PR, review, merge, rồi GĐ6
