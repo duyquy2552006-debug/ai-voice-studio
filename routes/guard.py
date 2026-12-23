@@ -3,6 +3,7 @@
 - Host lạ: chống tên miền giả trỏ về máy này (DNS rebinding).
 - Origin lạ: chống trang khác đọc dữ liệu hoặc gửi lệnh ngầm. Không có Origin (mở trang, thẻ audio, Node, script) → cho qua.
 - frame-ancestors: trang khác không nhúng được app vào khung. Trình duyệt xét MỌI khung cha, nên cần cả vscode-file:.
+- sandbox cho /media: file người dùng nạp (vd âm thanh đội tên .html) mở thẳng cũng không chạy được mã với quyền của app.
 """
 
 from __future__ import annotations
@@ -38,9 +39,11 @@ class LocalOnlyMiddleware:
             await self.app(scope, receive, send)
             return
 
+        policy = FRAME_POLICY + ("; sandbox" if scope["path"].startswith("/media/") else "")
+
         async def send_with_policy(message: Any) -> None:
             if message["type"] == "http.response.start":
-                MutableHeaders(scope=message)["Content-Security-Policy"] = FRAME_POLICY
+                MutableHeaders(scope=message)["Content-Security-Policy"] = policy
             await send(message)
 
         if is_local_request(scope["headers"]):

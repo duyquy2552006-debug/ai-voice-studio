@@ -20,7 +20,7 @@ Vì sao bỏ CORS được: mọi `fetch` trong `static/` dùng đường dẫn 
 ## Phạm vi
 - Làm:
   - `routes/guard.py` (mới, ~40 dòng): middleware ASGI thuần, không đọc thân request nên không ảnh hưởng tải video lớn. Trả 403 khi không có đúng 1 `Host` khớp `^(127\.0\.0\.1|localhost)(:\d{1,5})?$` (không phân biệt hoa thường), hoặc có `Origin` khác `http://<Host>`. Không có `Origin` (mở trang, thẻ audio, Node, script) → cho qua. `lifespan` đi thẳng.
-  - Guard gắn thêm header `Content-Security-Policy: frame-ancestors 'self' vscode-webview: vscode-file:` vào mọi phản hồi: trang lạ không nhúng được app vào khung để lừa bấm; VS Code vẫn nhúng được.
+  - Guard gắn thêm header `Content-Security-Policy: frame-ancestors 'self' vscode-webview: vscode-file:` vào phản hồi (trừ trang lỗi 500 của khung web, chỉ là chữ thuần): trang lạ không nhúng được app vào khung để lừa bấm; VS Code vẫn nhúng được. Riêng `/media/*` thêm `sandbox`: file âm thanh đội tên `.html` không chạy được mã.
   - `server.py`: bỏ `CORSMiddleware`, gắn guard; thay mount `/media` bằng `/media/uploads` + `/media/outputs`.
   - `AGENTS.md`: sửa dòng kiến trúc `server.py` + thêm 1 câu vào mục Bảo mật («không mount cả `workspace_data`, không bật lại CORS `*`»). `docs/DECISIONS.md` 1 dòng. Spec video: mọi file của dự án (bản thu, MP4, `.srt`, ảnh) ở `workspace_data/motion/` phát qua endpoint riêng theo id, không mount tĩnh.
   - `static/app.js`: thẻ hồ sơ giọng đưa tuổi + 3 chỉ số DSP thẳng vào `innerHTML`, file hồ sơ lạ chèn được mã → lọc qua `escapeHtml`/`numText`.
@@ -38,7 +38,7 @@ Vì sao bỏ CORS được: mọi `fetch` trong `static/` dùng đường dẫn 
 ## Kiểm tra
 - `tests/test_guard.py` (gọi thẳng ASGI, không thêm thư viện): 4 đường trên → 403; `Origin: null`, Origin `https://`, Origin sai cổng, thiếu/lặp `Host`, cổng rác, `Host` kiểu `127.0.0.1.trang-la.example` → 403; Origin của chính app, không Origin, `Localhost:8765` → qua; `/media/profiles.json` không Origin → 404; `/media/uploads/<file>` và `/media/outputs/<file>` (file tạm, tự xóa) → 200; `/media/outputs/../profiles.json` → 404; không response nào có `access-control-allow-origin`.
 - `/kiem-tra` → `KIEM_TRA: DAT` · `/verify` → `SMOKE_OK` (upload, đánh bóng, tải file gốc + file ra vẫn chạy); luồng `chan-la` gửi thật qua `http.client`: Host lạ, Origin lạ, `..%2F`, `%2e%2e`.
-- Bạn thử sau khi merge: mở lại khung Studio trong VS Code, đọc thử 1 câu. Khung trắng → bỏ riêng header `frame-ancestors` (chưa tự kiểm được bằng máy).
+- Bạn thử sau khi merge: tắt cửa sổ app cũ rồi chạy lại `chay_voice_studio.bat` (extension dùng lại server đang chạy, không tắt là thử nhầm bản cũ); `http://127.0.0.1:8765/media/profiles.json` phải báo Not Found; rồi mở lại khung Studio trong VS Code, đọc thử 1 câu. Khung trắng → bỏ riêng header `frame-ancestors` (chưa tự kiểm được bằng máy).
 - Hoàn tác: revert 1 PR, không đổi dữ liệu đã lưu.
 
 Qua các lượt soát: (1) thử thật → bỏ CORS một mình không đủ, thêm kiểm `Host` + `Origin`. (2) extension nhúng cùng nguồn → bỏ hẳn CORS, không cần danh sách cho phép.

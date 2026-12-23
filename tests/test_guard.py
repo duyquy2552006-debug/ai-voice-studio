@@ -48,6 +48,7 @@ def _kiem(name: str, want: int, method: str, path: str, headers: list[tuple[str,
     assert code == want, f"{name}: {code} != {want}"
     assert "access-control-allow-origin" not in hdrs, f"{name}: khong duoc cho phep nguon khac"
     assert "frame-ancestors 'self'" in hdrs.get("content-security-policy", ""), f"{name}: thieu chan nhung khung"
+    assert ("sandbox" in hdrs["content-security-policy"]) == path.startswith("/media/"), f"{name}: sandbox chi cho /media"
 
 
 def test_chan_trang_la() -> None:
@@ -85,7 +86,7 @@ def test_chan_trang_la() -> None:
 
 def test_media_chi_hai_thu_muc() -> None:
     host = [("Host", APP_HOST)]
-    ten = f"guard_{uuid.uuid4().hex}.txt"
+    ten = f"guard_{uuid.uuid4().hex}.html"  # ca xấu nhất: file nạp vào được phát như trang web
     files = [UPLOADS_DIR / ten, OUTPUTS_DIR / ten, DATA_DIR / ten]
     try:
         for f in files:
@@ -107,7 +108,8 @@ def test_ho_so_khong_chen_html() -> None:
     khoi = re.findall(r"innerHTML\s*=\s*\n(.*?);\n", src, re.S)
     gia_tri = [v for k in khoi for v in re.findall(r"\$\{([^}]*)\}", k) if re.search(r"\b(prof|d)\.", v)]
     assert len(gia_tri) >= 6, f"khong tim thay the ho so trong app.js ({len(gia_tri)})"
-    ho = [v for v in gia_tri if not re.match(r"\s*(escapeHtml\(|numText\(|prof\.gender === )", v)]
+    loc = r'(escapeHtml|numText)\((prof|d)\.\w+( \|\| "[^"]*")?\)|prof\.gender === "female" \? "Nữ" : "Nam"'
+    ho = [v for v in gia_tri if not re.fullmatch(loc, v)]
     assert not ho, f"gia tri ho so chua loc: {ho}"
     assert re.search(r"function numText\(v\)\s*\{\s*return String\(Number\(v\) \|\| 0\);", src), "numText phai ep ve so"
     print(f"[OK] {len(gia_tri)} gia tri ho so deu duoc loc")
