@@ -7,7 +7,7 @@ Nhánh: feat/video-gd0 · PR: <#> · Tạo: 2026-12-23 · Cập nhật: 2026-12-
   - [Cao] GĐ2 + GĐ3 gọi `apply_vocal_dsp` 2 lượt → nén kép; nên xử lý 1 lượt từ bản gốc, nhớ `sample_rate=48000`.
   - [Cao] MP4/.srt để ở `workspace_data/outputs/` sẽ bị dọn sau 24 giờ → nên để `workspace_data/motion/<id>/exports/`.
   - [Vừa] Bảng Chia việc thiếu file (.gitignore, server.py ở GĐ5, endpoint settings) · [Vừa] tách GĐ2 và `mo_core.js` · [Thấp] bỏ nhánh VP9/IVF.
-  - Bước tiếp: điều phối push + `pr.py mo`; trước GĐ2/GĐ3 cân nhắc 2 ý [Cao] và sửa spec.
+- 2026-12-23: kiểm 2 ý [Cao] trên code (dsp.py `acompressor` luôn bật; common.py dọn `outputs/` sau 24 giờ) → đúng, đã sửa spec GĐ3 + DECISIONS · Bước tiếp: `pr.py mo`, review, merge; 3 ý còn lại xét khi làm GĐ2/GĐ3.
 
 ## Bối cảnh
 Spec đã duyệt: [docs/specs/video_kien_thuc.md](../specs/video_kien_thuc.md) (mục «GĐ0»). Repo này chưa có PRODUCT/BUOI_THU/DECISIONS, skill lên kế hoạch, agent làm GĐ, và cách nhờ Gemini phản biện (chỉ đọc). GĐ0 chép quy trình từ repo app-gh-p-video, rút gọn cho repo này.

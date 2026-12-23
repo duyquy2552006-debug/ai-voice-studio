@@ -3,6 +3,7 @@
 Mỗi dòng: ngày – chốt gì – vì sao. Muốn làm ngược lại → hỏi chủ dự án trước, rồi sửa dòng ở đây (không xóa, ghi "đổi ngày …").
 
 ## Video kiến thức (spec: docs/specs/video_kien_thuc.md)
+- 23/12/2026 – **Lượt thu qua `apply_vocal_dsp` đúng 1 lần; lúc xuất chỉ chuẩn âm lượng. Video xuất để ở `workspace_data/motion/<id>/exports/`.** Vì: `apply_vocal_dsp` luôn nén nên gọi 2 lần là nén kép; `outputs/` tự dọn sau 24 giờ.
 - 23/12/2026 – **Biến app thành công cụ làm video kiến thức: kịch bản → đồ họa chuyển động → bạn tự đọc → MP4 (v3.0).** Vì: bạn tự đọc, không dùng giọng AI; app chưa có thu âm, vẽ, xuất video.
 - 23/12/2026 – **Vẽ bằng Canvas 2D trong trình duyệt, xuất bằng WebCodecs, FFmpeg ghép giọng; 0 gói pip, 0 Node, 0 thư viện JS ngoài.** Vì: xem trước = bản xuất nên ít phút sửa; cả Claude và Gemini chọn hướng này; giữ Zero-Bloat. Bác: FFmpeg+ASS (không xem tức thì), Remotion/Motion Canvas (phá Zero-Bloat).
 - 23/12/2026 – **Trang riêng `/video.html`, không thêm tab vào `app.js`.** Vì: `app.js` ~1,8k dòng; trang riêng không đụng file to, không chờ C6b. 4 tab giọng cũ giữ nguyên.
