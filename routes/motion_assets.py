@@ -48,7 +48,8 @@ def _save(project_id: str, stem: str, ext: str, data: bytes) -> str:
     with motion_store._LOCK:
         folder.mkdir(parents=True, exist_ok=True)
         for no in range(1, 1000):
-            path = folder / (f"{stem}.{ext}" if no == 1 else f"{stem}-{no}.{ext}")
+            tail = "" if no == 1 else f"-{no}"   # cả đuôi số vẫn ≤ 50 ký tự, không thì trang cắt mất nó (assetName)
+            path = folder / f"{stem[:50 - len(tail)].rstrip('-')}{tail}.{ext}"
             if not path.exists():
                 tmp = path.with_suffix(".tmp")
                 tmp.write_bytes(data)

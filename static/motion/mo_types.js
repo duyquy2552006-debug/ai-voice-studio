@@ -17,8 +17,8 @@
   function zoneOf(raw) {
     const s = Core.stripMarks(raw).trim();
     const n = s.split(/[\s,]+/).map((x) => (/^\d+(\.\d+)?%?$/.test(x) ? parseFloat(x) / 100 : NaN));
-    if (n.length === 4 && n.every((v) => v <= 1) && n[2] > 0 && n[3] > 0) {
-      return { x: n[0], y: n[1], w: Math.min(n[2], 1 - n[0]) || 0.01, h: Math.min(n[3], 1 - n[1]) || 0.01 };
+    if (n.length === 4 && n.every((v) => v <= 1) && n[0] < 1 && n[1] < 1 && n[2] > 0 && n[3] > 0) {
+      return { x: n[0], y: n[1], w: Math.min(n[2], 1 - n[0]), h: Math.min(n[3], 1 - n[1]) };
     }
     const words = s.split(/\s+/);
     if (words.length > 2 || !words.every((w) => w in COLS || w in ROWS)) return null;

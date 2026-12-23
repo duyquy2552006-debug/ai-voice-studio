@@ -39,7 +39,7 @@ const P = (s) => M.parseScript(s), B = (s) => P(s).scenes.map((x) => [x.type, x.
 const r2 = (z) => z && [z.x, z.y, z.w, z.h].map((v) => Math.round(v * 100) / 100);
 const r = {};
 r.ten = cfg.ten.map(T.assetName);
-r.vung = ["phải trên", "trên phải", "trái", "dưới", "giữa", "giữa trái", "giữa trên", "60 10 30 20", "60%, 10%, 30%, 20%", "90 90 30 30", "trái phải", "xanh", "10 20 30", "120 0 10 10", ""].map((s) => r2(T.zoneOf(s)));
+r.vung = ["phải trên", "trên phải", "trái", "dưới", "giữa", "giữa trái", "giữa trên", "60 10 30 20", "60%, 10%, 30%, 20%", "90 90 30 30", "trái phải", "xanh", "10 20 30", "120 0 10 10", "100 100 20 20", ""].map((s) => r2(T.zoneOf(s)));
 r.anh = B("## Phần\n[ảnh] Hình 1.png | Chú thích\nlời đọc\n- phải trên | Bấm đây\nlời hai\n- giữa\n- ý thường");
 r.anh_loi = P("[ảnh] Hình 1.png | Chú thích\nlời đọc").scenes[0].beats.map((b) => [b.file, b.caption, b.say, M.spokenText(b)]);
 r.anh_nhac = P("[ảnh] a.png\n\n[ảnh] b | c\n\n[ảnh] c.png\nđã có lời").warnings.map((w) => w.line + w.msg.slice(0, 12));
@@ -52,7 +52,8 @@ r.code_chua_dong = [P("- a\n```\nx = 1\n\ny").warnings.map((w) => w.line), P("- 
 r.code_rong = B("- a\n```\n```\nlời của a");
 r.code_mac_dinh = M.spokenText(P("```\nx=1\n```").scenes[0].beats[0]).length > 5;
 r.code_dai = P("```\n" + "a\n".repeat(30) + "```\nlời").warnings.map((w) => w.msg.slice(0, 13));
-r.chen = [["- a\nlời\n- b", 1], ["", 0], ["- a\n\n- b", 4], ["- a", 3], ["# T\nlời 1\nlời 2", 0]].map(([s, k]) => { const x = A.insertLine(s, k, "h.png"); return [x.text, x.text.slice(0, x.cursor).endsWith("h.png | ")]; });
+r.chen = [["- a\nlời\n- b", 1], ["", 0], ["- a\n\n- b", 4], ["- a", 3], ["# T\nlời 1\nlời 2", 0],
+  ["```\na\n\nb\n```\nlời\n- x", 5], ["```js\na\n```\nlời", 0], ["[ảnh] a.png | x\n- phải | y\nlời\n\n- z", 3], ["[so sánh] A | B\n- 1 | 2\n\n> c", 0], ["[so sánh] A | B\n- 1 | 2\n\n> c", 24]].map(([s, k]) => { const x = A.insertLine(s, k, "h.png"); return [x.text, x.text.slice(0, x.cursor).endsWith("h.png | ")]; });
 r.ten_dung = A.namesOf(P("[ảnh] a.png | x\n[ảnh] b.png | y\n[ảnh] a.png | z").scenes);
 
 (async () => {
@@ -63,6 +64,8 @@ r.ten_dung = A.namesOf(P("[ảnh] a.png | x\n[ảnh] b.png | y\n[ảnh] a.png | 
   await s.sync(["c.png"]).ready; r.khong_co = [s.images.has("c.png"), s.sync(["c.png"]).fresh];
   co["c.png"] = [10, 10]; s.forget("c.png"); await s.sync(["c.png"]).ready; r.them_sau = s.images.has("c.png");
   mang = false; await s.sync(["d.png"]).ready; mang = true; r.mat_mang_thu_lai = s.sync(["d.png"]).fresh;
+  co["hong.png"] = null; await s.sync(["hong.png"]).ready; r.anh_hong = s.images.has("hong.png");
+  co["det.png"] = [9000, 1]; await s.sync(["det.png"]).ready; r.anh_det = s.images.get("det.png").h;
   s.clear(); const cu = s.sync(["a.png"]).ready; s.clear(); await cu; r.doi_du_an = s.images.size;
   fs.writeFileSync(cfg.out, JSON.stringify(r));
 })().catch((e) => { console.error(e); process.exit(1); });
@@ -71,7 +74,7 @@ r.ten_dung = A.namesOf(P("[ảnh] a.png | x\n[ảnh] b.png | y\n[ảnh] a.png | 
 T3 = 0.33
 MONG_DOI: dict[str, Any] = {
     "vung": [[0.67, 0, T3, T3], [0.67, 0, T3, T3], [0, 0, T3, 1], [0, 0.67, 1, T3], [T3, T3, T3, T3], [0, T3, T3, T3], [T3, 0, T3, T3],
-             [0.6, 0.1, 0.3, 0.2], [0.6, 0.1, 0.3, 0.2], [0.9, 0.9, 0.1, 0.1], None, None, None, None, None],
+             [0.6, 0.1, 0.3, 0.2], [0.6, 0.1, 0.3, 0.2], [0.9, 0.9, 0.1, 0.1], None, None, None, None, None, None],
     "anh": [["image", "Phần", ["heading", "image", "focus", "focus"]], ["bullets", "Phần", ["bullet"]]],
     "anh_loi": [["hinh-1.png", "Chú thích", "lời đọc", "lời đọc"]],
     "anh_nhac": ["1Ảnh chưa có ", "3Tên ảnh cần "],
@@ -84,13 +87,18 @@ MONG_DOI: dict[str, Any] = {
     "code_mac_dinh": True,
     "code_dai": ["Khối code dài"],
     "chen": [["- a\nlời\n[ảnh] h.png | \n- b", True], ["[ảnh] h.png | ", True], ["- a\n[ảnh] h.png | \n- b", True], ["- a\n[ảnh] h.png | ", True],
-             ["# T\nlời 1\nlời 2\n[ảnh] h.png | ", True]],
+             ["# T\nlời 1\nlời 2\n[ảnh] h.png | ", True],
+             ["```\na\n\nb\n```\nlời\n[ảnh] h.png | \n- x", True], ["```js\na\n```\nlời\n[ảnh] h.png | ", True],
+             ["[ảnh] a.png | x\n- phải | y\nlời\n[ảnh] h.png | \n\n- z", True], ["[so sánh] A | B\n- 1 | 2\n[ảnh] h.png | \n\n> c", True],
+             ["[so sánh] A | B\n- 1 | 2\n[ảnh] h.png | \n> c", True]],
     "ten_dung": ["a.png", "b.png"],
     "nap": [True, [["a.png", 2560, 640], ["b.png", 100, 50]], 2],
     "khong_nap_lai": [False, 2],
     "khong_co": [False, False],
     "them_sau": True,
     "mat_mang_thu_lai": True,
+    "anh_hong": False,
+    "anh_det": 1,
     "doi_du_an": 0,
 }
 
@@ -146,6 +154,9 @@ def test_api_anh() -> None:
             assert (folder / "anh-chup-1.png").read_bytes() == png
             assert _gui(pid, png, "ảnh chụp 1.png") == "anh-chup-1.png", "gui lai dung anh do thi dung lai"
             assert _gui(pid, png + b"x", "ảnh chụp 1.png") == "anh-chup-1-2.png", "anh khac trung ten khong duoc de"
+            dai = "a" * 49 + " b.png"
+            ten = [_gui(pid, png + bytes([i]), dai) for i in range(12)]
+            assert len(set(ten)) == 12 and all(motion_assets.asset_name(n) == n[:-4] for n in ten), f"trang phai doc lai dung ten: {ten}"
             assert _gui(pid, jpg, "nham duoi.png") == "nham-duoi.jpg", "duoi theo noi dung that"
             assert _gui(pid, webp, "../../x.webp") == "x.webp"
             truoc = sorted(p.name for p in folder.iterdir())

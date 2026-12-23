@@ -210,7 +210,7 @@
       if (/^```[\w+#.-]*$/.test(line)) { fence = { line: lineNo, rows: [] }; return; }
       if (!line) return;
 
-      const cont = scene && TYPE_BY_ID[scene.type].cont ? TYPE_BY_ID[scene.type].cont(line) : null;
+      const cont = scene && TYPE_BY_ID[scene.type] && TYPE_BY_ID[scene.type].cont ? TYPE_BY_ID[scene.type].cont(line) : null;
       if (cont) {
         addBeats(cont.beats, lineNo);
         return;

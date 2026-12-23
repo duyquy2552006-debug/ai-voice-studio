@@ -14,11 +14,12 @@
       const res = await fetch(url(name)).catch(() => null);
       if (!res && mine === turn) asked.delete(name);   // mất kết nối: lần vẽ sau thử lại
       if (!res || !res.ok) return;
-      let img = await createImageBitmap(await res.blob()).catch(() => null);
-      if (!img) return;
-      const k = MAX_SIDE / Math.max(img.width, img.height);
-      if (k < 1) img = await createImageBitmap(img, { resizeWidth: Math.round(img.width * k), resizeHeight: Math.round(img.height * k), resizeQuality: "high" });
-      if (mine === turn) images.set(name, { img, w: img.width, h: img.height });
+      try {
+        let img = await createImageBitmap(await res.blob());
+        const k = MAX_SIDE / Math.max(img.width, img.height), nho = (n) => Math.max(1, Math.round(n * k));
+        if (k < 1) img = await createImageBitmap(img, { resizeWidth: nho(img.width), resizeHeight: nho(img.height), resizeQuality: "high" });
+        if (mine === turn) images.set(name, { img, w: img.width, h: img.height });
+      } catch (err) { /* ảnh hỏng: coi như chưa có, khung hình báo thiếu */ }
     }
 
     // Tải các ảnh chưa có. → {fresh: có ảnh mới phải chờ, ready: xong khi mọi ảnh tải xong hoặc báo không có}
@@ -44,6 +45,17 @@
   function insertLine(text, cursor, name) {
     const lines = text.split("\n");
     let at = text.slice(0, cursor).split("\n").length;
+    // Con trỏ ở giữa khối code: ra khỏi khối. Ở ảnh hoặc bảng so sánh: xuống dưới các dòng '-' của nó.
+    let open = false;
+    const flip = (s) => { if (open ? s.trim() === "```" : /^```[\w+#.-]*$/.test(s.trim())) open = !open; };
+    lines.slice(0, at).forEach(flip);
+    while (open && at < lines.length) flip(lines[at++]);
+    const scenes = global.MotionCore.parseScript(text).scenes, no = scenes.filter((s) => s.line <= at).length;
+    if (no && ["image", "compare"].includes(scenes[no - 1].type)) {
+      let end = no < scenes.length ? scenes[no].line - 1 : lines.length;
+      while (end > at && !lines[end - 1].trim()) end--;
+      at = Math.max(at, end);
+    }
     while (at < lines.length && lines[at - 1].trim() && /^[^\s#>`|[*•-]/.test(lines[at].trim())) at++;
     const blank = !lines[at - 1].trim(), line = "[ảnh] " + name + " | ";
     lines.splice(blank ? at - 1 : at, blank ? 1 : 0, line);
