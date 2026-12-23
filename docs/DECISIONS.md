@@ -2,6 +2,9 @@
 
 Mỗi dòng: ngày – chốt gì – vì sao. Muốn làm ngược lại → hỏi chủ dự án trước, rồi sửa dòng ở đây (không xóa, ghi "đổi ngày …").
 
+## Bảo mật
+- 23/12/2026 – **App chỉ nhận yêu cầu từ chính nó (`routes/guard.py`), không CORS; `/media` chỉ phát `uploads` + `outputs`.** Vì: trước đó trang web lạ đọc được cả thư mục chứa API key và gửi được lệnh vào app; chỉ bỏ CORS thì chưa chặn được lệnh ngầm và tên miền giả.
+
 ## Video kiến thức (spec: docs/specs/video_kien_thuc.md)
 - 23/12/2026 – **Lượt thu qua `apply_vocal_dsp` đúng 1 lần; lúc xuất chỉ chuẩn âm lượng. Video xuất để ở `workspace_data/motion/<id>/exports/`.** Vì: `apply_vocal_dsp` luôn nén nên gọi 2 lần là nén kép; `outputs/` tự dọn sau 24 giờ.
 - 23/12/2026 – **Biến app thành công cụ làm video kiến thức: kịch bản → đồ họa chuyển động → bạn tự đọc → MP4 (v3.0).** Vì: bạn tự đọc, không dùng giọng AI; app chưa có thu âm, vẽ, xuất video.
