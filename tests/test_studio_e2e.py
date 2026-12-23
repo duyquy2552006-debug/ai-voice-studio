@@ -303,6 +303,7 @@ EXPECTED_ROUTES = {
     ("GET", "/api/chat/config"), ("POST", "/api/chat/config"), ("POST", "/api/chat/message"),
     ("GET", "/api/motion/projects"), ("POST", "/api/motion/projects"),
     ("GET", "/api/motion/projects/{project_id}"), ("PUT", "/api/motion/projects/{project_id}"),
+    ("POST", "/api/motion/projects/{project_id}/take"), ("GET", "/api/motion/projects/{project_id}/takes/{name}"),
 }
 
 

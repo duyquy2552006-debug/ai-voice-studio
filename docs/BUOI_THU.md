@@ -10,6 +10,7 @@ Mỗi mục ghi: tên · GĐ/ngày · thước đo (⭐ Hình/Giọng) · cách 
 
 ## B. Mục cần mắt/tai bạn
 1. **Hình chuyển động** · GĐ1b, 23/12 · ⭐ Hình. Mở `chay_voice_studio.bat`, vào `http://127.0.0.1:8765/video.html` → «Dùng kịch bản mẫu» → ▶ Phát. Đổi thử «Bảng phấn»/«Vở ô ly» và Ngang/Dọc. Báo: chấm Hình 1–5, thích kiểu nào hơn, cảnh nào xấu.
+2. **Thu giọng tự đọc** · GĐ2, 23/12 · ⭐ Giọng. Cũng trang đó, mở bằng **Edge** (trong VS Code có thể bị chặn micro) → «🎙 Thu giọng cả video» → cho phép micro → đếm 3-2-1 → đọc một mạch theo dòng to → «Xong» → ▶ nghe lại. Thử thêm «Thu lại» 1 cảnh. Báo: chấm Giọng 1–5, hình có đổi đúng lúc không, chữ nhắc chạy nhanh hay chậm quá.
 
 ## C. Thử khi dùng thật
 (chưa có)

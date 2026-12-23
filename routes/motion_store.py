@@ -11,7 +11,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -40,13 +40,16 @@ class Scene(BaseModel):
 
 
 class Segment(BaseModel):
-    """Một đoạn [in, out] giây của 1 lượt thu; đường tiếng = các đoạn nối nhau (GĐ2)."""
+    """Giọng của 1 cảnh: đoạn [in, out] giây trong 1 lượt thu. Khớp với cảnh bằng key (static/motion/mo_align.js)."""
 
     model_config = ConfigDict(populate_by_name=True)
     take: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
     in_: float = Field(alias="in", ge=0, allow_inf_nan=False)
     out: float = Field(ge=0, allow_inf_nan=False)
     gain: float = Field(default=1.0, ge=0, le=8)
+    key: str = Field(default="", max_length=MAX_SCRIPT)  # lời đọc của cảnh lúc thu
+    beats: list[Annotated[float, Field(ge=0, allow_inf_nan=False)]] = Field(default_factory=list, max_length=MAX_BEATS)  # giây bắt đầu nhịp, tính từ in
+    weak: list[Annotated[int, Field(ge=0)]] = Field(default_factory=list, max_length=MAX_BEATS)  # nhịp máy chia chưa chắc
 
     @model_validator(mode="after")
     def _order(self) -> "Segment":
