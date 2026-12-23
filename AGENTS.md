@@ -55,4 +55,8 @@
 - **Phiên bản:** `2.1.0` hard-code ở `vscode-voice-studio/package.json` và assert trong `tests/test_studio_e2e.py`; `<title>` của `static/index.html` phải chứa `v2.1` (test tự kiểm) — bump phải sửa đồng bộ cả ba + tiêu đề file này.
 - **Artifact không commit:** `*.vsix`, `vscode-voice-studio/studio_root.json` (do `build_vsix.py` sinh, chứa đường dẫn máy).
 - **Báo cáo cuối task (tiếng Việt):** đã đổi gì (link file) · lệnh kiểm chứng đã chạy + output thật · việc còn lại/rủi ro.
+- **Video kiến thức (v3.0, đang làm):** spec dài ở `docs/specs/video_kien_thuc.md` (kế hoạch `docs/plans/` vẫn ≤ 60 dòng, trỏ tới spec).
+- **Thước đo & lịch thử:** `docs/PRODUCT.md` (⭐ Hình/Giọng, phút/video, 0đ) · `docs/BUOI_THU.md` (quá 5 mục chưa thử → không làm tính năng mới) · `docs/DECISIONS.md` (quyết định đã chốt, không làm ngược khi chưa hỏi).
+- **File code mới ≤ 400 dòng** (tách trước khi vượt). Lên kế hoạch theo skill `len-ke-hoach`; nhờ Gemini phản biện (chỉ đọc) bằng `scripts/hoi_gemini.py`.
+- **Agent phụ:** `lam-gd` (code 1 GĐ trong worktree), `soat-loi` (soát diff rủi ro cao, chỉ đọc); cổng chung vẫn `/kiem-tra`.
 - **Tài liệu liên quan:** `docs/LAM_VIEC_VOI_CLAUDE.md` (cheat sheet người dùng), `docs/SAN_XUAT_GIONG.md` (quy trình sản xuất giọng).

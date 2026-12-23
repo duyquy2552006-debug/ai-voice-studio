@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import do_token  # noqa: E402
+import hoi_gemini  # noqa: E402,F401
 import pr  # noqa: E402
 
 PLAN = """# Kế hoạch thử
@@ -112,10 +113,44 @@ def test_do_token() -> None:
     print("[OK] do_token")
 
 
+def test_hoi_gemini() -> None:
+    import hoi_gemini
+
+    # 3 chế độ: lệnh agy đủ cờ, chữ lệnh điền đúng chỗ, không còn {…} chưa điền
+    p1 = hoi_gemini.build_prompt("plan", target="docs/specs/x.md")
+    p2 = hoi_gemini.build_prompt("diff", diff="workspace_data/.hoi_gemini/diff.patch", about="thử")
+    p3 = hoi_gemini.build_prompt("ideas", brief="de_bai.md")
+    assert "docs/specs/x.md" in p1 and "diff.patch" in p2 and "thử" in p2 and "de_bai.md" in p3
+    for p in (p1, p2, p3):
+        assert "{" not in p and "}" not in p, p
+        assert "CHỈ ĐỌC" in p, "mọi chế độ phải dặn không sửa file"
+    args = hoi_gemini.build_agy_args("agy", p1)
+    assert args[:3] == ["agy", "-p", p1] and "--disable-slash-commands" in args and "--model" not in args, args
+    args = hoi_gemini.build_agy_args("agy", p3, model="m1", add_dirs=["D:/ngoai"])
+    assert args[args.index("--model") + 1] == "m1" and args[args.index("--add-dir") + 1] == "D:/ngoai", args
+    # file trong repo → đường dẫn tương đối; ngoài repo → đường dẫn đủ + add-dir
+    name, dirs = hoi_gemini.plan_args(hoi_gemini.ROOT / "docs" / "plans" / "_MAU.md")
+    assert name == "docs/plans/_MAU.md" and dirs == [], (name, dirs)
+    name, dirs = hoi_gemini.plan_args(Path(tempfile.gettempdir()) / "ke_hoach.md")
+    assert dirs and Path(name).name == "ke_hoach.md", (name, dirs)
+    # phát hiện file đổi: 2 chuỗi git status giả lập
+    before = " M AGENTS.md\n?? ghi_chu.txt\n"
+    assert hoi_gemini.changed_between(before, before) == []
+    assert hoi_gemini.changed_between(before, " M AGENTS.md\n?? ghi_chu.txt\n M dsp.py\n") == [" M dsp.py"]
+    assert hoi_gemini.changed_between("", "?? moi.py\n") == ["?? moi.py"]
+    assert hoi_gemini.changed_between(before, "") == [], "file được khôi phục không phải cảnh báo"
+    # đọc câu trả lời JSON của agy
+    assert hoi_gemini.parse_answer('log\n{"status": "SUCCESS", "response": "ổn"}') == ("ổn", True)
+    assert hoi_gemini.parse_answer('{"status": "ERROR", "error": "hết hạn mức"}') == ("Gemini lỗi: hết hạn mức", False)
+    assert hoi_gemini.parse_answer("không phải json") == ("không phải json", False)
+    print("[OK] hoi_gemini")
+
+
 def main() -> None:
     test_ghi_pr_ke_hoach()
     test_tim_ke_hoach()
     test_do_token()
+    test_hoi_gemini()
     print("ALL TESTS PASSED")
 
 

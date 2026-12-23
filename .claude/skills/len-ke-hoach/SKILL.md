@@ -1,0 +1,44 @@
+---
+name: len-ke-hoach
+description: Quy trình lên ý tưởng + kế hoạch cho AI Voice Studio — tra đã có/đã bác chưa, Gemini nghĩ hướng riêng (--ideas), viết kế hoạch ≤ 60 dòng theo mẫu, tự soát trước + sau khi Gemini phản biện (--review-plan), lưu spec dài vào docs/specs. Dùng MỖI KHI có ý tưởng / tính năng / việc vừa-lớn (≥ 2 module, đổi API, đụng DSP), trước khi sửa file code.
+---
+
+# Lên kế hoạch – đúng thứ tự, không bỏ bước
+
+Luật chung (phân loại task, plan mode, nhánh, commit) nằm ở AGENTS.md; skill này chỉ nói thứ tự lên kế hoạch.
+Việc nhỏ (1 file, rõ ràng) → bỏ skill này, làm luôn.
+
+## 0. Đã có chưa (1 lượt, gửi cùng lúc)
+- `docs/BUOI_THU.md`: quá 5 mục chưa thử → KHÔNG lên tính năng mới, nhắc người dùng thử + sửa lỗi họ báo.
+- Grep `docs/DECISIONS.md`, `docs/ideas.md` (nếu có), `docs/plans/README.md` theo 2–3 từ khóa: đã bác? đã có? đã nằm trong lộ trình? Không hỏi người dùng thứ đã có.
+- Phiên mới không rõ làm gì → đọc Nhật ký kế hoạch đang làm (hook SessionStart đã in), đề xuất bước tiếp.
+- **Kẹt ở đâu thật:** 1 số đo (không đoán). Không kẹt ở app → nói thẳng, đưa cách không code trước.
+
+## 1. Nghĩ riêng 2 phía – BẮT BUỘC khi: ≥ 3 GĐ · đổi cấu trúc dữ liệu/tầng · có ≥ 2 hướng khác rõ
+1. Claude ghi 2–3 hướng của mình vào kế hoạch TRƯỚC.
+2. Viết đề bài (vấn đề + sự thật đã đo + ràng buộc; KHÔNG ghi hướng Claude để tránh mỏ neo) vào file ở scratchpad.
+3. `.venv\Scripts\python.exe scripts\hoi_gemini.py --ideas <đề bài>` (~2–4 phút, 0đ, chỉ đọc).
+4. Gộp: bảng chấm mọi hướng 2 phía (lợi thước đo · công · rủi ro · hoàn tác), luôn có ≥ 1 hàng KHÔNG CODE. Hai phía chọn khác → đưa cả hai cho người dùng chọn.
+
+## 2. Viết kế hoạch (đọc code đủ để có SỐ LIỆU THẬT – Grep đúng dòng, không đọc nguyên file)
+- Kế hoạch ≤ 60 dòng ở `docs/plans/YYYY-MM-DD-<loai>-<mo-ta>.md` theo `docs/plans/_MAU.md`. Nội dung dài (nhiều GĐ, bảng số liệu) → `docs/specs/<ten>.md`, file kế hoạch chỉ trỏ tới spec.
+- Mỗi GĐ ghi: Làm (file, hàm dùng lại) · Không làm · Hoàn tác · Thử (lệnh + ca test kiểm KẾT QUẢ THẬT).
+- ≥ 2 GĐ: bảng «Chia việc» (GĐ | Ai làm | File chạm | Chờ | Đợt) — GĐ cùng đợt không được trùng file.
+- Ghi thước đo (docs/PRODUCT.md) + loại video. Không cải thiện được → ghi `docs/ideas.md`, không làm.
+- File code mới ≤ 400 dòng; lõi `dsp.py`/`tts_engine.py`/`vi_text.py` chỉ Gemini sửa → việc lõi ghi dòng `Gemini` kèm đầu vào/đầu ra/ca test.
+
+## 3. Tự soát lượt 1 – trước Gemini (ghi lại cái đã đổi)
+- Giả định đã kiểm trên code/công cụ thật chưa? Có hàm sẵn dùng lại không?
+- Phần thừa (bỏ), GĐ quá to (tách), thiếu test, rủi ro hỏng dữ liệu cũ, thứ tự GĐ theo lợi ích.
+
+## 4. Gemini phản biện (mọi kế hoạch vừa/lớn; chỉ đọc)
+- `.venv\Scripts\python.exe scripts\hoi_gemini.py --review-plan <file kế hoạch hoặc spec>`.
+- Gemini lỗi/không chạy → ghi «Gemini phản biện: không chạy được (lý do)», vẫn trình. Script báo file bị đổi → dừng, `git status`, khôi phục phần Gemini lỡ sửa (không dùng `reset --hard`/`clean`).
+- Mỗi ý: Grep kiểm trên code rồi mới nhận; ghi «Gemini phản biện: nhận/bác từng ý + lý do».
+- Lượt 2 (sau Gemini): nhận ≥ 1 ý → soát RIÊNG phần vừa sửa (nơi gọi, nhánh lỗi, test); 0 ý nhận → soát lại cả kế hoạch. Ghi «Lượt soát sau Gemini: …».
+
+## 5. Trình + sau khi duyệt
+- Cuối kế hoạch ghi «Qua các lượt soát: đã đổi …». Trình người dùng 1 lần.
+- Duyệt → chép vào `docs/plans/` + 1 dòng `docs/plans/README.md`, đặt `Đang làm`, làm liền các GĐ (agent `lam-gd` cho GĐ không chung file, `soat-loi` cho GĐ rủi ro cao).
+- Mỗi GĐ: `/kiem-tra` → `KIEM_TRA: DAT` → `scripts/pr.py mo` → `/code-review` → `scripts/pr.py xong`. Ghi Nhật ký + "Bước tiếp" trước khi `/clear`.
+- Chỗ yếu thấy mà chưa làm → 2–3 dòng ý tưởng + báo người dùng 1 dòng.

@@ -1,0 +1,1 @@
+Soát code vừa sửa (mục tiêu: {about}), CHỈ ĐỌC (không sửa, không tạo file). Diff nằm ở file {diff}. Đọc thêm code xung quanh trong repo khi cần. CHỈ tìm: lỗi logic, trường hợp biên bị sót, thiếu test cho nhánh quan trọng, vỡ dữ liệu cũ, xử lý lỗi thiếu, vi phạm Ranh giới bất biến ở AGENTS.md. BỎ QUA kiểu code, đặt tên, format. {review_format}

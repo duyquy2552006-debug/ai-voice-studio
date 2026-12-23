@@ -84,6 +84,14 @@ Trong [docs/plans/](plans/), bảng tổng hợp ở [docs/plans/README.md](plan
 - Không ưng kết quả → nói cụ thể chỗ nào sai, thay vì "làm lại".
 - Chạy `claude` ở terminal ngoài VS Code lần đầu: chấp nhận hộp thoại "trust", nếu không quyền tự cho phép trong `.claude/settings.json` sẽ bị bỏ qua.
 
+## 9. Lên kế hoạch + nhờ Gemini phản biện (chỉ đọc)
+- Nói "lên kế hoạch cho …" → Claude chạy skill `len-ke-hoach`: tra đã có/đã bác chưa → viết kế hoạch ≤ 60 dòng (spec dài ở `docs/specs/`) → tự soát → nhờ Gemini phản biện → trình bạn duyệt 1 lần.
+- Lệnh Gemini (cần Antigravity đã đăng nhập, 0đ, mất 2–4 phút; Gemini chỉ đọc, đổi file nào là script báo lỗi):
+  - `.venv\Scripts\python.exe scripts\hoi_gemini.py --review-plan docs\specs\video_kien_thuc.md`
+  - `.venv\Scripts\python.exe scripts\hoi_gemini.py --review-diff main --about "mục tiêu"`
+  - `.venv\Scripts\python.exe scripts\hoi_gemini.py --ideas <file đề bài>`
+- Chạy từ thư mục `C:\Users\duyqu\Documents\ai-voice-studio`.
+
 ## 8. Laptop mới
 ```
 gh repo clone duyquy2552006-debug/ai-voice-studio

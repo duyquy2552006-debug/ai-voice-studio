@@ -1,0 +1,13 @@
+# Quyết định đã chốt (và lý do)
+
+Mỗi dòng: ngày – chốt gì – vì sao. Muốn làm ngược lại → hỏi chủ dự án trước, rồi sửa dòng ở đây (không xóa, ghi "đổi ngày …").
+
+## Video kiến thức (spec: docs/specs/video_kien_thuc.md)
+- 23/12/2026 – **Biến app thành công cụ làm video kiến thức: kịch bản → đồ họa chuyển động → bạn tự đọc → MP4 (v3.0).** Vì: bạn tự đọc, không dùng giọng AI; app chưa có thu âm, vẽ, xuất video.
+- 23/12/2026 – **Vẽ bằng Canvas 2D trong trình duyệt, xuất bằng WebCodecs, FFmpeg ghép giọng; 0 gói pip, 0 Node, 0 thư viện JS ngoài.** Vì: xem trước = bản xuất nên ít phút sửa; cả Claude và Gemini chọn hướng này; giữ Zero-Bloat. Bác: FFmpeg+ASS (không xem tức thì), Remotion/Motion Canvas (phá Zero-Bloat).
+- 23/12/2026 – **Trang riêng `/video.html`, không thêm tab vào `app.js`.** Vì: `app.js` ~1,8k dòng; trang riêng không đụng file to, không chờ C6b. 4 tab giọng cũ giữ nguyên.
+- 23/12/2026 – **Kịch bản gõ theo cú pháp riêng, máy tự chia cảnh, 0 AI; mỗi loại cảnh = 1 mục `SCENE_TYPES`.** Vì: thêm loại mới chỉ thêm 1 mục + test.
+- 23/12/2026 – **Chuẩn âm lượng −14 LUFS 1 lần cho cả bài lúc xuất; lượt thu chỉ cắt trầm/khử ồn/de-ess (`normalize_lufs=False`); bù to/nhỏ bằng `Segment.gain`.** Vì: đoạn thu lại < 3 s chuẩn riêng dễ sai. Không sửa `dsp.py` (lõi của Gemini).
+- 23/12/2026 – **Thêm việc cho Gemini chỉ ở dạng ĐỌC (phản biện kế hoạch/diff, nghĩ hướng) qua `scripts/hoi_gemini.py`; phân công sửa lõi âm thanh không đổi.** Vì: kiểm bằng so `git status` trước/sau lượt gọi, lỡ sửa file thì báo lỗi.
+- 23/12/2026 – **Mỗi GĐ 1 nhánh `feat/video-<gd>`, 1 file kế hoạch ≤ 60 dòng trỏ tới spec dài ở `docs/specs/`; file mới ≤ 400 dòng.** Vì: giảm ngữ cảnh mỗi phiên.
+- 15/12/2026 (chép từ repo video) – **Đọc theo hình 1 mạch như lồng tiếng phim, máy tự cắt ra từng cảnh; không làm «nhắc chữ + bấm → sang cảnh».** Vì: không phải nhớ bấm phím; tiếng gõ phím lọt vào bản thu. Ở đây: đọc theo nháp chạy theo giờ ước tính, máy chia nhịp bằng chỗ lặng, không bấm phím khi đọc.
