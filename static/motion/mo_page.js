@@ -6,7 +6,9 @@
   const Draw = window.MotionDraw;
   const Scenes = window.MotionScenes;
   const Align = window.MotionAlign;
+  const Subs = window.MotionSubs;
   const Api = window.MotionApi;
+  const { el, mmss, rows } = window.MotionList;
   const api = Api.call;
   const $ = (id) => document.getElementById(id);
 
@@ -20,26 +22,27 @@
   let timer = 0;
   let segments = [];       // giọng đã thu của từng cảnh (MotionAlign)
   let soundKey = "[]";     // các đoạn tiếng đã đưa cho voice, để không nạp lại khi chỉ sửa chữ
+  let soundReady = Promise.resolve();   // xong khi tiếng đã nạp: lúc đó mới biết chỗ lặng để đặt phụ đề
+  let cues = [];           // phụ đề cả video (MotionSubs)
+  let history = [];        // [{segments, take}] để hoàn tác: lượt thu gần nhất, rồi các lần kéo mốc sau nó
   let exporting = null;    // {cancelled} khi đang xuất video
   let pending = null;      // bản thu chưa xử lý xong {body, ext, from, scenes}: giữ lại để gửi lại được
   const voice = window.MotionVoice.create((take) => Api.BASE + "/" + current.id + "/takes/" + take);
-  const player = window.MotionPlayer.create({ canvas: $("moCanvas"), play: $("moPlay"), seek: $("moSeek"), clock: $("moClock") }, voice);
+  const player = window.MotionPlayer.create({ canvas: $("moCanvas"), play: $("moPlay"), seek: $("moSeek"), clock: $("moClock"), onTime: (t) => timeline.at(t) }, voice);
+  const timeline = window.MotionTimeline.create({
+    box: $("moTimeline"), scroll: $("moTlScroll"), wide: $("moTlWide"), canvas: $("moTlCanvas"), head: $("moTlHead"),
+    zoomIn: $("moZoomIn"), zoomOut: $("moZoomOut")
+  }, {
+    info: (take) => voice.info(take),
+    segments: () => segments,
+    canEdit: () => !busy && !recording,
+    onSeek: (t) => { if (!recording) player.seek(t); },
+    onMove: moveMark
+  });
   const recorder = window.MotionRecord.create({
     box: $("moRec"), count: $("moRecCount"), prev: $("moRecPrev"), now: $("moRecNow"), next: $("moRecNext"),
     level: $("moRecLevel"), note: $("moRecNote"), stop: $("moRecStop"), cancel: $("moRecCancel")
   }, player);
-
-  function el(tag, cls, text) {
-    const e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text != null) e.textContent = text;
-    return e;
-  }
-
-  function mmss(sec) {
-    const s = Math.round(sec);
-    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-  }
 
   function setStatus(text) { $("moStatus").textContent = text; }
   function isDirty() { return editNo !== savedNo; }
@@ -51,53 +54,28 @@
     ["moNew", "moProject", "moRetry"].forEach((id) => { $(id).disabled = locked; });
     ["moRecord", "moImport", "moExport"].forEach((id) => { $(id).disabled = locked || !parsed.scenes.length; });
     $("moRetry").hidden = !pending;
+    const last = history[history.length - 1];
+    $("moUndo").hidden = !last;
+    $("moUndo").disabled = busy;
+    if (last) $("moUndo").textContent = last.take ? "↩ Bỏ lượt vừa thu" : "↩ Bỏ lần kéo mốc";
   }
 
   function render() {
     parsed = Core.parseScript($("moScript").value);
     const timing = Align.voiceTiming(parsed.scenes, segments, { rate: Api.readingRate() });
-    model = Scenes.buildModel(parsed.scenes, { aspect: $("moAspect").value, theme: $("moTheme").value, timing });
+    cues = Subs.cuesOf(parsed.scenes, timing, (take) => { const i = voice.info(take); return i && i.sound; }, $("moAspect").value === "9:16");
+    model = Scenes.buildModel(parsed.scenes, { aspect: $("moAspect").value, theme: $("moTheme").value, timing, subs: $("moSubs").checked ? cues : null });
     const voiced = timing.scenes.filter((s) => s.voice).length, n = parsed.scenes.length;
     $("moTotal").textContent = !n ? "" : n + " cảnh · " + (voiced === n ? "" : "ước tính ") + mmss(timing.total) + (voiced ? " · đã thu " + voiced + "/" + n : "");
     syncButtons();
     $("moWarnings").replaceChildren(...parsed.warnings.map((w) => el("div", "mo-warn", "Dòng " + w.line + ": " + w.msg)));
 
-    const list = parsed.scenes.map((sc, i) => {
-      const t = timing.scenes[i];
-      const label = Core.SCENE_TYPES.find((x) => x.id === sc.type).label;
-      const box = el("div", "mo-scene");
-      const head = el("button", "mo-scene-head");
-      head.type = "button";
-      head.title = "Phát từ cảnh này";
-      head.addEventListener("click", () => { if (busy) return; player.seek(t.start); player.play(); });
-      head.append(el("span", "", (i + 1) + ". " + label + (sc.title ? " · " + sc.title : "")),
-        el("span", "mo-time", mmss(t.start) + "–" + mmss(t.start + t.dur)));
-      box.append(head);
-      sc.beats.forEach((b, j) => {
-        const row = el("div", "mo-beat");
-        const left = el("div", "", b.text);
-        if (b.say) left.append(el("div", "mo-say", "Đọc: " + b.say));
-        row.append(left, el("span", "mo-time", t.beats[j].dur.toFixed(1) + " giây"));
-        box.append(row);
-      });
-      box.append(voiceRow(t.voice, i));
-      return box;
-    });
+    const list = rows(parsed.scenes, timing, { play: (t) => { if (busy) return; player.seek(t); player.play(); }, record });
     if (!list.length) list.push(el("p", "mo-say", "Chưa có cảnh nào. Gõ kịch bản ở bên trái, hoặc bấm “Dùng kịch bản mẫu”."));
     $("moScenes").replaceChildren(...list);
+    timeline.set(timing);
     player.setModel(model);
     loadSound(Align.audioParts(timing));
-  }
-
-  function voiceRow(v, i) {
-    const weak = v ? v.weak.map((k) => k + 1).join(", ") : "";
-    const text = !v ? "Chưa thu giọng" : v.stale ? "⚠ Lời đã sửa sau khi thu" : weak ? "⚠ Nghe lại nhịp " + weak + ": máy chia chưa chắc" : "✓ Đã thu";
-    const row = el("div", "mo-scene-voice" + (v && (v.stale || weak) ? " warn" : ""));
-    const btn = el("button", "btn btn-sm", v ? "Thu lại" : "🎙 Thu cảnh này");
-    btn.type = "button";
-    btn.addEventListener("click", () => record(i, 1));
-    row.append(el("span", "", text), btn);
-    return row;
   }
 
   function loadSound(parts) {
@@ -105,11 +83,16 @@
     if (key === soundKey) return;
     soundKey = key;
     player.lock(true);
-    voice.setParts(parts).catch((err) => {
+    soundReady = voice.setParts(parts).then(() => {
+      if (soundKey !== key) return;
+      player.lock(recording);
+      if (!recording) render();   // giờ mới có sóng âm và chỗ lặng
+    }, (err) => {
       if (soundKey !== key) return;
       soundKey = "";   // lần vẽ sau thử nạp lại
+      player.lock(recording);
       setStatus("Lỗi: " + err.message);
-    }).then(() => { if (soundKey === key || !soundKey) player.lock(recording); });
+    });
   }
 
   // Đang dừng thì cho xem đúng cảnh của dòng con trỏ đang đứng, lúc chữ đã hiện xong.
@@ -118,6 +101,25 @@
     const box = $("moScript");
     const line = box.value.slice(0, box.selectionStart).split("\n").length;
     player.still(Scenes.spotAtLine(model, line));
+  }
+
+  function remember(take) {
+    history = take ? [] : history.slice(-49);   // máy chủ chỉ chắc chắn còn giữ giọng của lượt ngay trước
+    history.push({ segments, take });
+  }
+
+  // Vừa kéo xong mốc ở giây t: hiện hình ở mốc đó, bấm phát thì nghe từ trước đó 1 giây.
+  function moveMark(list, t) {
+    remember(false);
+    changeVoice(list);
+    player.still({ at: t + 0.01, from: Math.max(0, t - 1) });
+  }
+
+  function changeVoice(list) {
+    segments = list;
+    editNo++;
+    setStatus("Có thay đổi chưa lưu");
+    render();
   }
 
   function touch(toCursor) {
@@ -148,10 +150,12 @@
     current = project;
     segments = project ? project.segments : [];
     pending = null;
+    history = [];
     $("moDone").hidden = true;
     $("moTitle").value = project ? project.title : "";
     $("moAspect").value = project ? project.aspect : "16:9";
     $("moTheme").value = project ? project.theme : "bang";
+    $("moSubs").checked = !!project && !!project.subs;
     $("moScript").value = project ? project.script : "";
     clearTimeout(timer);
     savedNo = editNo;
@@ -187,6 +191,7 @@
       title: Array.from($("moTitle").value.trim() || parsed.title || "Video mới").slice(0, 200).join(""),
       aspect: $("moAspect").value,
       theme: $("moTheme").value,
+      subs: !!$("moSubs").checked,
       script: $("moScript").value,
       scenes: parsed.scenes,
       segments,
@@ -225,7 +230,7 @@
       if (timing.total > 15 * 60) throw new Error("đọc một mạch hơn 15 phút dễ hỏng cả bài. Hãy thu từng cảnh.");
       recording = true;
       $("moScript").readOnly = true;
-      $("moVoiceBar").hidden = true;
+      $("moVoiceBar").hidden = $("moTimeline").hidden = true;
       try {
         player.pause();
         player.lock(true);
@@ -254,6 +259,7 @@
     pending = null;
     render();
     const cut = Align.splitTake(sound.getChannelData(0), sound.sampleRate, scenes, take);
+    remember(true);
     segments = Align.putSegments(parsed.scenes, segments, from, cut.segments);
     if (cut.syllables >= 30 && !cut.warn) Api.keepRate(cut.rate);
     editNo++;
@@ -269,10 +275,11 @@
     await exclusive(async () => {
       if ($("moCanvas").dataset.font !== "ok") throw new Error("font chữ chưa nạp xong. Đợi vài giây rồi thử lại.");
       await saveNow();
+      await soundReady;   // chưa nạp xong tiếng thì phụ đề chưa đúng giờ
       const silent = model.timing.scenes.filter((s) => !s.voice).length;
       if (silent && !window.confirm("Còn " + silent + " cảnh chưa thu giọng, video sẽ im lặng ở đó. Vẫn xuất?")) return;
       exporting = { cancelled: false };
-      job = { id: current.id, title: $("moTitle").value, model, parts: Align.audioParts(model.timing), signal: exporting };
+      job = { id: current.id, title: $("moTitle").value, model, parts: Align.audioParts(model.timing), srt: Subs.toSrt(cues), signal: exporting };
     });
     if (!job) return;
     const began = performance.now();
@@ -290,6 +297,8 @@
       });
       $("moLink").href = $("moDownload").href = got.url;
       $("moDownload").download = got.name;
+      $("moSrt").hidden = !got.srt_url;
+      if (got.srt_url) { $("moSrt").href = got.srt_url; $("moSrt").download = got.name.replace(/mp4$/, "srt"); }
       $("moPath").textContent = got.path;
       $("moDone").hidden = false;
       setStatus("Đã xuất video " + mmss(got.duration_sec) + " (mất " + mmss((performance.now() - began) / 1000) + ")" + (isDirty() ? " · còn thay đổi chưa lưu" : ""));
@@ -318,7 +327,7 @@
   }));
   $("moTheme").value = "bang";
   $("moScript").addEventListener("input", () => touch(true));
-  ["moTitle", "moAspect", "moTheme"].forEach((id) => $(id).addEventListener("input", () => touch(false)));
+  ["moTitle", "moAspect", "moTheme", "moSubs"].forEach((id) => $(id).addEventListener("input", () => touch(false)));
   $("moScript").addEventListener("click", showCursorScene);
   $("moSave").addEventListener("click", save);
   $("moNew").addEventListener("click", () => exclusive(async () => {
@@ -344,6 +353,7 @@
     touch(true);
   });
   $("moRecord").addEventListener("click", () => record(0, parsed.scenes.length));
+  $("moUndo").addEventListener("click", () => { if (!busy && history.length) changeVoice(history.pop().segments); });
   $("moExport").addEventListener("click", exportVideo);
   $("moExportCancel").addEventListener("click", () => { if (exporting) exporting.cancelled = true; });
   $("moRetry").addEventListener("click", () => exclusive(sendTake));

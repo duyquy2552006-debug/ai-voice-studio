@@ -32,7 +32,7 @@ MAX_CHUNK = 64 * 2**20
 MAX_VIDEO = 6 * 2**30  # đủ cho 1 giờ ở 10 Mbps
 MAX_FRAMES = 60 * 60 * FPS
 JOB_RE = re.compile(r"[0-9a-f]{16}")
-NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,99}\.mp4")
+NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,99}\.(mp4|srt)")
 
 
 @dataclass
@@ -64,6 +64,7 @@ class FinishRequest(BaseModel):
     frames: int = Field(ge=1, le=MAX_FRAMES)
     title: str = Field(default="", max_length=200)
     parts: list[Part] = Field(default_factory=list, max_length=motion_store.MAX_SCENES)
+    srt: str = Field(default="", max_length=2_000_000)  # phụ đề do trang dựng, cất cạnh video cùng tên
 
 
 def _exports_dir(project_id: str) -> Path:
@@ -210,14 +211,18 @@ def export_finish(project_id: str, req: FinishRequest) -> dict[str, Any]:
         if frames != str(req.frames):  # đếm khung hình: độ dài file theo tiếng nên thiếu hình vẫn "đủ giây"
             raise HTTPException(status_code=500, detail=f"Video chỉ có {frames or 0}/{req.frames} khung hình. Hãy xuất lại.")
         final = folder / _file_name(req.title)
+        if req.srt.strip():
+            tmp.with_suffix(".srt").write_text(req.srt, encoding="utf-8")
+            tmp.with_suffix(".srt").replace(final.with_suffix(".srt"))
         out.replace(final)
-    except RuntimeError as exc:
+    except (RuntimeError, OSError) as exc:
         raise HTTPException(status_code=500, detail=f"Không ghép được video: {str(exc)[-300:]}") from exc
     finally:
         _drop(project_id, req.job)
         with _LOCK:
             _JOINING.discard(project_id)
-    return {"name": final.name, "url": f"/api/motion/projects/{project_id}/exports/{final.name}",
+    url = f"/api/motion/projects/{project_id}/exports/{final.name}"
+    return {"name": final.name, "url": url, "srt_url": re.sub(r"mp4$", "srt", url) if req.srt.strip() else None,
             "path": str(final), "duration_sec": seconds}
 
 
@@ -226,4 +231,4 @@ def get_export(project_id: str, name: str) -> FileResponse:
     path = _exports_dir(project_id) / name
     if not NAME_RE.fullmatch(name) or not path.is_file():
         raise HTTPException(status_code=404, detail="Không có video này.")
-    return FileResponse(path, media_type="video/mp4")
+    return FileResponse(path, media_type="video/mp4" if path.suffix == ".mp4" else "application/x-subrip")

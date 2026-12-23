@@ -116,10 +116,22 @@ def test_xuat() -> None:
                 ra.unlink()
             assert not list(exports.iterdir()), "khong duoc de lai file tam"
 
+            # Phụ đề nằm cạnh video, cùng tên; không gửi thì không có file.
+            _khuc(pid, (tmp / "a.h264").read_bytes(), "e" * 16, 0)
+            srt = "1\n00:00:00,000 --> 00:00:02,000\nChào bạn, đây là phụ đề\n"
+            co = finish("e" * 16, srt=srt)
+            ten = co["name"].replace(".mp4", ".srt")
+            assert co["srt_url"].endswith("/exports/" + ten) and (exports / ten).read_text(encoding="utf-8") == srt
+            assert motion_export.get_export(pid, ten).media_type == "application/x-subrip"
+            assert sorted(p.name for p in exports.iterdir()) == sorted([co["name"], ten])
+            for p in list(exports.iterdir()):
+                p.unlink()
+
             # Video chưa thu giọng: vẫn xuất được, có đường tiếng câm.
             data = (tmp / "a.h264").read_bytes()
             _khuc(pid, data, "c" * 16, 0)
             cam = finish("c" * 16, parts=[], title="")
+            assert cam["srt_url"] is None and len(list(exports.iterdir())) == 1
             assert cam["name"].startswith("video-") and _im_lang(Path(cam["path"]), 0, 5)
             Path(cam["path"]).unlink()
 

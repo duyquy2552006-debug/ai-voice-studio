@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 from test_studio_e2e import _find_js_runtime  # noqa: E402
 
 MOTION_JS = ROOT / "static" / "motion"
-MODULES = ["mo_core.js", "mo_draw.js", "mo_kinetic.js", "mo_scenes.js"]
+MODULES = ["mo_core.js", "mo_draw.js", "mo_kinetic.js", "mo_scenes.js", "mo_subs.js"]
 
 KHO = """# Tiêu đề video rất dài để thử xem chữ có tự thu nhỏ và xuống dòng mà không tràn ra ngoài khung hình hay không nhé
 ## Một tiêu đề phần khá dài để xem chữ có tự thu nhỏ và xuống dòng gọn gàng hay không

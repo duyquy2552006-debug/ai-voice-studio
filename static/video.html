@@ -47,6 +47,15 @@
     #moVoiceBar { flex-wrap: wrap; }
     .mo-scene-voice { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--text-muted); }
     .mo-scene-voice.warn { color: var(--warning); }
+    .mo-scene-voice span { flex: 1 1 auto; }
+    .mo-check { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .mo-tl { margin-top: 12px; }
+    .mo-tl[hidden], #moUndo[hidden], #moSrt[hidden] { display: none; }
+    .mo-tl-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    #moTlScroll { overflow-x: auto; scrollbar-color: var(--border) transparent; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--input-bg); }
+    #moTlWide { position: relative; height: 96px; }
+    #moTlCanvas { display: block; position: sticky; left: 0; height: 96px; cursor: text; }
+    #moTlHead { position: absolute; top: 0; left: 0; width: 2px; height: 100%; background: var(--danger); pointer-events: none; }
     @media (max-width: 900px) { .mo-grid { grid-template-columns: minmax(0, 1fr); } #moScript { min-height: 40vh; } }
   </style>
 </head>
@@ -75,6 +84,7 @@
         <option value="9:16">Dọc 9:16 (Shorts)</option>
       </select>
       <select id="moTheme" aria-label="Kiểu hình"></select>
+      <label class="mo-check"><input id="moSubs" type="checkbox" /> Phụ đề trên hình</label>
       <button id="moSave" class="btn btn-primary btn-sm" type="button">Lưu (Ctrl+S)</button>
     </div>
 
@@ -100,6 +110,16 @@
           <input id="moSeek" type="range" min="0" max="0" step="0.01" value="0" aria-label="Kéo thời gian" />
           <span id="moClock" class="mo-time">0:00 / 0:00</span>
         </div>
+        <div id="moTimeline" class="mo-tl" hidden>
+          <div class="mo-tl-bar">
+            <span class="mo-say">Kéo vạch để sửa chỗ hình đổi. Vạch vàng: máy chưa chắc, nghe thử rồi kéo, đúng rồi thì bấm vào nó.</span>
+            <span class="mo-time">
+              <button id="moZoomOut" class="btn btn-sm" type="button" aria-label="Thu nhỏ dòng thời gian">−</button>
+              <button id="moZoomIn" class="btn btn-sm" type="button" aria-label="Phóng to dòng thời gian">+</button>
+            </span>
+          </div>
+          <div id="moTlScroll"><div id="moTlWide"><canvas id="moTlCanvas" aria-label="Sóng âm và mốc cảnh"></canvas><div id="moTlHead"></div></div></div>
+        </div>
         <div id="moRec" class="mo-rec" hidden>
           <p id="moRecPrev" class="mo-say"></p>
           <p id="moRecNow"></p>
@@ -118,6 +138,7 @@
           <button id="moRecord" class="btn btn-sm" type="button">🎙 Thu giọng cả video</button>
           <button id="moImport" class="btn btn-sm" type="button">Nạp file đã thu</button>
           <button id="moExport" class="btn btn-primary btn-sm" type="button">🎬 Xuất MP4</button>
+          <button id="moUndo" class="btn btn-sm" type="button" hidden></button>
           <button id="moRetry" class="btn btn-sm" type="button" hidden>Gửi lại bản thu vừa rồi</button>
           <input id="moFile" type="file" accept="audio/*,video/*,.m4a,.aac,.opus,.amr" hidden />
         </div>
@@ -129,6 +150,7 @@
         <div id="moDone" class="mo-done" hidden>
           <a id="moLink" class="btn btn-sm" target="_blank" rel="noopener">▶ Xem video</a>
           <a id="moDownload" class="btn btn-sm">⬇ Tải về</a>
+          <a id="moSrt" class="btn btn-sm">⬇ Phụ đề .srt</a>
           <p class="mo-say">File nằm ở: <span id="moPath"></span></p>
         </div>
       </section>
@@ -149,10 +171,13 @@
   <script src="motion/mo_scenes.js"></script>
   <script src="motion/mo_player.js"></script>
   <script src="motion/mo_align.js"></script>
+  <script src="motion/mo_subs.js"></script>
   <script src="motion/mo_voice.js"></script>
   <script src="motion/mo_record.js"></script>
   <script src="motion/mo_api.js"></script>
   <script src="motion/mo_export.js"></script>
+  <script src="motion/mo_list.js"></script>
+  <script src="motion/mo_timeline.js"></script>
   <script src="motion/mo_page.js"></script>
 </body>
 </html>

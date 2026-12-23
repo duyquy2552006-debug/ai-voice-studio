@@ -116,7 +116,7 @@
     }
   }
 
-  /* o: {id, title, model, parts, onProgress(0..1, chữ), signal: {cancelled}} → {name, url, path, duration_sec}.
+  /* o: {id, title, model, parts, srt, onProgress(0..1, chữ), signal: {cancelled}} → {name, url, srt_url, path, duration_sec}.
      Từ 0,9 trở đi máy chủ đang ghép, không hủy được nữa. */
   async function run(o) {
     const frames = Math.max(1, Math.ceil(o.model.timing.total * FPS - 1e-6));
@@ -130,7 +130,7 @@
       });
     }
     o.onProgress(0.92, "Đang ghép tiếng");
-    return Api.call("POST", path + "finish", { job, frames, title: o.title, parts: o.parts });
+    return Api.call("POST", path + "finish", { job, frames, title: o.title, parts: o.parts, srt: o.srt || "" });
   }
 
   global.MotionExport = { run, ivfHeader, ivfFrame, FPS };

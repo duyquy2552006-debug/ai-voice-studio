@@ -110,7 +110,10 @@ class Edge:
         self.no += 1
         self._gui(json.dumps({"id": self.no, "method": method, "params": params}).encode())
         while True:
-            msg = json.loads(self._nhan())
+            try:
+                msg = json.loads(self._nhan())
+            except TimeoutError as exc:
+                raise RuntimeError(f"Edge không trả lời {method}: {str(params.get('expression', params))[:160]}") from exc
             if msg.get("id") == self.no:
                 if "error" in msg:
                     raise RuntimeError(f"{method}: {msg['error']}")

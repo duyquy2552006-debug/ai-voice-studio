@@ -12,6 +12,7 @@ Mỗi mục ghi: tên · GĐ/ngày · thước đo (⭐ Hình/Giọng) · cách 
 1. **Hình chuyển động** · GĐ1b, 23/12 · ⭐ Hình. Mở `chay_voice_studio.bat`, vào `http://127.0.0.1:8765/video.html` → «Dùng kịch bản mẫu» → ▶ Phát. Đổi thử «Bảng phấn»/«Vở ô ly» và Ngang/Dọc. Báo: chấm Hình 1–5, thích kiểu nào hơn, cảnh nào xấu.
 2. **Thu giọng tự đọc** · GĐ2, 23/12 · ⭐ Giọng. Cũng trang đó, mở bằng **Edge** (trong VS Code có thể bị chặn micro) → «🎙 Thu giọng cả video» → cho phép micro → đếm 3-2-1 → đọc một mạch theo dòng to → «Xong» → ▶ nghe lại. Thử thêm «Thu lại» 1 cảnh. Báo: chấm Giọng 1–5, hình có đổi đúng lúc không, chữ nhắc chạy nhanh hay chậm quá.
 3. **Video đầu tiên** · GĐ3, 23/12 · ⭐ Hình + Giọng + số phút. Thu xong → «🎬 Xuất MP4» → «Xem video», rồi chép file sang điện thoại xem lại. Làm luôn mục A (bấm đồng hồ từ kịch bản tới MP4). Báo: tiếng có khớp hình không, màu trên điện thoại có giống máy tính không, mất mấy phút.
+4. **Sửa mốc + phụ đề** · GĐ4, 24/12 · ⭐ Hình + số phút. Thu xong → dưới khung xem có sóng âm: kéo 1 vạch sang chỗ khác → ▶ nghe xem hình đổi đúng lúc chưa; thử «↩ Bỏ lần kéo mốc», «Thu từ đây», «↩ Bỏ lượt vừa thu». Bật «Phụ đề trên hình» → xuất MP4 → xem chữ có khớp tiếng không, thử khung dọc. Báo: kéo có dễ không, phụ đề sớm hay trễ, chữ to vừa chưa.
 
 ## C. Thử khi dùng thật
 (chưa có)

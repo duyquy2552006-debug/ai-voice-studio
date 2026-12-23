@@ -4,7 +4,7 @@
 
   const Scenes = global.MotionScenes;
 
-  // dom: {canvas, play (nút), seek (thanh kéo), clock (chữ giờ)}; voice (nếu có): MotionVoice, có tiếng thì hình chạy theo tiếng.
+  // dom: {canvas, play (nút), seek (thanh kéo), clock (chữ giờ), onTime(giây, đang phát) gọi mỗi khung hình}; voice (nếu có): MotionVoice, có tiếng thì hình chạy theo tiếng.
   function create(dom, voice) {
     const ctx = dom.canvas.getContext("2d");
     let model = null;
@@ -33,6 +33,7 @@
       dom.seek.value = String(t);
       const end = Math.round(total());   // làm tròn như dòng "ước tính" ở danh sách cảnh
       dom.clock.textContent = clock(t >= total() ? end : t) + " / " + clock(end);
+      if (dom.onTime) dom.onTime(t, playing);
     }
 
     function setPlaying(on) {

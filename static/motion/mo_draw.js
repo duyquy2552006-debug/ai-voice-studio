@@ -9,10 +9,11 @@
   const WEIGHTS = [600, 800];
   const LINE = 1.3;   // chữ Việt có 2 tầng dấu (ế, ỗ): dòng thấp hơn là dấu chạm dòng trên
 
-  // Vùng an toàn: chừa đáy cho phụ đề (GĐ4); khung dọc chừa thêm chỗ nút bấm của Shorts/TikTok.
+  // Vùng an toàn: chừa đáy cho phụ đề (subY = giữa dải phụ đề); khung dọc chừa thêm chỗ nút bấm của Shorts/TikTok,
+  // nên khi bật phụ đề thì phần hình phải thấp bớt subRoom.
   const FRAMES = {
-    "16:9": { W: 1920, H: 1080, vertical: false, x: 150, y: 96, w: 1620, h: 820 },
-    "9:16": { W: 1080, H: 1920, vertical: true, x: 84, y: 230, w: 900, h: 1270 }
+    "16:9": { W: 1920, H: 1080, vertical: false, x: 150, y: 96, w: 1620, h: 820, subY: 990, subRoom: 0 },
+    "9:16": { W: 1080, H: 1920, vertical: true, x: 84, y: 230, w: 900, h: 1270, subY: 1445, subRoom: 140 }
   };
 
   const THEMES = {
@@ -26,7 +27,10 @@
     }
   };
 
-  function frameOf(aspect) { return FRAMES[aspect] || FRAMES["16:9"]; }
+  function frameOf(aspect, subs) {
+    const F = FRAMES[aspect] || FRAMES["16:9"];
+    return subs && F.subRoom ? { ...F, h: F.h - F.subRoom } : F;
+  }
   function themeOf(name) { return THEMES[name] || THEMES.bang; }
 
   // ---------- nền ----------

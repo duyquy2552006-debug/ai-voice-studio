@@ -10,7 +10,7 @@ import tempfile
 import time
 import wave
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from edge_cdp import Edge
 
@@ -93,6 +93,30 @@ def thu(e: Edge, http: Http, pid: str, wav: Path) -> tuple[bool, str]:
     return ok, f"{len(beats)} nhịp, lệch mốc {lech:.2f}s, nghi ngờ {seg.get('weak')}, phát lại 1 s → đi {di:.2f}s"
 
 
+def moc(e: Edge) -> tuple[bool, str]:
+    """Kéo vạch nhịp 2 của cảnh 2 sang trái bằng chuột thật → giờ nhịp đổi theo; «↩» trả lại như cũ. Sóng âm phải có hình."""
+    gio = """(() => { const w = document.getElementById("moTlWide").getBoundingClientRect(), c = document.getElementById("moTlCanvas"), r = c.getBoundingClientRect();
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let song = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 200) song++;
+      return { pps: w.width / Number(document.getElementById("moSeek").max), trai: w.left, y: r.top + r.height / 2, song, giay: [...document.querySelectorAll(".mo-scene")[1].querySelectorAll(".mo-beat .mo-time")].map((x) => parseFloat(x.textContent)) }; })()"""
+    e.js('document.getElementById("moPlay").textContent.includes("Dừng") && document.getElementById("moPlay").click(); document.querySelectorAll(".mo-scene-head")[1].click(); document.getElementById("moPlay").click(); document.getElementById("moTimeline").scrollIntoView({ block: "center" }); null')
+    e.js('document.getElementById("moTlScroll").scrollLeft = 0; null')
+    dau: dict[str, Any] = e.js(gio)
+    canh = float(e.js('MotionAlign.voiceTiming(MotionCore.parseScript(document.getElementById("moScript").value).scenes, [], { rate: MotionApi.readingRate() }).scenes[1].start'))
+    e.js(f'document.getElementById("moTlScroll").scrollLeft = {canh * dau["pps"] - 100}; null')
+    time.sleep(0.3)  # chờ trang vẽ lại sau khi cuộn
+    dau = e.js(gio)
+    x = dau["trai"] + (canh + dau["giay"][0]) * dau["pps"]
+    for kind, dx in (("mouseMoved", 0), ("mousePressed", 0), ("mouseMoved", -10), ("mouseMoved", -24), ("mouseReleased", -24)):
+        e.lenh("Input.dispatchMouseEvent", type=kind, x=x + dx, y=dau["y"], button="left" if kind != "mouseMoved" or dx else "none", buttons=int(kind != "mouseReleased" and (dx != 0 or kind == "mousePressed")), clickCount=1)
+    sau = e.js(gio)
+    e.js('document.getElementById("moUndo").click()')
+    lai = e.js(gio)
+    doi = dau["giay"][0] - sau["giay"][0]
+    ok = dau["song"] > 2000 and abs(doi - 24 / dau["pps"]) < 0.16 and lai["giay"] == dau["giay"]
+    return ok, f"sóng âm {dau['song']} điểm ảnh, kéo 24 px ({24 / dau['pps']:.2f}s) → nhịp 1 ngắn đi {doi:.1f}s, hoàn tác {'đúng' if lai['giay'] == dau['giay'] else 'SAI'}"
+
+
 def xuat(e: Edge, http: Http) -> tuple[bool, str]:
     """Kịch bản 2 cảnh ngắn, xuất thật qua WebCodecs → MP4 đủ hình + tiếng, đúng độ dài, đúng màu nền."""
     import dsp
@@ -105,6 +129,7 @@ def xuat(e: Edge, http: Http) -> tuple[bool, str]:
       s.dispatchEvent(new Event("input")); })()""")
     if not e.cho('document.querySelectorAll(".mo-scene").length === 2 && !document.getElementById("moExport").disabled'):
         return False, "không đổi được kịch bản"
+    e.js('document.getElementById("moSubs").click()')
     e.js('document.getElementById("moExport").click()')
     if not e.cho(f'/^(Đã xuất|Lỗi)/.test({status})', 120) or not e.js(status).startswith("Đã xuất"):
         return False, str(e.js(status + ' + " · " + document.getElementById("moExportNote").textContent'))
@@ -112,6 +137,8 @@ def xuat(e: Edge, http: Http) -> tuple[bool, str]:
     code, mp4 = http("GET", url)
     if code != 200:
         return False, f"GET {url} → {code}"
+    ma_srt, srt = http("GET", e.js('new URL(document.getElementById("moSrt").href).pathname'))
+    cau = srt.decode("utf-8").replace("\r", "").strip().split("\n\n")
     with tempfile.TemporaryDirectory() as td:
         f = Path(td) / "ra.mp4"
         f.write_bytes(mp4)
@@ -129,12 +156,16 @@ def xuat(e: Edge, http: Http) -> tuple[bool, str]:
     lech = max(abs(a - b) for a, b in zip(mau, goc))
     ok = (kinds == ["audio", "video"] and v["r_frame_rate"] == "30/1" and (v["width"], v["height"]) == (1920, 1080)
           and v.get("color_range") == "tv" and int(v["nb_frames"]) == round(dai * 30)
-          and abs(dai - total) < 0.1 and abs(lufs + 14) < 1 and lech <= 6)
-    return ok, f"{v['codec_name']} {v['width']}x{v['height']} {v['r_frame_rate']}, {dai:.2f}/{total:.2f}s, {lufs:.1f} LUFS, màu lệch {lech}, {e.js(status)}"
+          and ma_srt == 200 and len(cau) >= 5 and "-->" in cau[0] and cau[-1].endswith("Hết rồi") and abs(dai - total) < 0.1 and abs(lufs + 14) < 1 and lech <= 6)
+    return ok, f"{v['codec_name']} {v['width']}x{v['height']} {v['r_frame_rate']}, {dai:.2f}/{total:.2f}s, {lufs:.1f} LUFS, màu lệch {lech}, phụ đề {len(cau)} câu, {e.js(status)}"
 
 
-def chay(base: str, http: Http, pid: str) -> list[tuple[str, tuple[bool, str]]]:
+def chay(base: str, http: Http, pid: str) -> Iterator[tuple[str, tuple[bool, str]]]:
+    """Trả từng bước ngay khi xong: bước sau treo thì vẫn còn kết quả bước trước."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         wav = Path(td) / "micro.wav"
         with mo_trang(base, wav) as e:
-            return [("edge-hinh", hinh(e)), ("edge-thu", thu(e, http, pid, wav)), ("edge-xuat", xuat(e, http))]
+            yield "edge-hinh", hinh(e)
+            yield "edge-thu", thu(e, http, pid, wav)
+            yield "edge-moc", moc(e)
+            yield "edge-xuat", xuat(e, http)

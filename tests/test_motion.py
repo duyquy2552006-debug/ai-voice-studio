@@ -156,7 +156,7 @@ def _loi(fn: Any, *args: Any) -> int:
 def test_api_du_an(r: dict[str, Any] | None) -> None:
     scenes = r["scenes"] if r else [{"type": "stat", "title": "H", "line": 1,
                                      "beats": [{"kind": "stat", "text": "75%", "say": "", "line": 1, "num": 75}]}]
-    body = {"title": "Bài 1", "aspect": "9:16", "script": r["script"] if r else "[số] 75%", "scenes": scenes,
+    body = {"title": "Bài 1", "aspect": "9:16", "subs": True, "script": r["script"] if r else "[số] 75%", "scenes": scenes,
             "segments": [{"take": "t1.wav", "in": 0.5, "out": 2.0, "gain": 1.2, "key": "bảy mươi", "beats": [0.0], "weak": [0]}]}
     tmp = Path(tempfile.mkdtemp(prefix="avs_motion_api_"))
     try:

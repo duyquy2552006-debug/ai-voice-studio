@@ -2,6 +2,7 @@
 (function (global) {
   "use strict";
 
+  const Align = global.MotionAlign;
   const FADE = 0.01;   // giây mờ 2 mép đoạn, để chỗ nối không có tiếng "tạch"
 
   // url(take) → địa chỉ file giọng sạch
@@ -10,6 +11,7 @@
     let parts = [];
     let playing = [];
     const buffers = new Map();   // take → AudioBuffer
+    const infos = new Map();     // take → {sound: MotionAlign.analyse, peaks: MotionAlign.peaks}
 
     function audio() {
       if (!ctx) {
@@ -24,6 +26,8 @@
       const res = await global.fetch(url(take));
       if (!res.ok) throw new Error("không tải được bản thu " + take + " (lỗi " + res.status + ").");
       const buffer = await audio().decodeAudioData(await res.arrayBuffer());
+      const pcm = buffer.getChannelData(0);
+      infos.set(take, { sound: Align.analyse(pcm, buffer.sampleRate), peaks: Align.peaks(pcm, buffer.sampleRate) });
       buffers.set(take, buffer);
       return buffer;
     }
@@ -33,7 +37,7 @@
       stop();
       parts = list;
       const need = new Set(list.map((p) => p.take));
-      for (const take of [...buffers.keys()]) if (!need.has(take)) buffers.delete(take);
+      for (const take of [...buffers.keys()]) if (!need.has(take)) { buffers.delete(take); infos.delete(take); }
       await Promise.all([...need].map(load));
     }
 
@@ -67,7 +71,10 @@
       playing = [];
     }
 
-    return { load, setParts, start, stop };
+    // Sóng âm và chỗ lặng của lượt thu đã nạp; chưa nạp thì null.
+    function info(take) { return infos.get(take) || null; }
+
+    return { load, setParts, start, stop, info };
   }
 
   global.MotionVoice = { create };
