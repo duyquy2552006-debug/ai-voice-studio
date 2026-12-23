@@ -1,6 +1,6 @@
 # Video kiến thức GĐ6 — Cảnh ảnh, biểu đồ cột, khối code
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/video-gd6 · PR: # · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
+Nhánh: feat/video-gd6 · PR: #26 · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
 - 2026-12-24: code + test + smoke xong (ảnh thật ra đúng màu trong MP4) · Bước tiếp: Gemini + /code-review soát, merge, rồi GĐ7
