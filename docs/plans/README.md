@@ -20,7 +20,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | [2026-11-28-fix-routes-loi-cu](2026-11-28-fix-routes-loi-cu.md) | Claude | Xong | PR #12 |
 | [2026-11-28-feat-tu-dien-viet-tat](2026-11-28-feat-tu-dien-viet-tat.md) (G4) | Claude | Xong | PR #13 |
 | [2026-11-28-fix-test-chon-engine](2026-11-28-fix-test-chon-engine.md) | Claude | Xong | PR #15 |
-| [2026-11-28-feat-giong-mau-tu-video](2026-11-28-feat-giong-mau-tu-video.md) | Claude | Đang làm | PR #16 |
+| [2026-11-28-feat-giong-mau-tu-video](2026-11-28-feat-giong-mau-tu-video.md) | Claude | Xong | PR #16 |
 
 ## Lộ trình (chưa làm)
 Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhánh + một PR. Trạng thái kiểm kê theo code `main` ngày 2026-11-27.
