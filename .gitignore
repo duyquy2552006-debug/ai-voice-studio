@@ -23,3 +23,4 @@ vscode-voice-studio/studio_root.json
 *.key
 .DS_Store
 Thumbs.db
+workspace_data/.hoi_gemini/
