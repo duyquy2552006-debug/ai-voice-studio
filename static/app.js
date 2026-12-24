@@ -1792,10 +1792,8 @@
           body: JSON.stringify({ abbreviations: parsed.map })
         });
         $("abbrInput").value = Presets.formatAbbrText(res.abbreviations);
-        const withDigits = Object.keys(res.abbreviations).filter((k) => /[0-9]/.test(k));
         showToast(
-          "Đã lưu " + Object.keys(res.abbreviations).length + " viết tắt riêng — áp dụng từ lần đọc tiếp theo." +
-            (withDigits.length ? " Lưu ý: " + withDigits.join(", ") + " có chữ số nên số sẽ được đọc trước, mục này chưa có hiệu lực." : "")
+          "Đã lưu " + Object.keys(res.abbreviations).length + " viết tắt riêng — áp dụng từ lần đọc tiếp theo."
         );
       } catch (err) {
         showToast(err.message);

@@ -345,9 +345,17 @@ def _parse_vn_number_to_words(raw: str) -> str:
 
 
 def normalize_vietnamese_for_tts(text: str, abbreviations: dict[str, str] | None = None) -> str:
-    """Normalize Vietnamese scripts for TTS while preserving Gemini inline vocal tags."""
+    """Normalize Vietnamese scripts for TTS while preserving Gemini inline vocal tags.
+
+    abbreviations = từ điển riêng của người dùng, luôn thắng: khóa có chữ số (4K, 24/7) đổi trước bước đọc số,
+    khóa là đơn vị (kg) thay cách đọc đơn vị, khóa còn lại đổi ở cuối cùng với viết tắt mặc định."""
     if not text:
         return ""
+
+    user = {str(k): str(v) for k, v in (abbreviations or {}).items() if k and v is not None}
+
+    def _unit(name: str) -> str:
+        return user.get(name) or _UNIT_WORDS[name.lower()]
 
     out = text.lstrip("\ufeff")
     out = unicodedata.normalize("NFC", out)
@@ -359,10 +367,12 @@ def normalize_vietnamese_for_tts(text: str, abbreviations: dict[str, str] | None
 
     locked_tags: list[str] = []
 
+    def _lock_text(value: str) -> str:
+        locked_tags.append(value)
+        return f"\x00TAG{len(locked_tags) - 1}\x00"
+
     def _lock_tag(match: re.Match[str]) -> str:
-        idx = len(locked_tags)
-        locked_tags.append(match.group(0))
-        return f"\x00TAG{idx}\x00"
+        return _lock_text(match.group(0))
 
     out = _TAG_PROTECT_RE.sub(_lock_tag, out)
 
@@ -395,6 +405,15 @@ def normalize_vietnamese_for_tts(text: str, abbreviations: dict[str, str] | None
         h = int(m.group(1))
         return f"{_int_to_vi_words(h)} giờ" if 0 <= h <= 23 else m.group(0)
 
+    # Khóa lại như thẻ để bước đọc số không sửa đè cách đọc người dùng ghi.
+    digit_keys = sorted((k for k in user if re.search(r"\d", k)), key=len, reverse=True)
+    if digit_keys:
+        out = re.sub(
+            r"(?<![\w\x00])(?:" + "|".join(re.escape(k) for k in digit_keys) + r")(?![\w\x00])",
+            lambda m: _lock_text(user[m.group(0)]),
+            out,
+        )
+
     out = _DATE_DMY_RE.sub(_repl_dmy, out)
     out = _DATE_NGAY_DM_RE.sub(_repl_ngay_dm, out)
     out = _RATIO_24_7_RE.sub("hai mươi bốn trên bảy", out)
@@ -407,7 +426,7 @@ def normalize_vietnamese_for_tts(text: str, abbreviations: dict[str, str] | None
     out = _RANGE_UNIT_RE.sub(
         lambda m: (
             f"{_parse_vn_number_to_words(m.group(1))} đến "
-            f"{_parse_vn_number_to_words(m.group(2))} {_UNIT_WORDS[m.group(3).lower()]}"
+            f"{_parse_vn_number_to_words(m.group(2))} {_unit(m.group(3))}"
         ),
         out,
     )
@@ -416,20 +435,16 @@ def normalize_vietnamese_for_tts(text: str, abbreviations: dict[str, str] | None
         out,
     )
     out = _SINGLE_UNIT_RE.sub(
-        lambda m: f"{_parse_vn_number_to_words(m.group(1))} {_UNIT_WORDS[m.group(2).lower()]}",
+        lambda m: f"{_parse_vn_number_to_words(m.group(1))} {_unit(m.group(2))}",
         out,
     )
     out = _THOUSANDS_ONLY_RE.sub(lambda m: _parse_vn_number_to_words(m.group(1)), out)
     out = _STANDALONE_COMMA_DEC_RE.sub(lambda m: _parse_vn_number_to_words(m.group(1)), out)
 
-    abbr_map = dict(DEFAULT_VI_ABBREVIATIONS)
-    if abbreviations:
-        for k, v in abbreviations.items():
-            if k and v is not None:
-                abbr_map[str(k)] = str(v)
+    abbr_map = {**DEFAULT_VI_ABBREVIATIONS, **user}
     if abbr_map:
         abbr_keys = sorted(abbr_map.keys(), key=len, reverse=True)
-        abbr_re = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(k) for k in abbr_keys) + r")(?!\w)")
+        abbr_re = re.compile(r"(?<![\w\x00])(?:" + "|".join(re.escape(k) for k in abbr_keys) + r")(?![\w\x00])")
         out = abbr_re.sub(lambda m: abbr_map[m.group(0)], out)
 
     out = re.sub(r"[ \t]+[—–][ \t]+", ", ", out)

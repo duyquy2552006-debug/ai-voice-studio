@@ -52,6 +52,7 @@
     const { $, S, setStatus, syncButtons, render } = page;
     const { exclusive, saveNow } = project;
     const dlg = $("moGiong"), key = $("moGiongKey"), voiceId = $("moGiongMa");
+    const dict = global.MotionDict.create($);
     let buttons = [];   // nút thu và đọc của danh sách cảnh đang hiện
 
     // Cảnh chưa có giọng hoặc lời đã sửa. Cảnh trùng lời chỉ mua 1 lần: các cảnh sau dùng chung.
@@ -91,6 +92,7 @@
       wipe();
       show(cfg);
       dlg.showModal();
+      dict.open();
     }
 
     let saving = false;
