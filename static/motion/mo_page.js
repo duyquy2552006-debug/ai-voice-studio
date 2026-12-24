@@ -1,4 +1,4 @@
-/* Trang video kiến thức: gõ kịch bản → danh sách cảnh + xem trước, kéo mốc, thêm ảnh, xuất. Dự án/lưu: mo_project.js; thu giọng: mo_take.js. */
+/* Trang video kiến thức: gõ kịch bản → danh sách cảnh + xem trước, kéo mốc, thêm ảnh, xuất. Dự án/lưu: mo_project.js; thu giọng: mo_take.js; máy đọc: mo_giong.js. */
 (function () {
   "use strict";
 
@@ -7,16 +7,16 @@
   const api = Api.call;
   const $ = (id) => document.getElementById(id);
 
-  // Trạng thái dùng chung với mo_project.js (dự án, lưu) và mo_take.js (thu giọng). Chỉ 3 file này được sửa S.
+  // Trạng thái dùng chung với mo_project.js (dự án, lưu), mo_take.js (thu giọng), mo_giong.js (máy đọc). Chỉ 4 file này được sửa S.
   const S = {
     current: null,     // dự án đang mở (bản server trả về), null = chưa lưu lần nào
     parsed: { title: "", scenes: [], warnings: [] },
     model: null,       // bản dựng hình của parsed (MotionScenes.buildModel)
     editNo: 0, savedNo: 0,   // tăng mỗi lần sửa; so trước/sau khi lưu để không báo "Đã lưu" nhầm
-    busy: false, recording: false, exporting: false, timer: 0,
+    busy: false, recording: false, exporting: false, reading: false, timer: 0,
     segments: [],      // giọng đã thu của từng cảnh (MotionAlign)
     history: [],       // [{segments, take}] để hoàn tác: lượt thu gần nhất, rồi các lần kéo mốc sau nó
-    pending: null      // bản thu chưa xử lý xong {body, ext, from, scenes}: giữ lại để gửi lại được
+    pending: null      // bản thu chưa xử lý xong {body, ext, from, scenes}, tiếng đã mua thì có take thay body: giữ để thử lại
   };
   let soundKey = "[]";     // các đoạn tiếng đã đưa cho voice, để không nạp lại khi chỉ sửa chữ
   let soundReady = Promise.resolve();   // xong khi tiếng đã nạp: lúc đó mới biết chỗ lặng để đặt phụ đề
@@ -45,7 +45,8 @@
   }, player);
   const page = { $, S, player, assets, voice, recorder, setStatus, isDirty, syncButtons, render, remember };
   const project = window.MotionProject.create(page), { exclusive, saveNow } = project;
-  const { record } = window.MotionTake.create(page, project);
+  const take = window.MotionTake.create(page, project), { record } = take;
+  const giong = window.MotionGiong.create(page, project, take);
 
   function setStatus(text) { $("moStatus").textContent = text; }
   function isDirty() { return S.editNo !== S.savedNo; }
@@ -57,10 +58,12 @@
     ["moNew", "moProject", "moRetry", "moAddPic"].forEach((id) => { $(id).disabled = locked; });
     ["moRecord", "moImport", "moExport"].forEach((id) => { $(id).disabled = locked || !S.parsed.scenes.length; });
     $("moRetry").hidden = !S.pending;
+    $("moRetry").textContent = S.pending && S.pending.take ? "Thử lại, không tốn tiền" : "Gửi lại bản thu vừa rồi";
     const last = S.history[S.history.length - 1];
     $("moUndo").hidden = !last;
     $("moUndo").disabled = S.busy;
     if (last) $("moUndo").textContent = last.take ? "↩ Bỏ lượt vừa thu" : "↩ Bỏ lần kéo mốc";
+    giong.sync();
   }
 
   function render() {
@@ -70,12 +73,12 @@
     S.model = Scenes.buildModel(S.parsed.scenes, { aspect: $("moAspect").value, theme: $("moTheme").value, timing, subs: $("moSubs").checked ? cues : null, images: assets.images, infoOf });
     const voiced = timing.scenes.filter((s) => s.voice).length, n = S.parsed.scenes.length;
     $("moTotal").textContent = !n ? "" : n + " cảnh · " + (voiced === n ? "" : "ước tính ") + mmss(timing.total) + (voiced ? " · đã thu " + voiced + "/" + n : "");
-    syncButtons();
     $("moWarnings").replaceChildren(...S.parsed.warnings.map((w) => el("div", "mo-warn", "Dòng " + w.line + ": " + w.msg)));
 
-    const list = rows(S.parsed.scenes, timing, { play: (t) => { if (S.busy) return; player.seek(t); player.play(); }, record });
+    const list = rows(S.parsed.scenes, timing, { play: (t) => { if (S.busy) return; player.seek(t); player.play(); }, record, ...giong.listHooks() });
     if (!list.length) list.push(el("p", "mo-say", "Chưa có cảnh nào. Gõ kịch bản ở bên trái, hoặc bấm “Kịch bản mẫu”."));
     $("moScenes").replaceChildren(...list);
+    syncButtons();   // sau khi vẽ danh sách: nút mới cũng phải khóa đúng
     timeline.set(timing, S.model.stage);
     player.setModel(S.model);
     if (S.current) {
@@ -212,7 +215,7 @@
     $("moPic").value = "";
     if (file) addPicture(file);
   });
-  window.addEventListener("beforeunload", (e) => { if (isDirty() || S.pending || S.recording || S.exporting) e.preventDefault(); });
+  window.addEventListener("beforeunload", (e) => { if (isDirty() || S.pending || S.recording || S.exporting || S.reading) e.preventDefault(); });
 
   // Font tới sau thì vẽ lại: chữ đo bằng font thay thế sẽ xuống dòng khác.
   Draw.loadFonts(document.fonts).then((ok) => {
