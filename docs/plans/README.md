@@ -21,6 +21,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | [2026-11-28-feat-tu-dien-viet-tat](2026-11-28-feat-tu-dien-viet-tat.md) (G4) | Claude | Xong | PR #13 |
 | [2026-11-28-fix-test-chon-engine](2026-11-28-fix-test-chon-engine.md) | Claude | Xong | PR #15 |
 | [2026-11-28-feat-giong-mau-tu-video](2026-11-28-feat-giong-mau-tu-video.md) | Claude | Xong | PR #16 |
+| [2026-12-24-refactor-tach-mo-page](2026-12-24-refactor-tach-mo-page.md) | Claude | Xong | PR #30 |
 | [2026-12-24-feat-kho-do-hoa](2026-12-24-feat-kho-do-hoa.md) | Claude | Xong | PR #29 |
 | [2026-12-24-feat-video-gd7-ai-chia-canh](2026-12-24-feat-video-gd7-ai-chia-canh.md) | Claude | Xong | PR #27 |
 | [2026-12-24-feat-video-gd6-anh-bieu-do-code](2026-12-24-feat-video-gd6-anh-bieu-do-code.md) | Claude | Xong | PR #26 |
@@ -45,5 +46,7 @@ Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhán
 | C6b | P2 | Claude | `static/app.js` (~1.7k dòng) → ES module theo tab, không bundler; kiểm webview VSIX tải được module | Giảm ngữ cảnh mỗi task, giữ zero-bloat (như C6a, PR tách `routes/`) |
 | C12 | P3 | Claude | 5 lỗi nhỏ còn lại sau review PR #12: `polish-batch` với id `""`/`..` → 500 thay vì 404 (dùng `is_file()`); kiểm lại file trong vòng lặp batch (cleanup chạy giữa chừng); `_as_bool` chưa nhận `khong`/`tat`/`co`/`bat`; `test_polish_batch_loi_khong_de_rac`/`test_chat_bao_loi_gemini` ghi vào `workspace_data` thật; lost-update khi 2 request cùng đọc-sửa-ghi profiles | Không ảnh hưởng chất lượng giọng, chỉ độ bền ở ca hiếm |
 | C13 | P2 | Gemini | `vi_text.normalize_vietnamese_for_tts`: áp `abbreviations` **của người dùng** trước bước đọc số/đơn vị/giờ (mặc định `DEFAULT_VI_ABBREVIATIONS` giữ vị trí cũ), khóa dài nhất trước, vẫn khóa thẻ cảm xúc. Mong đợi: `norm("Màn hình 4K", abbreviations={"4K": "bốn ca"}) == "Màn hình bốn ca"`; `norm("Mạng 5G nhanh", abbreviations={"5G": "năm gờ"}) == "Mạng năm gờ nhanh"`; `norm("Mở cửa 24/7", abbreviations={"24/7": "hai bốn trên bảy"}) == "Mở cửa hai bốn trên bảy"`; không có `abbreviations` thì kết quả giữ nguyên (test lõi hiện có vẫn xanh) | G4 (PR #13): từ điển riêng đã chạy, nhưng khóa có chữ số bị bước đọc số xử lý trước nên không có hiệu lực; UI tạm cảnh báo |
+| C14 | P2 | Gemini | `dsp.py` đọc chữ FFmpeg/FFprobe theo bảng mã máy: `_run_subprocess`, dòng `text=True` ở dò khả năng và pass 1 loudnorm. Mong đợi: thêm `encoding="utf-8", errors="replace"`. Test: file m4a có `title=Lời đường ờ ở đời Ấ` dài 2 giây → `probe_audio_info(...)["duration_sec"] == 2.0`; file không phải âm thanh, tên có dấu → `RuntimeError`, không phải `AttributeError` | Tái hiện 24/12 trên máy cp1258: độ dài ra 0.0 |
+| C15 | P2 | Claude | 4 lỗ hổng nhỏ ở `docs/specs/lo_trinh_ben_vung.md`: ghi cấu hình chat trọn rồi mới thay + giữ bản hỏng; báo số dự án không đọc được; câu tiếng Việt khi máy chủ tắt; trần dung lượng cho `/api/upload` | Soát 24/12 |
 
 Đã xong ngoài kế hoạch: C3 phía engine và C5 (model `gemini-3.8-flash-lite-tts`) trong PR #3.
