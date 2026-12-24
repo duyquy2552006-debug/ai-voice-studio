@@ -225,7 +225,7 @@
           addBeats([{ kind: "kinetic", text: line }], lineNo); bare = lastBeat;
           return;
         }
-        if (lastBeat === bare && !bare.say) { bare.say = bare.text; bare.text = bare.text.replace(/\{[^{}]*\}\s*/g, "") || bare.text; }   // dòng đầu cũng là lời đọc
+        if (lastBeat === bare && !bare.say) { bare.say = bare.text; bare.text = [bare.text, line].map((s) => s.replace(/\{[^{}]*\}\s*/g, "").trim()).find(Boolean) || bare.text; }   // dòng đầu cũng là lời đọc
         lastBeat.say = lastBeat.say ? lastBeat.say + " " + line : line;
         return;
       }

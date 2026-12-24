@@ -48,6 +48,11 @@ CA: dict[str, tuple[str, int, int]] = {
     "CRLF": (W.replace("\n", "\r\n"), 8, 0),
     "gach dau dong qua dai": ("- " + " ".join(["chữ"] * 90) + "\n- ngắn", 1, 1),
     "khoi code rong": ("- a\n```\n```\n" + W, 1, 1),
+    "bang de trong sau loi dai": ("# Lịch sử\n" + W + "\n[dòng thời gian]\nlời dẫn ngắn\n- 1945 | Độc lập\n- 1975 | Thống nhất", 10, 0),
+    "the hinh sau dau cham": (P1 + " {tiền}\n" + P1 + " {sách}\n\n{não}\n" + P1, 6, 0),
+    "dong dau chi co the": ("{tiền}\nHôm nay ta nói về {não} trí nhớ.\n" + W, 8, 0),
+    "dau * ngay sau bang": ("[so sánh] A | B\n- a | b\nCâu dẫn. Lấy 2 * 3 bằng 6. " + W, 9, 0),
+    "nhieu muc tren 1 dong": ("[dòng thời gian] " + " -> ".join(f"18{i}0 | " + " ".join(["chữ"] * 9) for i in range(6)), 1, 0),
     "rong": ("", 0, 0),
     "mau": (MAU, 7, 0),
 }
@@ -63,7 +68,7 @@ const hinh = (d) => beats(d).reduce((n, b) => n + (b.cues || []).length + (b.pic
 const ca = {};
 for (const [ten, goc] of Object.entries(cfg.ca)) {
   const kb = goc === "@mau" ? C.SAMPLE_SCRIPT : goc, a = C.parseScript(kb), r = X.split(kb), b = C.parseScript(r.text), r2 = X.split(r.text);
-  ca[ten] = { giu_loi: say(a) === say(b), bam_lai: r2.text === r.text && !r2.made, doi: r.text !== kb, made: r.made, left: r.left,
+  ca[ten] = { bang: [a, b].map((d) => d.scenes.filter((s) => ["compare", "timeline", "image"].includes(s.type)).map((s) => s.beats.length).join()), giu_loi: say(a) === say(b), bam_lai: r2.text === r.text && !r2.made, doi: r.text !== kb, made: r.made, left: r.left,
     truoc: cham(a), sau: cham(b), canh: b.scenes.length, khac: b.warnings.length - cham(b).length, hinh: [hinh(a), hinh(b)],
     vo_the: beats(b).some((x) => /[{}]/.test(x.text + x.say)), gach: Math.max(0, ...b.scenes.filter((s) => s.type === "bullets").map((s) => s.beats.length)),
     dai: Math.max(0, ...beats(b).filter((x) => x.line && r.made).map((x) => x.text.length)) };
@@ -76,6 +81,8 @@ CAU = [
     ("Theo TS. Nam, 3.5 phút là đủ. Vậy thôi!", ["Theo TS. Nam, 3.5 phút là đủ.", "Vậy thôi!"]),
     ("1. Ghi lại. 2. Xem lại.", ["1. Ghi lại.", "2. Xem lại."]),
     ("Việc đó xảy ra năm 2024. Sau đó thì hết.", ["Việc đó xảy ra năm 2024.", "Sau đó thì hết."]),
+    ("Theo PGS.TS. Nam (TS. Hoa duyệt), cần sách, vở, v.v. mới đủ. Hết.", ["Theo PGS.TS. Nam (TS. Hoa duyệt), cần sách, vở, v.v. mới đủ.", "Hết."]),
+    ("Cần sách, vở, v.v. Sau đó đi. {tiền}", ["Cần sách, vở, v.v.", "Sau đó đi. {tiền}"]),
     ("Anh nói: “Đi thôi.” Rồi đi.", ["Anh nói: “Đi thôi.”", "Rồi đi."]),
 ]
 BAI_MAU = "# Tiết kiệm\nCâu mở đầu ngắn. " + P1 + "\n" + P2
@@ -127,6 +134,7 @@ def test_bai_tho(r: dict[str, Any]) -> None:
             "khong them canh bao la": c["khac"] == 0,
             "the hinh con du, khong vo": c["hinh"][0] == c["hinh"][1] and not c["vo_the"],
             "khong qua 4 gach lien nhau": c["gach"] <= 4,
+            "bang giu nguyen so hang": c["bang"][0] == c["bang"][1],
         }
         loi += [f"{ten}: sai «{k}» {c}" for k, ok in dung.items() if not ok]
     assert not loi, "mo_split.js sai:\n" + "\n".join(loi)
