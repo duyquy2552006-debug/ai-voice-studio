@@ -26,11 +26,15 @@
           // Hiệu ứng nhấn cần nội dung hiện ra rồi mới khoanh được.
           const early = c.fx ? Math.max(word, tm.beats[j].start + 0.5) : word - EARLY;
           const start = Math.max(tm.start, Math.min(end - 0.3, early + c.delay));
-          all.push({ ...c, j, word, start, end: c.fx === "to" || c.fx === "ten" ? Math.max(start + 0.8, next ? next.start - 0.1 : end) : Infinity });
+          all.push({ ...c, j, word, start, end: c.fx && (c.fx === "to" || c.fx === "ten" || b.kind === "heading") ? Math.max(start + 0.8, next ? next.start - 0.1 : end) : Infinity });
         }
       });
       const pics = all.filter((c) => c.pic).sort((a, b) => a.start - b.start);
-      pics.forEach((p, k) => { if (pics[k + 1]) p.end = pics[k + 1].start; });
+      // 2 thẻ sát nhau: hình trước phải kịp vẽ xong rồi hình sau mới vào.
+      pics.forEach((p, k) => {
+        const next = pics[k + 1];
+        if (next) p.end = next.start = Math.min(Math.max(next.start, p.start + Pics.DRAWN + LEAVE), Math.max(next.start, end - 0.3));
+      });
       return { pics, fx: all.filter((c) => c.fx) };
     });
   }
@@ -60,6 +64,7 @@
     const boxes = new Map();   // nhịp thứ j → vùng chữ/hình của nó ở khung hình này
     const items = c.items.map((it) => ({ ...it }));
     const inner = { ...c, items, mark: (it, x, y, w, h) => boxes.set(it.j, { x, y, w, h }) };
+    const zoom = st.fx.find((f) => f.fx === "to" && t >= f.start && t < f.end + ZOOM);
     ctx.save();
     if (st.pics.length) {
       const part = split(F), k = 1 - ease("inOutCubic", progress(t, st.pics[0].start - 0.2, 0.5));
@@ -73,15 +78,14 @@
         Pics.draw(ctx, p.pic, slot.x + slot.w / 2, slot.y + slot.h / 2, size * lerp(1, 0.85, out), t - p.start, th);
         ctx.restore();
       });
-      ctx.translate(part.dx * k, part.dy * k);   // chưa có hình thì nội dung đứng giữa khung, có hình thì nhường chỗ
-    }
-    const zoom = st.fx.find((f) => f.fx === "to" && t >= f.start && t < f.end + ZOOM);
-    if (zoom) {
-      if (st.pics.length) {   // phần phóng to không được đè lên hình bên cạnh
+      if (zoom && t >= st.pics[0].start) {   // phần phóng to không được đè lên hình bên cạnh
         ctx.beginPath();
-        ctx.rect(0, 0, F.vertical ? F.W : inner.F.x + inner.F.w + 25, F.vertical ? inner.F.y + inner.F.h + 15 : F.H);
+        ctx.rect(0, 0, F.vertical ? F.W : part.slot.x - 10, F.vertical ? part.slot.y - 5 : F.H);
         ctx.clip();
       }
+      ctx.translate(part.dx * k, part.dy * k);   // chưa có hình thì nội dung đứng giữa khung, có hình thì nhường chỗ
+    }
+    if (zoom) {
       // Vẽ thử lần đầu (trong suốt) chỉ để biết nội dung nằm đâu, rồi mới dời máy quay.
       ctx.save();
       ctx.globalAlpha = 0;

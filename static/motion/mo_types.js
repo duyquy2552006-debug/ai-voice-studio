@@ -5,6 +5,9 @@
   const Core = global.MotionCore;
   const COLS = { trai: 0, giua: 1, phai: 2 }, ROWS = { tren: 0, giua: 1, duoi: 2 };
   const CODE_ROWS = 18;
+  // Thẻ {tên} của kho đồ họa (mo_lib.js) có thể nằm sát số liệu, tên ảnh: đọc số liệu thì bỏ qua, chữ của nhịp vẫn giữ để bóc sau.
+  const TAG = /\{[^{}]*\}/g;
+  const untag = (s) => s.replace(TAG, " ").trim(), tagsOf = (s) => (s.match(TAG) || []).map((x) => x + " ").join("");
 
   // Tên file ảnh gọn: "Ảnh chụp 1.PNG" → "anh-chup-1.png". Phải trùng asset_name ở routes/motion_assets.py.
   function assetName(raw) {
@@ -34,14 +37,14 @@
     rule: "'[ảnh] ten-anh.png | chú thích': chỉ dùng khi người viết đã nói có ảnh đó. Dòng '- vùng | ghi chú' ngay dưới tô sáng một vùng của ảnh; vùng là trái/giữa/phải ghép với trên/giữa/dưới.",
     tag: "anh",
     match(line, rest) {
-      const [file, caption] = Core.splitPipe(rest);
-      return file ? { newScene: true, beats: [{ kind: "image", text: caption || "Xem hình này", file: assetName(file), caption }] } : null;
+      const [raw, caption] = Core.splitPipe(rest), file = untag(raw);
+      return file ? { newScene: true, beats: [{ kind: "image", text: tagsOf(raw) + (caption || "Xem hình này"), file: assetName(file), caption }] } : null;
     },
     cont(line) {
       const m = /^[-*•]\s+(.+)$/.exec(line);
       if (!m) return null;
-      const [where, note] = Core.splitPipe(m[1]), zone = zoneOf(where);
-      return zone ? { beats: [{ kind: "focus", text: note || "Nhìn vào đây", note, zone }] } : null;
+      const [where, note] = Core.splitPipe(m[1]), zone = zoneOf(untag(where));
+      return zone ? { beats: [{ kind: "focus", text: tagsOf(where) + (note || "Nhìn vào đây"), note, zone }] } : null;
     },
     check(sc) {
       const b = sc.beats.find((x) => x.kind === "image"), out = [];
@@ -58,7 +61,7 @@
     tag: "bieu do",
     match(line, rest) {
       const bars = rest.split("|").map((s) => s.trim()).filter(Boolean).map((s) => {
-        const m = /^(?:(.*\S)\s+)?([-+]?\d\S*(?:\s+\D+)?)$/.exec(s);
+        const m = /^(?:(.*\S)\s+)?([-+]?\d\S*(?:\s+\D+)?)$/.exec(untag(s));
         if (!m) return null;
         const v = Core.parseStatValue(m[2]);
         return v.num === null ? null : Object.assign({ kind: "bar", text: s, label: m[1] || "", value: m[2] }, v);

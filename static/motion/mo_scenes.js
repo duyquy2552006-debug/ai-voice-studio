@@ -47,9 +47,10 @@
     if (own) {
       const b0 = c.tm.beats[0], b1 = c.tm.beats[1];
       const k = b1 ? ease("inOutCubic", progress(c.t, b1.start - 0.25, 0.5)) : 0;
-      const s = lerp(big, 1, k);
+      const s = lerp(big, 1, k), y = lerp(F.y + (F.h - L.h * big) / 2, F.y, k);
+      c.mark({ j: 0 }, F.x, y, L.w * s, L.h * s);
       ctx.save();
-      ctx.translate(F.x, lerp(F.y + (F.h - L.h * big) / 2, F.y, k));
+      ctx.translate(F.x, y);
       ctx.scale(s, s);
       Draw.drawText(ctx, L, 0, 0, { color: th.text, em: th.accent, word: Draw.rise(c.t - b0.start, Draw.pace(0.06, b0.dur, L.count), 30) });
       Draw.chalk(ctx, 0, L.h + 12, Math.min(L.w, 340), L.h + 8, ease("outCubic", progress(c.t, b0.start + 0.35, 0.5)), th.accent, 9, c.seed);

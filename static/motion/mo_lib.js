@@ -153,7 +153,7 @@ mắt xích | link | lac | liên kết, mối liên hệ, gắn kết`
       return { name, icon, move, words: words ? words.split(",").map(norm) : [] };
     })
   }));
-  const BY_ICON = {}, EXACT = {}, LOOSE = {};
+  const BY_ICON = Object.create(null), EXACT = Object.create(null), LOOSE = Object.create(null);   // không có sẵn 'constructor'…
   const learn = (key, it) => {
     if (!EXACT[key]) EXACT[key] = it;
     const bare = Core.stripMarks(key);
@@ -170,6 +170,8 @@ mắt xích | link | lac | liên kết, mối liên hệ, gắn kết`
     const key = norm(name);
     return EXACT[key] || LOOSE[Core.stripMarks(key)] || null;
   }
+
+  function nameOf(it) { return it.pic ? BY_ICON[it.pic].name : EFFECTS.find((e) => e.id === it.fx).name; }
 
   // ---------- thẻ {tên} ----------
   const tagRe = () => /\{\s*([^{}|]{1,40}?)\s*([+-]\s*\d+(?:[.,]\d+)?)?\s*\}/g;
@@ -215,13 +217,15 @@ mắt xích | link | lac | liên kết, mối liên hệ, gắn kết`
           if (tag.pic && !b.pic && INLINE.includes(b.kind)) b.pic = tag.pic;
           else cues.push({ ...tag, at: said.text ? 0 : tag.at });
         }
-        for (const tag of said.tags) cues.push({ ...tag, n: n++, drag: true });
+        for (const tag of said.tags) cues.push({ ...tag, n: n++, drag: !b.led });   // lời dẫn đứng trước mục trong kịch bản: thứ tự thẻ khác, không kéo
         if (shown.tags.length) {
           b.text = shown.text;
           Object.keys(b).forEach((k) => { if (typeof b[k] === "string" && !RAW.includes(k)) b[k] = extract(b[k]).text; });
           if ("num" in b) Object.assign(b, Core.parseStatValue(b.value));
         }
         b.say = said.text;
+        // Dòng chỉ có mỗi hình: phải có gì đó để đọc, không thì lúc thu nhịp này trống và các nhịp sau lệch.
+        if (!b.text && !b.say && shown.tags.length) b.text = nameOf(shown.tags[0]);
         if (cues.length) b.cues = cues;
         for (const name of [...shown.unknown, ...said.unknown]) {
           doc.warnings.push({ line: b.line, msg: "Kho đồ họa chưa có «" + name + "», đang coi là chữ thường. Mở «🎨 Kho đồ họa» để chọn." });
@@ -238,7 +242,8 @@ mắt xích | link | lac | liên kết, mối liên hệ, gắn kết`
     return script.split("\n").map((line) => {
       const s = line.trim();
       if (open ? s === "```" : /^```[\w+#.-]*$/.test(s)) { open = !open; return line; }
-      return open ? line : line.replace(tagRe(), (all, name, delay) => (find(name) ? fn({ all, name, delay: delayOf(delay) }, n++) : all));
+      const own = /^\s*\[([^\]]+)\][^|]*/.exec(line), skip = own && Core.stripMarks(own[1]).trim() === "hinh" ? own[0].length : 0;   // "[hình] {não}": tên cảnh, không phải thẻ
+      return open ? line : line.replace(tagRe(), (all, name, delay, at) => (at >= skip && find(name) ? fn({ all, name, delay: delayOf(delay) }, n++) : all));
     }).join("\n");
   }
 

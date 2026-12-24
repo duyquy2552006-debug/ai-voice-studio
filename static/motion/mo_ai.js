@@ -15,6 +15,8 @@
       "- Lời đọc: dòng không có ký hiệu ở đầu là lời người dẫn đọc cho dòng ngay phía trên. Dòng nào không có lời đọc thì người dẫn đọc chính chữ trên hình.",
       "- Với [sơ đồ], [biểu đồ] và bảng so sánh, người dẫn đọc lần lượt từng mục trên hình; lời đọc viết ngay dưới sẽ thay cho mục cuối cùng nên phải nhắc tới mục đó.",
       "",
+      ...global.MotionLib.promptRules(),
+      "",
       "YÊU CẦU:",
       "- Dòng đầu tiên là '# ' và tên video. Mở đầu bằng một câu gây tò mò, kết bằng một chữ chốt.",
       "- Chữ trên hình thật ngắn; lời đọc tự nhiên như đang nói chuyện, mỗi câu dưới 20 chữ.",

@@ -82,9 +82,15 @@
     const area = kit.header(c), list = kit.page(c, c.items, c.pos, RING), n = list.length;
     if (!n) return;
     const pics = list.some((it) => it.beat.pic);
-    const bw = Math.min(F.vertical ? 330 : 380, area.w * 0.36), bh = Math.min(pics ? 200 : 140, area.h * (n > 4 ? 0.22 : 0.27));
-    const cx = area.x + area.w / 2, cy = area.y + area.h / 2, rx = Math.min((area.w - bw) / 2, F.vertical ? 400 : 560), ry = Math.min((area.h - bh) / 2, F.vertical ? 420 : 400);
-    const spot = (a) => [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry], turn = (k) => -Math.PI / 2 + k / n * 2 * Math.PI;
+    const cx = area.x + area.w / 2, cy = area.y + area.h / 2, turn = (k) => -Math.PI / 2 + k / n * 2 * Math.PI;
+    let bw = Math.min(F.vertical ? 330 : 380, area.w * 0.36), bh = Math.min(pics ? 200 : 140, area.h * 0.27), rx, ry;
+    const spot = (a) => [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry];
+    // Nhiều bước hoặc khung hẹp: thu hộp tới khi 2 hộp cạnh nhau còn chỗ cho mũi tên.
+    for (let i = 0; i < 40; i++, bw *= 0.96, bh *= 0.96) {
+      rx = Math.min((area.w - bw) / 2, F.vertical ? 400 : 560);
+      ry = Math.min((area.h - bh) / 2, F.vertical ? 420 : 400);
+      if (list.every((_, k) => { const [a, b] = spot(turn(k)), [x, y] = spot(turn(k + 1)); return n < 2 || Math.abs(a - x) > bw + 40 || Math.abs(b - y) > bh + 40; })) break;
+    }
     const inside = (x, y, k) => { const [bx, by] = spot(turn(k)); return Math.abs(x - bx) < bw / 2 + 16 && Math.abs(y - by) < bh / 2 + 16; };
     // Cung nối hộp k-1 → k, chỉ vẽ phần nằm ngoài 2 hộp; hộp cuối xong thì khép vòng.
     const arc = (k, p) => {

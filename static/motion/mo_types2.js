@@ -20,7 +20,8 @@
     }
   });
 
-  // "A -> B" trên cùng dòng, hoặc mỗi mục 1 dòng "- A" bên dưới (để viết lời đọc riêng cho từng mục).
+  // "A -> B" trên cùng dòng, hoặc để trống rồi mỗi mục 1 dòng "- A" bên dưới (để viết lời đọc riêng cho từng mục).
+  // Lời dẫn viết trước mục đầu tiên thì đọc chung với mục đó.
   function listType(o) {
     const beat = (s) => { const [head, note] = Core.splitPipe(s); return { kind: o.kind, text: s.trim(), head, note }; };
     Core.addType({
@@ -28,12 +29,18 @@
       match(line, rest) {
         return { newScene: true, beats: rest.split(/\s*(?:->|=>|→)\s*/).map((s) => s.trim()).filter(Boolean).map(beat) };
       },
-      cont(line) {
-        const m = /^[-*•]\s+(.+)$/.exec(line);
-        return m ? { beats: [beat(m[1])] } : null;
+      cont(line, sc) {
+        const m = /^[-*•]\s+(.+)$/.exec(line), first = sc.beats.find((b) => b.kind === o.kind);
+        if (first && !first.row) return null;   // các mục đã ghi ngay trên dòng ký hiệu: '- ' sau đó là gạch đầu dòng thường
+        if (m) return { beats: [{ ...beat(m[1]), row: true, say: first ? "" : sc.lead || "", ...(!first && sc.lead ? { led: true } : {}) }] };
+        if (first || /^([#>[]|\*\*|\{[^{}]+\}\s*\*\*)/.test(line)) return null;
+        sc.lead = (sc.lead ? sc.lead + " " : "") + line;
+        return { beats: [] };
       },
       check(sc) {
-        const items = sc.beats.filter((b) => b.kind === o.kind);
+        const items = sc.beats.filter((b) => b.kind === o.kind), lead = sc.lead;
+        delete sc.lead;
+        if (lead && items.length && items[0].say === lead) items[0].say += " " + Lib.extract(items[0].text).text;
         if (!items.length) return [{ line: sc.line, msg: o.label + " chưa có mục nào: viết 'A -> B' hoặc các dòng '- mục' ngay dưới." }];
         return o.max && items.length > o.max ? [{ line: items[o.max].line, msg: o.label + " vẽ đẹp nhất với tối đa " + o.max + " mục; nhiều hơn sẽ sang trang." }] : [];
       }
@@ -42,7 +49,7 @@
 
   listType({
     id: "timeline", kind: "step", label: "Dòng thời gian", syntax: "[dòng thời gian] 1945 | Độc lập -> 1975 | Thống nhất", tag: "dong thoi gian",
-    rule: "'[dòng thời gian] mốc | việc -> mốc | việc': các mốc theo thứ tự, mỗi mốc hiện 1 nhịp. Cũng viết được mỗi mốc một dòng '- mốc | việc' ở dưới, kèm lời đọc riêng."
+    rule: "'[dòng thời gian] mốc | việc -> mốc | việc': các mốc theo thứ tự, mỗi mốc hiện 1 nhịp. Hoặc để trống sau [dòng thời gian] rồi viết mỗi mốc một dòng '- mốc | việc', kèm lời đọc riêng."
   });
   listType({
     id: "cycle", kind: "ring", label: "Vòng lặp", syntax: "[vòng lặp] Học -> Tự kiểm tra -> Ôn lại", tag: "vong lap", max: RING,
