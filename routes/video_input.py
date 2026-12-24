@@ -1,8 +1,9 @@
-"""Giọng mẫu từ file video: nhận upload video → wav, cắt clip ngắn gửi Gemini. Chỉ gọi lõi, không sửa lõi."""
+"""Nhận file tải lên (trần dung lượng); video → wav, cắt clip ngắn gửi Gemini. Chỉ gọi lõi, không sửa lõi."""
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import AsyncIterator
 
 from fastapi import HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -10,7 +11,7 @@ from fastapi.concurrency import run_in_threadpool
 import dsp
 
 VIDEO_EXTS = (".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi")
-MAX_VIDEO_BYTES = 500 * 1024 * 1024
+MAX_UPLOAD_BYTES = 500 * 1024 * 1024  # chung cho âm thanh và video
 MAX_VIDEO_SEC = 600.0  # chỉ lấy 10 phút đầu: đủ chọn đoạn mẫu, không phình ổ đĩa
 GEMINI_CLIP_SEC = 30.0  # Gemini nghe inline: clip ngắn, luôn dưới giới hạn ~20 MB
 
@@ -49,23 +50,40 @@ def gemini_clip(src: Path, tmp_dir: Path) -> Path:
     return clip
 
 
-async def receive_video(request: Request, safe_name: str, dest: Path) -> None:
-    """Ghi body video ra file tạm (theo luồng, chặn > 500 MB), đổi sang wav tại dest, luôn xóa file gốc."""
-    declared = request.headers.get("content-length", "")
-    if declared.isdigit() and int(declared) > MAX_VIDEO_BYTES:
-        raise HTTPException(status_code=413, detail="Video quá lớn (tối đa 500 MB). Hãy cắt ngắn trước khi tải lên.")
+async def _chunks(request: Request) -> AsyncIterator[bytes]:
+    if hasattr(request, "stream"):
+        async for chunk in request.stream():
+            yield chunk
+    else:  # request giả của tests/test_studio_e2e.py chỉ có body()
+        yield await request.body()
 
-    tmp = dest.parent / f"{dest.stem}.src{Path(safe_name).suffix.lower()}"
+
+async def save_body(request: Request, dest: Path, label: str) -> None:
+    """Ghi body ra dest theo luồng; quá trần → 413, rỗng → 400. Lỗi hay ngắt giữa chừng không để lại file."""
+    too_big = HTTPException(status_code=413, detail=f"{label} quá lớn (tối đa 500 MB). Hãy cắt ngắn trước khi tải lên.")
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_UPLOAD_BYTES:
+        raise too_big
     size = 0
     try:
-        with open(tmp, "wb") as fh:
-            async for chunk in request.stream():
+        with open(dest, "wb") as fh:
+            async for chunk in _chunks(request):
                 size += len(chunk)
-                if size > MAX_VIDEO_BYTES:
-                    raise HTTPException(status_code=413, detail="Video quá lớn (tối đa 500 MB). Hãy cắt ngắn trước khi tải lên.")
+                if size > MAX_UPLOAD_BYTES:
+                    raise too_big
                 fh.write(chunk)
         if size == 0:
             raise HTTPException(status_code=400, detail="File rỗng.")
+    except BaseException:
+        dest.unlink(missing_ok=True)
+        raise
+
+
+async def receive_video(request: Request, safe_name: str, dest: Path) -> None:
+    """Nhận video vào file tạm, đổi sang wav tại dest, luôn xóa file gốc."""
+    tmp = dest.parent / f"{dest.stem}.src{Path(safe_name).suffix.lower()}"
+    try:
+        await save_body(request, tmp, "Video")
         try:
             await run_in_threadpool(video_to_wav, tmp, dest)
         except ValueError as exc:

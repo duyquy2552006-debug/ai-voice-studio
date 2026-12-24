@@ -18,8 +18,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from routes import chat, common, motion, motion_store  # noqa: E402
-from test_studio_e2e import _find_js_runtime  # noqa: E402
+from fastapi import HTTPException, Request  # noqa: E402
+
+from routes import chat, common, motion, motion_store, polish, video_input  # noqa: E402
+from test_studio_e2e import _drive_coro, _find_js_runtime, _inline_threadpool, _make_synthetic_voice_wav  # noqa: E402
 
 
 @contextmanager
@@ -145,11 +147,63 @@ def test_may_chu_tat() -> None:
     print("[OK] may chu tat bao cau tieng Viet, loi HTTP giu nguyen")
 
 
+def _request(chunks: list[bytes], length: int | None = None, dut: bool = False) -> tuple[Request, list[int]]:
+    """Request thật của Starlette, body đến từng khúc; dut=True: máy khách ngắt sau khúc cuối."""
+    headers = [(b"x-filename", b"a.wav")] + ([] if length is None else [(b"content-length", str(length).encode())])
+    cho = [{"type": "http.request", "body": c, "more_body": True} for c in chunks]
+    cho.append({"type": "http.disconnect"} if dut else {"type": "http.request", "body": b"", "more_body": False})
+    da_doc: list[int] = []
+
+    async def receive() -> dict[str, Any]:
+        msg = cho.pop(0)
+        da_doc.append(len(msg.get("body", b"")))
+        return msg
+
+    return Request({"type": "http", "method": "POST", "path": "/api/upload", "headers": headers}, receive), da_doc
+
+
+def _ma_loi(request: Request) -> tuple[int, str]:
+    try:
+        _drive_coro(polish.upload_audio(request))
+    except HTTPException as exc:
+        return exc.status_code, str(exc.detail)
+    return 200, ""
+
+
+@_inline_threadpool()
+def test_upload_am_thanh() -> None:
+    with _tam() as tmp:
+        up = tmp / "uploads"
+        up.mkdir()
+        with patch.object(polish, "UPLOADS_DIR", up):
+            with patch.object(video_input, "MAX_UPLOAD_BYTES", 100):
+                req, da_doc = _request([b"x" * 300], length=300)
+                code, detail = _ma_loi(req)
+                assert code == 413 and "quá lớn" in detail and not da_doc, (code, detail, da_doc)
+                req, da_doc = _request([b"x" * 60] * 5)  # không có Content-Length
+                assert _ma_loi(req)[0] == 413 and len(da_doc) == 2, da_doc  # dừng ngay khi vượt, không đọc hết
+                assert list(up.iterdir()) == [], list(up.iterdir())
+            assert _ma_loi(_request([])[0])[0] == 400
+            try:
+                _drive_coro(polish.upload_audio(_request([b"x" * 60], dut=True)[0]))
+            except Exception as exc:  # starlette.ClientDisconnect
+                assert type(exc).__name__ == "ClientDisconnect", exc
+            else:
+                raise AssertionError("ngat giua chung phai bao loi")
+            assert list(up.iterdir()) == [], f"con rac: {list(up.iterdir())}"
+
+            wav = _make_synthetic_voice_wav(tmp / "a.wav", duration_sec=1.0)
+            res = _drive_coro(polish.upload_audio(_request([wav[:1000], wav[1000:]], length=len(wav))[0]))
+            assert (up / res["file_id"]).read_bytes() == wav and 0.9 <= res["duration_sec"] <= 1.1, res
+    print("[OK] upload am thanh: tran dung luong, rong, ngat giua chung, file thuong")
+
+
 def main() -> None:
     test_cau_hinh_hong_giu_ban_cu()
     test_cau_hinh_ghi_dut_va_bi_khoa()
     test_du_an_hong_duoc_dem()
     test_may_chu_tat()
+    test_upload_am_thanh()
     print("ALL TESTS PASSED")
 
 
