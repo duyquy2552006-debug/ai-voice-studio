@@ -45,10 +45,10 @@ Hoàn tác: mỗi giai đoạn revert đúng 1 PR; không giai đoạn nào đ�
 ## Thứ tự làm (bạn chốt 24/12: cấu trúc và lỗ hổng trước, thử video sau)
 | Đợt | Việc | Ai làm | File chạm |
 |---|---|---|---|
-| 1 | L3 tách `mo_page.js` + `tests/test_cau_truc.py` (phần test của L2) | Claude | mo_page, mo_project, mo_take, video.html, AGENTS, tests |
-| 2 | Phần còn lại của L2: cổng trong `pr.py` | Claude | scripts/pr.py, test_scripts, BUOI_THU, AGENTS |
-| 3 | Vá lỗ hổng C15 (Claude) · C14 (Gemini) | cả hai | xem lộ trình `docs/plans/README.md` |
-| 4 | L1 tự chia cảnh | Claude | mo_core, mo_split, mo_page, video.html, tests |
+| 1 ✅ #30 | L3 tách `mo_page.js` + `tests/test_cau_truc.py` (phần test của L2) | Claude | mo_page, mo_project, mo_take, video.html, AGENTS, tests |
+| 2 ✅ | Phần còn lại của L2: cổng trong `pr.py` | Claude | scripts/pr.py, test_scripts, BUOI_THU, AGENTS |
+| 3 | Vá lỗ hổng C15 (Claude) ✅ #32 · C14 (Gemini) chưa làm | cả hai | xem lộ trình `docs/plans/README.md` |
+| 4 ✅ #31 | L1 tự chia cảnh | Claude | mo_core, mo_split, mo_page, video.html, tests |
 | 5 | Mốc: 3 video thật | Bạn | – |
 | 6 | L4 không mất bài · L5 chọn số phận phòng giọng | Claude · Bạn | mo_draft, mo_project, motion_store |
 

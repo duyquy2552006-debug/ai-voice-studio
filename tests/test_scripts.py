@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -79,6 +82,110 @@ def test_tim_ke_hoach() -> None:
         (d / "c.md").write_text(PLAN.replace("PR: <#>", "PR: #12"), encoding="utf-8")
         assert pr.tim_ke_hoach(12, d) == d / "c.md"
     print("[OK] pr.tim_ke_hoach")
+
+
+def _muc(n: int) -> str:
+    """BUOI_THU giả có n mục chờ, lẫn thứ không được đếm (đã tick, gạch thường, nhắc `- [ ]` giữa câu)."""
+    muc = "".join(f"- [ ] **Muc {i}** · thử\r\n" for i in range(1, n + 1))
+    return "Đếm mọi mục `- [ ]`.\r\n## A\r\n" + muc + "- [x] **Xong** · rồi\r\n  - ghi chú\r\n"
+
+
+def _chay_mo(title: str, *them: str, muc: int = 0, files: str = "docs/a.md",
+             smoke: tuple[int, str] = (0, "PASS    edge        ok\nSMOKE_OK"), muc_main: int | None = None) -> tuple[int, str, list[str]]:
+    """Chạy `pr.py mo` thật, chỉ giả lệnh ngoài (`_run`). Trả (mã thoát, chữ in ra, các lệnh đã gọi)."""
+    goi: list[str] = []
+
+    def gia(args, timeout=None, chi_stdout=False):
+        lenh = " ".join(["python" if x == pr.PY else x for x in args])
+        goi.append(lenh)
+        if lenh.startswith("git merge ") and muc_main is not None:   # main vừa đổi danh sách chờ thử
+            f.write_bytes(_muc(muc_main).encode("utf-8"))
+        if lenh == "git branch --show-current":
+            return 0, "feat/thu"
+        if "diff --name-only" in lenh:
+            return 0, files
+        if "kiem_tra.py" in lenh:
+            return 0, "KIEM_TRA: DAT"
+        if "smoke_studio.py" in lenh:
+            return smoke
+        if lenh.startswith("gh pr create"):
+            return 0, "https://github.com/x/y/pull/7"
+        if lenh.startswith("gh pr view"):
+            return 1, ""
+        return 0, ""
+
+    cu = pr._run, pr._ngu_canh, pr.BUOI_THU
+    out = io.StringIO()
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "BUOI_THU.md"
+        f.write_bytes(_muc(muc).encode("utf-8"))
+        pr._run, pr._ngu_canh, pr.BUOI_THU = gia, lambda: None, f
+        try:
+            with contextlib.redirect_stdout(out):
+                code = pr.main(["mo", "--title", title, "--body-file", "AGENTS.md", *them])
+        finally:
+            pr._run, pr._ngu_canh, pr.BUOI_THU = cu
+    return code, out.getvalue(), goi
+
+
+def _da_push(goi: list[str]) -> bool:
+    return any(c.startswith("git push") for c in goi)
+
+
+def test_cong_buoi_thu() -> None:
+    for title in ("feat: a", "feat(ui): a", "feat!: a", "feat(ui)!: a"):
+        code, out, goi = _chay_mo(title, muc=6)
+        assert code == 1 and "PR: DUNG" in out, (title, out)
+        assert all(f"Muc {i}" in out for i in range(1, 7)) and "Xong" not in out, out
+        assert goi == [], f"phải dừng trước mọi lệnh (fetch, kiem_tra, push): {goi}"
+    for title, muc, them in (("fix: a", 6, ()), ("fix(ui): feat: a", 6, ()), ("feat: a", 5, ()),
+                             ("feat: a", 6, ("--van-lam", "bạn đồng ý"))):
+        code, out, goi = _chay_mo(title, *them, muc=muc)
+        assert code == 0 and "PR_MO: #7" in out and _da_push(goi), (title, muc, out)
+        assert ("bạn đồng ý" in out) == bool(them), out
+    code, out, goi = _chay_mo("feat: a", muc=5, muc_main=6)
+    assert code == 1 and "Muc 6" in out and not _da_push(goi) and not any("kiem_tra" in c for c in goi), (out, goi)
+    for title in ("feat: a", "fix: a"):
+        code, out, goi = _chay_mo(title, "--van-lam", "  ", muc=6)
+        assert code == 1 and "--van-lam" in out and goi == [], (out, goi)
+    print("[OK] pr.mo cong buoi thu")
+
+
+def test_cong_smoke() -> None:
+    for f in ("static/motion/mo_core.js", "static/video.html", "routes/motion.py", "routes/motion_store.py"):
+        code, out, goi = _chay_mo("fix: a", files=f"docs/a.md\n{f}")
+        assert code == 0 and "- smoke --edge: SMOKE_OK" in out, out
+        smoke = goi.index("python scripts/smoke_studio.py --edge")
+        kiem = goi.index("python scripts/kiem_tra.py")
+        push = next(i for i, c in enumerate(goi) if c.startswith("git push"))
+        assert kiem < smoke < push, goi
+    code, out, goi = _chay_mo("fix: a", files="docs/static/video.html\nstatic/app.js\nroutes/chat.py")
+    assert code == 0 and "- smoke: bo qua" in out, out
+    assert not any("smoke_studio" in c for c in goi), goi
+    for ket_qua in ((0, "BLOCKED edge        máy không có Edge\nSMOKE_OK"),
+                    (1, "FAIL    edge        hỏng\nSMOKE_FAIL\n" + "log\n" * 100),
+                    (1, "SMOKE_OK"),
+                    (0, "chưa SMOKE_OK đâu"),
+                    (124, "timeout sau 900s")):
+        code, out, goi = _chay_mo("fix: a", files="static/motion/mo_core.js", smoke=ket_qua)
+        assert code == 1 and "smoke --edge: KHONG DAT" in out and "PR: DUNG" in out, (ket_qua, out)
+        assert not _da_push(goi) and not any(c.startswith("gh ") for c in goi), goi
+        dau = ket_qua[1].splitlines()[0]
+        assert dau in out, "dòng hỏng phải còn trong báo cáo dù log server dài"
+    print("[OK] pr.mo cong smoke")
+
+
+def test_buoi_thu_that() -> None:
+    """File thật: mọi ô `- [ ]` đều đếm được và đều có tên in đậm (không mục nào còn ở dạng cũ)."""
+    text = (ROOT / "docs" / "BUOI_THU.md").read_text(encoding="utf-8")
+    muc = pr.muc_cho_thu(text)
+    o_trong = [ln for ln in text.splitlines() if ln.lstrip().startswith("- [ ]")]
+    assert len(muc) == len(o_trong), (muc, len(o_trong))
+    assert all(f"- [ ] **{t}**" in text for t in muc), muc
+    # Gạch đầu dòng / đánh số mở bằng chữ đậm = mục chờ thử quên ô tick → máy đếm sót.
+    sot = [ln for ln in text.splitlines() if re.match(r"(?:-|\d+\.) \*\*", ln)]
+    assert not sot, sot
+    print(f"[OK] BUOI_THU that: {len(muc)} muc cho thu")
 
 
 def _line(mid: str, inp: int, read: int, write: int) -> str:
@@ -186,6 +293,9 @@ def main() -> None:
     test_cu_phap()
     test_ghi_pr_ke_hoach()
     test_tim_ke_hoach()
+    test_cong_buoi_thu()
+    test_cong_smoke()
+    test_buoi_thu_that()
     test_do_token()
     test_hoi_gemini()
     print("ALL TESTS PASSED")
