@@ -31,7 +31,7 @@ Việc nhỏ (1 file, rõ ràng) → bỏ skill này, làm luôn.
 - Mỗi GĐ ghi: Làm (file, hàm dùng lại) · Không làm · Hoàn tác · Thử (lệnh + ca test kiểm KẾT QUẢ THẬT).
 - ≥ 2 GĐ: bảng «Chia việc» (GĐ | Ai làm | File chạm | Chờ | Đợt) — GĐ cùng đợt không được trùng file.
 - Ghi thước đo (docs/PRODUCT.md) + loại video. Không cải thiện được → ghi `docs/ideas.md`, không làm.
-- File code mới ≤ 400 dòng; lõi `dsp.py`/`tts_engine.py`/`vi_text.py` chỉ Gemini sửa → việc lõi ghi dòng `Gemini` kèm đầu vào/đầu ra/ca test.
+- File code mới ≤ 400 dòng; lõi `dsp.py` chỉ Gemini sửa → việc lõi ghi dòng `Gemini` kèm đầu vào/đầu ra/ca test.
 
 ## 3. Tự soát lượt 1 – trước Gemini (ghi lại cái đã đổi)
 - Giả định đã kiểm trên code/công cụ thật chưa? Có hàm sẵn dùng lại không?

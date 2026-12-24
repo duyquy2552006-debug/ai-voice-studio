@@ -32,7 +32,7 @@ PY = sys.executable
 README = ROOT / "docs" / "plans" / "README.md"
 BUOI_THU = ROOT / "docs" / "BUOI_THU.md"
 TOI_DA_CHO_THU = 5
-CORE_FILES = {"dsp.py", "tts_engine.py", "vi_text.py", "tests/test_loi_am_thanh.py"}
+CORE_FILES = {"dsp.py", "tests/test_loi_am_thanh.py"}
 NGUONG_CLEAR = 100_000
 TAIL = 30
 
