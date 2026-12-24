@@ -47,6 +47,8 @@ JS_CASES: list[tuple[str, str, Any]] = [
      ["[xyz] gì", [2]]),
     ("loi truoc nhip dau", "(r=>[r.scenes.map(s=>s.type),r.scenes[0].beats[0].text,r.warnings.length])(M.parseScript('chào'))",
      [["kinetic"], "chào", 1]),
+    ("bai khong ky hieu: dong dau van la loi doc", "(b=>[b.text,b.say])(P('{tiền} một\\nhai\\nba')[0].beats[0])", ["một", "một hai ba"]),
+    ("dong dau chi co the hinh: khong dem the 2 lan", "(b=>[b.text,b.cues.length,b.pic])(P('{tiền}\\nnói về {não} trí nhớ')[0].beats[0])", ["nói về trí nhớ", 2, None]),
     ("so sanh: hang", "M.parseScript('[so sánh] A | B\\n- x | y\\n- z').scenes[0].beats.map(b=>[b.kind,b.left,b.right])",
      [["head", "A", "B"], ["row", "x", "y"], ["row", "z", ""]]),
     ("the khong dau / HOA", "types('[so sanh] A|B\\n[SO DO] X->Y\\n[so] 5 | c')", ["compare", "diagram", "stat"]),

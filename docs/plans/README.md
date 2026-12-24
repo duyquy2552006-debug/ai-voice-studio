@@ -33,6 +33,9 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | [2026-12-23-fix-chan-trang-la](2026-12-23-fix-chan-trang-la.md) | Claude | Xong | PR #20 |
 | [2026-12-23-feat-video-gd1a-nen](2026-12-23-feat-video-gd1a-nen.md) | Claude | Xong | PR #18 |
 | [2026-12-23-chore-video-gd0-quy-trinh](2026-12-23-chore-video-gd0-quy-trinh.md) | Claude | Xong | PR #17 |
+| [2026-12-24-feat-tu-chia-canh](2026-12-24-feat-tu-chia-canh.md) | Claude | Xong | PR #31 |
+| [2026-12-24-fix-lo-hong-c15](2026-12-24-fix-lo-hong-c15.md) | Claude | Đang làm | fix/lo-hong-c15 |
+| [2026-12-24-chore-cong-pr-tu-canh](2026-12-24-chore-cong-pr-tu-canh.md) | Claude | Đang làm | chore/cong-pr-tu-canh |
 
 ## Lộ trình (chưa làm)
 Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhánh + một PR. Trạng thái kiểm kê theo code `main` ngày 2026-11-27.
