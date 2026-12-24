@@ -6,6 +6,7 @@ Mỗi dòng: ngày – chốt gì – vì sao. Muốn làm ngược lại → h�
 - 23/12/2026 – **App chỉ nhận yêu cầu từ chính nó (`routes/guard.py`), không CORS; `/media` chỉ phát `uploads` + `outputs`.** Vì: trước đó trang web lạ đọc được cả thư mục chứa API key và gửi được lệnh vào app; chỉ bỏ CORS thì chưa chặn được lệnh ngầm và tên miền giả.
 
 ## Video kiến thức (spec: docs/specs/video_kien_thuc.md)
+- 24/12/2026 – **Kho đồ họa dùng chung: hình nét của Lucide (ISC) đổi sẵn thành số liệu trong repo; đặt bằng thẻ `{tên}` trong kịch bản, giờ từng từ tính từ chỗ lặng; kéo nhãn thì ghi độ trễ vào chính thẻ.** Vì: kịch bản vẫn là nguồn duy nhất, thêm hình sau khi thu không mất giọng. Bác: kho SVG/PNG ở máy chủ + lớp mốc riêng (đổi dữ liệu, phải lọc file lạ), nhận dạng giọng nói (nặng).
 - 24/12/2026 – **Kéo mốc chỉ dời chỗ hình đổi trong cùng 1 lượt thu; ranh giới giữa 2 lượt thu khác nhau không kéo được. Phụ đề trên hình mặc định tắt, file `.srt` luôn xuất kèm.** Vì: kéo trong 1 lượt không bao giờ mất tiếng; chữ trên hình thường đã gần giống lời đọc nên bật sẵn sẽ trùng chữ.
 - 23/12/2026 – **Lượt thu qua `apply_vocal_dsp` đúng 1 lần; lúc xuất chỉ chuẩn âm lượng. Video xuất để ở `workspace_data/motion/<id>/exports/`.** Vì: `apply_vocal_dsp` luôn nén nên gọi 2 lần là nén kép; `outputs/` tự dọn sau 24 giờ.
 - 23/12/2026 – **Biến app thành công cụ làm video kiến thức: kịch bản → đồ họa chuyển động → bạn tự đọc → MP4 (v3.0).** Vì: bạn tự đọc, không dùng giọng AI; app chưa có thu âm, vẽ, xuất video.

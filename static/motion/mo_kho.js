@@ -102,13 +102,14 @@
 
     function sceneTile(label, src, words, onPick) {
       const model = global.MotionScenes.buildModel(Core.parseScript(src).scenes, { theme: hooks.theme() }), long = model.timing.total;
+      const fx = model.stage[0] && model.stage[0].fx[0], still = fx ? fx.start + (fx.fx === "tia" ? 0.3 : 0.9) : long - 0.05;   // đứng yên ở lúc thấy rõ hiệu ứng
       return tile(label, WIDE, TALL, words, (ctx, t) => {
         ctx.scale(WIDE / model.frame.W, TALL / model.frame.H);
         ctx.beginPath();
         ctx.rect(0, 0, model.frame.W, model.frame.H);
         ctx.clip();
         global.MotionScenes.renderFrame(ctx, model, t % (long + 0.8));
-      }, long - 0.05, onPick);
+      }, still, onPick);
     }
 
     function build() {
