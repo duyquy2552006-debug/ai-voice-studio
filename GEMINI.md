@@ -1,8 +1,8 @@
 # GEMINI.md — Quy tắc làm việc cho Gemini / Antigravity
 
 ## 1. Phạm vi tuyệt đối — CHỈ làm lõi âm thanh
-- **Chỉ được sửa/bổ sung:** `dsp.py`, `tts_engine.py`, `vi_text.py`, `tests/test_loi_am_thanh.py` (mọi test lõi; không sửa `tests/test_studio_e2e.py`), và file kế hoạch thuộc lõi âm thanh trong `docs/plans/` (khi đã được người dùng duyệt).
-- **Tuyệt đối KHÔNG sửa, tạo hoặc đụng tới:** `server.py`, `routes/`, `static/`, `vscode-voice-studio/`, `colab_gen.py`, `requirements.txt` (giữ Zero-Bloat), `.claude/`, `.githooks/`, hay bất kỳ thành phần nào ngoài lõi âm thanh.
+- **Chỉ được sửa/bổ sung:** `dsp.py`, `tests/test_loi_am_thanh.py` (mọi test lõi; không sửa `tests/test_studio_e2e.py`), và file kế hoạch thuộc lõi âm thanh trong `docs/plans/` (khi đã được người dùng duyệt).
+- **Tuyệt đối KHÔNG sửa, tạo hoặc đụng tới:** `tts_engine.py`, `vi_text.py` (Claude sửa từ 24/12/2026), `server.py`, `routes/`, `static/`, `vscode-voice-studio/`, `colab_gen.py`, `requirements.txt` (giữ Zero-Bloat), `.claude/`, `.githooks/`, hay bất kỳ thành phần nào ngoài lõi âm thanh.
 - Nếu yêu cầu vượt ngoài lõi âm thanh → **dừng lại**, báo rõ giới hạn phạm vi để người dùng hoặc Claude xử lý, tuyệt đối không tự ý làm.
 - **Phối hợp với Claude** (chi tiết: mục "Phân công Claude ↔ Gemini" trong `AGENTS.md`):
   - **Chỉ làm âm thanh:** sửa code + test lõi, commit/push code đó, ghi file kế hoạch của chính task lõi. **Không** sửa `docs/plans/README.md`/lộ trình, không merge `main` vào nhánh, không giải xung đột tài liệu, không merge PR. Những việc đó Claude làm. Gặp xung đột ngoài file lõi → dừng, báo người dùng chuyển Claude.
@@ -21,4 +21,4 @@
 ## 3. Chuẩn lập kế hoạch & kiểm chứng
 - **Kế hoạch mới:** theo mẫu `docs/plans/_MAU.md`, quy tắc độ dài/số vòng rà như AGENTS.md mục "Tiết kiệm token".
 - **Git an toàn:** không rẽ nhánh từ nhánh đang dở của task khác; không tự ý `commit`, `push`, hay `merge` khi người dùng chưa yêu cầu.
-- **Kiểm chứng sau mọi lần sửa code:** `kiem_tra.py` → `KIEM_TRA: DAT`; thêm `smoke_studio.py` → `SMOKE_OK` khi đổi hành vi `dsp.py`/`tts_engine.py` (lệnh đầy đủ: AGENTS.md mục "Kiểm chứng").
+- **Kiểm chứng sau mọi lần sửa code:** `kiem_tra.py` → `KIEM_TRA: DAT`; thêm `smoke_studio.py` → `SMOKE_OK` khi đổi hành vi `dsp.py` (lệnh đầy đủ: AGENTS.md mục "Kiểm chứng").
