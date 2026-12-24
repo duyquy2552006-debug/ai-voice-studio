@@ -1,6 +1,6 @@
 # AI chấm video vừa xuất
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/ai-cham-video · PR: – · Tạo: 2026-12-25 · Cập nhật: 2026-12-25
+Nhánh: feat/ai-cham-video · PR: #41 · Tạo: 2026-12-25 · Cập nhật: 2026-12-25
 
 ## Nhật ký
 - 2026-12-25: đo thử xong, viết kế hoạch · Bước tiếp: agy_cli.py + routes, rồi giao diện (đã duyệt).
