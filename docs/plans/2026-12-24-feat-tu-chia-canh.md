@@ -1,6 +1,6 @@
 # Tự chia cảnh khi dán bài chữ thường
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/tu-chia-canh · PR: · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
+Nhánh: feat/tu-chia-canh · PR: #31· Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
 - 2026-12-24: xong 3 bước, test 22 bài thô đạt · Bước tiếp: người dùng dán bài thật, bấm «✂ Tự chia cảnh» rồi báo
