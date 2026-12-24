@@ -118,12 +118,12 @@
   }
 
   // Kéo nhãn hình của kho: ghi độ trễ vào thẻ trong kịch bản, {tiền} → {tiền +0,3}.
-  function moveCue(cue, delay, t) {
+  function moveCue(cue, delay, t, look) {
     const text = window.MotionLib.retag($("moScript").value, cue.n, cue, delay);
-    if (text !== null) window.MotionKho.write($("moScript"), text);
-    clearTimeout(timer);
-    changeVoice(segments);
-    player.still({ at: t + 1, from: Math.max(0, t - 1) });
+    if (text === null) { render(); return; }
+    window.MotionKho.write($("moScript"), text);
+    clearTimeout(timer); changeVoice(segments);
+    player.still({ at: look, from: Math.max(0, t - 1) });
   }
 
   function changeVoice(list) {

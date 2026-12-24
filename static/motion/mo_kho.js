@@ -26,16 +26,34 @@
   const FX_DEMO = "- Nội dung\nĐọc {fx} tới đây thì hiện.";
 
   // ---------- sửa kịch bản (hàm thuần) ----------
-  // Chèn thẻ {tên} trước từ con trỏ đang đứng (không chen vào giữa từ hay trước ký hiệu đầu dòng) → {text, cursor}
+  // Chèn thẻ {tên} trước từ con trỏ đang đứng, tránh các chỗ làm hỏng cảnh: giữa từ, giữa thẻ khác, trước ký hiệu đầu dòng,
+  // tên của [hình]/[ảnh], dòng [dòng thời gian] để trống. → {text, cursor}; trong khối code thì null.
   function insertTag(text, cursor, name) {
     let at = Math.min(cursor, text.length);
-    const from = text.lastIndexOf("\n", at - 1) + 1, line = text.slice(from).split("\n")[0];
-    const mark = /^\s*(?:#{1,2}\s+|[-*•]\s+|>\s*|\[[^\]]+\]\s*|\*\*)?/.exec(line)[0].length;
-    const open = text.slice(from, at).lastIndexOf("{");   // đang đứng trong 1 thẻ khác: ra trước thẻ đó
-    if (open >= 0 && text.slice(from + open, at).indexOf("}") < 0) at = from + open;
-    while (at > from && /\S/.test(text[at - 1]) && /\S/.test(text[at] || " ")) at--;
-    at = Math.max(at, from + mark);
-    const lead = at > from + mark && /\S/.test(text[at - 1]) ? " " : "", tail = /^\s*$/.test(text.slice(at).split("\n")[0]) ? "" : " ";
+    if (text.slice(0, at).split("\n").reduce((open, s, k, all) => (k < all.length - 1 && /^\s*```[\w+#.-]*\s*$/.test(s) ? !open : open), false)) return null;
+    let from = at ? text.lastIndexOf("\n", at - 1) + 1 : 0, line = text.slice(from).split("\n")[0];
+    if (/^\s*```/.test(line)) return null;
+    const own = /^\s*\[([^\]]+)\]([^|]*)(\|?)/.exec(line), key = own ? Core.stripMarks(own[1]).replace(/\s+/g, " ").trim() : "";
+    let mark = /^\s*(?:#{1,2}\s+|[-*•]\s+|>\s*|\[[^\]]+\]\s*|\*\*)?/.exec(line)[0].length;
+    if (key === "hinh" || key === "anh") {   // trước dấu | là tên hình: chỉ được chèn vào chú thích
+      if (!own[3]) { text = text.slice(0, from + line.length) + " | " + text.slice(from + line.length); at = from + line.length + 3; }
+      mark = own[0].length + (own[3] ? 0 : 3);
+      if (own[3] && line[mark] === " ") mark++;
+    } else if (["dong thoi gian", "vong lap", "kim tu thap"].includes(key) && !own[2].trim() && !own[3]) {
+      // Các mục viết ở dòng dưới: hình đi vào mục đầu tiên.
+      const row = /^[^\n]*\n(?:\s*\n)*(\s*[-*•]\s+)/.exec(text.slice(from));
+      if (!row) return null;
+      from = at = from + row[0].length;
+      line = text.slice(from).split("\n")[0];
+      mark = 0;
+    }
+    const low = from + mark;
+    for (at = Math.max(at, low); at > low;) {
+      const open = text.lastIndexOf("{", at - 1), close = text.indexOf("}", open);
+      if (open >= low && close >= at - 1) { at = open; continue; }   // đứng trong hoặc sát sau 1 thẻ: ra trước cả thẻ
+      if (/\S/.test(text[at - 1]) && /\S/.test(text[at] || " ")) at--; else break;
+    }
+    const lead = at > low && /\S/.test(text[at - 1]) ? " " : "", tail = /^\s*$/.test(text.slice(at).split("\n")[0]) ? "" : " ";
     const put = lead + "{" + name + "}" + tail;
     return { text: text.slice(0, at) + put + text.slice(at).replace(/^ (?=\S)/, tail ? "" : " "), cursor: at + put.length };
   }
@@ -69,6 +87,7 @@
     function put(next, note) {
       dlg.close();
       if (hooks.locked()) return;
+      if (!next) { hooks.changed("Chưa chèn được ở đây (khối code hoặc danh sách trống). Đặt con trỏ vào một dòng chữ rồi chọn lại.", true); return; }
       write(box, next.text, next.cursor);
       hooks.changed(note);
     }

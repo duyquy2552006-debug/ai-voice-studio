@@ -68,13 +68,14 @@
   function cuesOf(timing, stage) {
     return (stage || []).flatMap((st, i) => (st ? [...st.pics, ...st.fx] : []).filter((c) => c.drag).map((cue) => {
       const sc = timing.scenes[i], name = cue.pic ? global.MotionLib.BY_ICON[cue.pic].name : global.MotionLib.EFFECTS.find((e) => e.id === cue.fx).name;
-      return { cue, t: cue.start, lo: sc.start, hi: sc.start + sc.dur - 0.3, name };
+      const lo = Math.max(sc.start, cue.early - 9);
+      return { cue, t: cue.start, lo, hi: Math.max(lo, Math.min(sc.start + sc.dur - 0.3, cue.early + 9)), end: sc.start + sc.dur, name };   // 9 giây: giới hạn độ trễ của thẻ
     }));
   }
 
   // ---------- phần vẽ và chuột ----------
   /* dom: {box, scroll, wide, canvas, head, zoomIn, zoomOut}
-     hooks: {info(take), segments(), canEdit(), onSeek(giây), onMove(đoạn thu mới, giây của mốc), onCue(thẻ, độ trễ mới, giây)} */
+     hooks: {info(take), segments(), canEdit(), onSeek(giây), onMove(đoạn thu mới, giây của mốc), onCue(thẻ, độ trễ mới, giây, giây nên cho xem)} */
   function create(dom, hooks) {
     const ctx = dom.canvas.getContext("2d");
     let timing = null, marks = [], cues = [], drag = null, now = 0;
@@ -220,7 +221,7 @@
       drag = null;
       if (!d) return;
       if (d.c) {
-        if (d.moved && hooks.canEdit()) hooks.onCue(d.c.cue, d.t - d.c.cue.early, d.t);
+        if (d.moved && hooks.canEdit()) hooks.onCue(d.c.cue, d.t - d.c.cue.early, d.t, Math.min(d.t + (d.c.cue.fx === "tia" ? 0.3 : 1), d.c.end));
         else { draw(); hooks.onSeek(d.c.t); }
         return;
       }

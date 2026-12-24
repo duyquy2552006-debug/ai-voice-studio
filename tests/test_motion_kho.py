@@ -124,8 +124,15 @@ r.ghep_khong_doi_loi = JSON.stringify(parse(M.SAMPLE_SCRIPT.replace(/\{[^}]+\}\s
 const Kho = ctx.window.MotionKho, chen = (s, name) => { const at = s.indexOf("^"), x = Kho.insertTag(s.replace("^", ""), at, name || "tiền"); return x.text.slice(0, x.cursor) + "^" + x.text.slice(x.cursor); };
 r.chen_the = ["mua sá^ch hay", "mua ^sách", "mua^ sách", "mua sách^", "^- ý", "- ^", "", "[số] ^75% | a", "**Ch^ốt**", "a {não} b^c", "a {n^ão} b", "x\n^\ny"].map((s) => chen(s.includes("^") ? s : s + "^"));
 r.chen_mau = ctx.window.MotionAssets.insertBlock("- a\nlời\n[dòng thời gian]\n- 1 | b\n- 2 | c\n\n**d**", 24, "[số] 1\nlời").text;
+r.chen_the_hiem = ["đạt {khoanh tròn}^, rồi", "cỡ {khoanh tròn}7^5%", "[hình] bó^ng đèn | Ý", "[hình] ^bóng đèn", "[ảnh] a.png | m^ột", "[dòng thời gian]^\n- 1760 | Máy\n- 1870 | Điện", "[vòng lặp]^\nx", "```\nlet^ a\n```", "a\n```\nb\n```\nc^ d", "^\n- a", "b\n```^"]
+  .map((s) => { const at = s.indexOf("^"), x = Kho.insertTag(s.replace("^", ""), at, "tiền"); return x && x.text; });
+const mau = (s, id) => { const at = s.indexOf("^"), x = ctx.window.MotionAssets.insertBlock(s.replace("^", ""), at, Kho.SCENES[id]); return parse(x.text).scenes.map((c) => c.type + c.beats.length).join(" "); };
+r.chen_mau_hiem = [mau("- Ý một^\n- Ý hai\n- Ý ba", "compare"), mau("[số] 5^\n- a\n- b\n[số] 6", "compare"), mau("[so sánh] A | B\n- 1 | 2^", "bullets"), mau("[dòng thời gian]\n- 1 | a^", "bullets"),
+  mau("## Phần^\n- a", "compare"), mau("- a^\n- b", "bullets"), mau("^", "quote"), mau("## Phần^", "cycle"), mau("- a\nlời^ a\n- b", "stat")];
 r.mau_canh_dung = Object.entries(Kho.SCENES).filter(([id, src]) => { const d = parse(src); return d.warnings.length || d.scenes.length !== 1 || d.scenes[0].type !== id; }).map((x) => x[0]);
 r.ghi = (() => { const o = { value: "abc" }; Kho.write(o, "abXc", 3); return [o.value, o.selectionStart]; })();
+r.ghi_giu_ctrl_z = [["lời {tiền +0,3} b", "lời {tiền} b"], ["a b", "a {tiền} b"]].map(([cu, moi]) => { const lenh = [], o = { value: cu, focus() {}, setSelectionRange(a, b) { this.a = a; this.b = b; } };
+  ctx.window.document = { execCommand(k, _, s) { lenh.push(k); o.value = o.value.slice(0, o.a) + (s || "") + o.value.slice(o.b); return true; } }; Kho.write(o, moi); delete ctx.window.document; return [o.value === moi, lenh.join()]; });
 r.nhan_keo = (() => { const x = S.buildModel(parse("- {sách} a\nmột hai {tiền +0,5} ba bốn năm sáu {khoanh tròn} bảy").scenes, {}); const t = x.timing, T = ctx.window.MotionTimeline;
   return T.cuesOf(t, x.stage).map((c) => [c.name, Math.round((c.t - c.cue.early) * 10) / 10, c.lo <= c.t && c.t <= c.hi, c.cue.n]); })();
 r.mau_sach = parse(M.SAMPLE_SCRIPT).warnings;
@@ -163,7 +170,10 @@ MONG_DOI: dict[str, Any] = {
     "khong_nham_dau": "- a\ntiến độ tiên tiến, tiền đề, {đồng hồ cát} đồng hồ cát chảy",
     "chen_the": ["mua {tiền} ^sách hay", "mua {tiền} ^sách", "mua {tiền} ^sách", "mua sách {tiền}^", "- {tiền} ^ý", "- {tiền}^", "{tiền}^",
                  "[số] {tiền} ^75% | a", "**{tiền} ^Chốt**", "a {não} {tiền} ^bc", "a {tiền} ^{não} b", "x\n{tiền}^\ny"],
-    "chen_mau": "- a\nlời\n[dòng thời gian]\n- 1 | b\n- 2 | c\n[số] 1\nlời\n\n**d**", "mau_canh_dung": [], "ghi": ["abXc", 3],
+    "chen_the_hiem": ["đạt {tiền} {khoanh tròn}, rồi", "cỡ {tiền} {khoanh tròn}75%", "[hình] bóng đèn | {tiền} Ý", "[hình] bóng đèn | {tiền}", "[ảnh] a.png | {tiền} một",
+                      "[dòng thời gian]\n- {tiền} 1760 | Máy\n- 1870 | Điện", None, None, "a\n```\nb\n```\nc {tiền} d", "{tiền}\n- a", None],
+    "chen_mau_hiem": ["bullets3 compare2", "stat1 bullets2 compare2 stat1", "compare2 bullets3", "timeline1 bullets3", "bullets2 compare2", "bullets4", "quote1", "cycle4", "bullets2 stat1"],
+    "chen_mau": "- a\nlời\n[dòng thời gian]\n- 1 | b\n- 2 | c\n[số] 1\nlời\n\n**d**", "mau_canh_dung": [], "ghi": ["abXc", 3], "ghi_giu_ctrl_z": [[True, "delete"], [True, "insertText"]],
     "nhan_keo": [["tiền", 0.5, True, 1], ["khoanh tròn", 0, True, 2]],
     "ghep_khong_doi_loi": True, "mau_sach": [],
 }
