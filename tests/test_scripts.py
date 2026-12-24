@@ -278,6 +278,12 @@ def test_hoi_gemini() -> None:
     assert hoi_gemini.parse_answer('log\n{"status": "SUCCESS", "response": "ổn"}') == ("ổn", True)
     assert hoi_gemini.parse_answer('{"status": "ERROR", "error": "hết hạn mức"}') == ("Gemini lỗi: hết hạn mức", False)
     assert hoi_gemini.parse_answer("không phải json") == ("không phải json", False)
+    # chốt «Tra ngoài»: có link hoặc lý do cho phép mới được gọi Gemini
+    for dat in ("# A\r\nTra ngoài: API nhận mã giọng (https://example.com/a)\r\n", "- Tra ngoài: không cần – sửa lỗi", "Tra ngoài: Không cần - dọn code"):
+        assert hoi_gemini.thieu_tra_ngoai(dat) == "", dat
+    mau = (hoi_gemini.ROOT / "docs/plans/_MAU.md").read_text(encoding="utf-8")
+    for hong in ("# A\nkhông có dòng nào", "Tra ngoài:\nhttps://example.com", "Tra ngoài: không cần", "Tra ngoài: không cần – việc gấp", mau):
+        assert hoi_gemini.thieu_tra_ngoai(hong), hong[:60]
     # đếm token + nhật ký mỗi lượt
     assert hoi_gemini.count_tokens('log\n{"status": "SUCCESS", "usage": {"total_tokens": 205496}}') == 205496
     for hong in ("", "không phải json", '{"status": "ERROR"}', '{"usage": null}', '{hỏng'):
