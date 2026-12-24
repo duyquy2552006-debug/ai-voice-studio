@@ -40,7 +40,7 @@ def test_cau_hinh_hong_giu_ban_cu() -> None:
             cfg.write_bytes(bad)
             with patch.object(common, "CHAT_CONFIG_FILE", cfg):
                 got = chat.set_chat_config(chat.ChatConfigRequest(model="m-moi"))
-            backups = list(tmp.glob("cau_hinh.corrupt-*.json"))
+            backups = list(tmp.glob("cau_hinh.json.corrupt-*.json"))
             assert len(backups) == 1 and backups[0].read_bytes() == bad, backups
             assert got["has_api_key"] is False and got["model"] == "m-moi", got
             assert json.loads(cfg.read_text(encoding="utf-8"))["model"] == "m-moi"
@@ -68,8 +68,14 @@ def test_cau_hinh_ghi_dut_va_bi_khoa() -> None:
                 raise PermissionError("dang bi khoa")
 
             with patch.object(Path, "read_bytes", khoa), patch.object(common.time, "sleep", lambda _s: None):
-                _no_loi(PermissionError, common._load_chat_config)
-                _no_loi(PermissionError, lambda: chat.set_chat_config(chat.ChatConfigRequest(model="m")))
+                assert common._load_chat_config()["gemini_api_key"] == "", "chi doc thi van chay bang mac dinh"
+                assert chat.get_chat_config()["has_api_key"] is False
+                _no_loi(PermissionError, lambda: common._load_chat_config(strict=True))
+                try:
+                    chat.set_chat_config(chat.ChatConfigRequest(model="m"))
+                    raise AssertionError("dang bi khoa ma van luu")
+                except HTTPException as exc:
+                    assert exc.status_code == 503 and "Đợi vài giây" in exc.detail, exc.detail
             assert cfg.read_bytes() == truoc and not list(tmp.glob("*.corrupt-*"))
             assert common._load_chat_config()["gemini_api_key"] == "khoa-gia"
     print("[OK] ghi dut / dang bi khoa khong mat key")

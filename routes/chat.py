@@ -111,7 +111,10 @@ def get_chat_config() -> dict[str, Any]:
 @router.post("/api/chat/config")
 def set_chat_config(req: ChatConfigRequest) -> dict[str, Any]:
     with _CHAT_CONFIG_LOCK:  # two saves at once must not drop each other's fields
-        cfg = _load_chat_config()
+        try:
+            cfg = _load_chat_config(strict=True)
+        except OSError as exc:
+            raise HTTPException(status_code=503, detail="File cấu hình đang bị chương trình khác giữ. Đợi vài giây rồi lưu lại.") from exc
         if req.gemini_api_key is not None:
             cfg["gemini_api_key"] = req.gemini_api_key.strip()
         if req.model:

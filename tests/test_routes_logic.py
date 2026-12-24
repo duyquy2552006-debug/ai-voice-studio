@@ -67,7 +67,7 @@ def test_profiles_hong_duoc_sao_luu() -> None:
             prof.write_text(bad, encoding="utf-8")
             with patch.object(common, "PROFILES_FILE", prof):
                 left = system.delete_profile("khong_ton_tai")["profiles"]
-            backups = list(tmp.glob("profiles.corrupt-*.json"))
+            backups = list(tmp.glob("profiles.json.corrupt-*.json"))
             assert len(backups) == 1 and backups[0].read_text(encoding="utf-8") == bad, backups
             assert len(left) >= 3 and json.loads(prof.read_text(encoding="utf-8")) == left
             assert not list(tmp.glob("*.tmp"))

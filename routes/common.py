@@ -162,7 +162,8 @@ def _load_profiles() -> list[dict[str, Any]]:
 
 def _backup_corrupt(path: Path) -> None:
     """Damaged file: keep it as a backup instead of letting the next save overwrite it with defaults."""
-    backup = path.with_name(f"{path.stem}.corrupt-{int(time.time())}-{uuid.uuid4().hex[:6]}.json")
+    # Full name first: rules that block reading the chat config by name also cover its backup (it may hold the key).
+    backup = path.with_name(f"{path.name}.corrupt-{int(time.time())}-{uuid.uuid4().hex[:6]}.json")
     try:
         _retry_locked(lambda: path.replace(backup))
     except FileNotFoundError:
@@ -186,7 +187,8 @@ def _save_profiles(profiles: list[dict[str, Any]]) -> None:
 _CHAT_CONFIG_LOCK = threading.RLock()  # routes/chat.py holds it around read-modify-write
 
 
-def _load_chat_config() -> dict[str, Any]:
+def _load_chat_config(strict: bool = False) -> dict[str, Any]:
+    """strict=True before saving: a locked file raises, because saving the defaults would wipe the key."""
     default_cfg = {
         "gemini_api_key": "",
         "model": "gemini-4-hydrogen",
@@ -194,9 +196,13 @@ def _load_chat_config() -> dict[str, Any]:
     }
     with _CHAT_CONFIG_LOCK:
         try:
-            raw = _retry_locked(CHAT_CONFIG_FILE.read_bytes)  # still locked → raise: returning defaults would wipe the key
+            raw = _retry_locked(CHAT_CONFIG_FILE.read_bytes)
         except FileNotFoundError:
             return default_cfg
+        except OSError:
+            if strict:
+                raise
+            return default_cfg  # read-only callers (health, free edge voice) keep working
         try:
             data = json.loads(raw.decode("utf-8-sig"))  # -sig: Notepad may add a BOM
         except (UnicodeDecodeError, json.JSONDecodeError):
