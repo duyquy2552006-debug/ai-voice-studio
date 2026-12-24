@@ -2,12 +2,7 @@
 (function () {
   "use strict";
 
-  const Core = window.MotionCore;
-  const Draw = window.MotionDraw, Scenes = window.MotionScenes;
-  const Align = window.MotionAlign;
-  const Subs = window.MotionSubs;
-  const Assets = window.MotionAssets;
-  const Api = window.MotionApi;
+  const { MotionCore: Core, MotionDraw: Draw, MotionScenes: Scenes, MotionAlign: Align, MotionSubs: Subs, MotionAssets: Assets, MotionApi: Api } = window;
   const { el, option, mmss, rows } = window.MotionList;
   const api = Api.call;
   const $ = (id) => document.getElementById(id);
@@ -15,17 +10,13 @@
   let current = null;      // dự án đang mở (bản server trả về), null = chưa lưu lần nào
   let parsed = { title: "", scenes: [], warnings: [] };
   let model = null;        // bản dựng hình của parsed (MotionScenes.buildModel)
-  let editNo = 0;          // tăng mỗi lần sửa; so trước/sau khi lưu để không báo "Đã lưu" nhầm
-  let savedNo = 0;
-  let busy = false;
-  let recording = false;
-  let timer = 0;
+  let editNo = 0, savedNo = 0;   // tăng mỗi lần sửa; so trước/sau khi lưu để không báo "Đã lưu" nhầm
+  let busy = false, recording = false, exporting = false, timer = 0;
   let segments = [];       // giọng đã thu của từng cảnh (MotionAlign)
   let soundKey = "[]";     // các đoạn tiếng đã đưa cho voice, để không nạp lại khi chỉ sửa chữ
   let soundReady = Promise.resolve();   // xong khi tiếng đã nạp: lúc đó mới biết chỗ lặng để đặt phụ đề
   let cues = [];           // phụ đề cả video (MotionSubs)
   let history = [];        // [{segments, take}] để hoàn tác: lượt thu gần nhất, rồi các lần kéo mốc sau nó
-  let exporting = false;
   let picsReady = Promise.resolve();    // xong khi mọi ảnh trong kịch bản đã nạp (hoặc máy chủ báo không có)
   let pending = null;      // bản thu chưa xử lý xong {body, ext, from, scenes}: giữ lại để gửi lại được
   const voice = window.MotionVoice.create((take) => Api.BASE + "/" + current.id + "/takes/" + take);
@@ -42,7 +33,8 @@
     segments: () => segments,
     canEdit: () => !busy && !recording,
     onSeek: (t) => { if (!recording) player.seek(t); },
-    onMove: moveMark
+    onMove: moveMark,
+    onCue: moveCue
   });
   const recorder = window.MotionRecord.create({
     box: $("moRec"), count: $("moRecCount"), prev: $("moRecPrev"), now: $("moRecNow"), next: $("moRecNext"),
@@ -76,9 +68,9 @@
     $("moWarnings").replaceChildren(...parsed.warnings.map((w) => el("div", "mo-warn", "Dòng " + w.line + ": " + w.msg)));
 
     const list = rows(parsed.scenes, timing, { play: (t) => { if (busy) return; player.seek(t); player.play(); }, record });
-    if (!list.length) list.push(el("p", "mo-say", "Chưa có cảnh nào. Gõ kịch bản ở bên trái, hoặc bấm “Dùng kịch bản mẫu”."));
+    if (!list.length) list.push(el("p", "mo-say", "Chưa có cảnh nào. Gõ kịch bản ở bên trái, hoặc bấm “Kịch bản mẫu”."));
     $("moScenes").replaceChildren(...list);
-    timeline.set(timing);
+    timeline.set(timing, model.stage);
     player.setModel(model);
     if (current) {
       const pics = assets.sync(Assets.namesOf(parsed.scenes));
@@ -123,6 +115,15 @@
     remember(false);
     changeVoice(list);
     player.still({ at: t + 0.01, from: Math.max(0, t - 1) });
+  }
+
+  // Kéo nhãn hình của kho: ghi độ trễ vào thẻ trong kịch bản, {tiền} → {tiền +0,3}.
+  function moveCue(cue, delay, t, look) {
+    const text = window.MotionLib.retag($("moScript").value, cue.n, cue, delay);
+    if (text === null) { render(); return; }
+    window.MotionKho.write($("moScript"), text);
+    clearTimeout(timer); changeVoice(segments);
+    player.still({ at: look, from: Math.max(0, t - 1) });
   }
 
   function changeVoice(list) {
@@ -314,11 +315,10 @@
     return (!isDirty() && !pending) || window.confirm(pending ? "Bỏ bản thu chưa gửi được?" : "Bỏ các thay đổi chưa lưu?");
   }
 
-  $("moSyntax").append(...Core.SCENE_TYPES.map((t) => {
-    const li = el("li", "", t.label + ": ");
-    li.append(el("code", "", t.syntax));
-    return li;
-  }));
+  window.MotionKho.create($, {
+    locked: () => $("moScript").readOnly, theme: () => $("moTheme").value, insertBlock: Assets.insertBlock,
+    changed: (note, same) => { if (!same) touch(true); setStatus(note); }
+  });
   $("moTheme").append(...Object.entries(Draw.THEMES).map(([id, th]) => option(id, th.label)));
   $("moTheme").value = "bang";
   $("moScript").addEventListener("input", () => touch(true));

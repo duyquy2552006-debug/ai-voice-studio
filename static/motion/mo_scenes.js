@@ -168,7 +168,7 @@
         const y = area.y + (F.vertical ? ch * k : 0) + (ch - total) / 2;
         const V = Vs[k], label = Ls[k], counts = typeof b.num === "number";
         const p = appear(c, it, 0.3);
-        c.mark(it, cx - V.w / 2, y, V.w, vh);
+        c.mark(it, cx - V.w / 2, y + vh * 0.12, V.w, vh * 0.74);   // bỏ khoảng trống trên dưới số: vòng khoanh không chạm nhãn
         const run = ease("outCubic", progress(c.t, it.start, Math.min(1.4, Math.max(0.7, it.dur * 0.6))));
         faded(ctx, p * dim(c, it.k), () => {
           // Số đang chạy xếp bằng đúng cỡ của số cuối, nên không giật cỡ chữ.

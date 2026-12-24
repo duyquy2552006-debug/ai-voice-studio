@@ -41,26 +41,50 @@
     return [...new Set(scenes.flatMap((s) => s.beats.filter((b) => b.kind === "image").map((b) => b.file)))];
   }
 
-  // Chèn dòng [ảnh] sau dòng con trỏ đang đứng và lời đọc của nó. → {text, cursor}
-  function insertLine(text, cursor, name) {
-    const lines = text.split("\n");
+  // Dấu vân tay các nhịp, bỏ qua các dòng [từ, tới): để biết chèn thêm có làm đổi cảnh cũ không.
+  function printOf(scenes, from, to) {
+    return scenes.flatMap((s) => s.beats.filter((b) => b.line < from || b.line >= to)
+      .map((b) => [b.kind === "title" || b.kind === "heading" ? "" : s.type, b.text, b.say].join("|"))).join("\n");
+  }
+
+  // Chèn 1 cảnh (1 hoặc nhiều dòng) sau cảnh con trỏ đang đứng; inside: chèn ngay dưới dòng con trỏ và lời đọc của nó. → {text, cursor}
+  // Chèn xong đọc lại: cảnh cũ bị đổi (bảng so sánh "nuốt" các dòng '-' bên dưới…) hoặc cảnh mới sai loại thì lùi xuống sau cảnh kế.
+  function insertBlock(text, cursor, block, inside) {
+    const { parseScript, SCENE_TYPES } = global.MotionCore, lines = text.split("\n"), rows = block.split("\n").length;
+    const { scenes } = parseScript(text), old = printOf(scenes, 0, 0), type = parseScript(block).scenes[0].type;
     let at = text.slice(0, cursor).split("\n").length;
-    // Con trỏ ở giữa khối code: ra khỏi khối. Ở cảnh có các dòng '-' riêng (ảnh, bảng so sánh, dòng thời gian…): xuống dưới các dòng '-' của nó.
+    // Con trỏ ở giữa khối code: ra khỏi khối. Ở cảnh có các dòng '-' riêng (ảnh, bảng so sánh, dòng thời gian…): xuống dưới các dòng đó.
     let open = false;
     const flip = (s) => { if (open ? s.trim() === "```" : /^```[\w+#.-]*$/.test(s.trim())) open = !open; };
     lines.slice(0, at).forEach(flip);
     while (open && at < lines.length) flip(lines[at++]);
-    const scenes = global.MotionCore.parseScript(text).scenes, no = scenes.filter((s) => s.line <= at).length;
-    if (no && global.MotionCore.SCENE_TYPES.find((t) => t.id === scenes[no - 1].type).cont) {
+    const endOf = (no) => {   // dòng cuối có chữ của cảnh thứ no (đếm từ 1)
       let end = no < scenes.length ? scenes[no].line - 1 : lines.length;
-      while (end > at && !lines[end - 1].trim()) end--;
-      at = Math.max(at, end);
-    }
+      while (end > 1 && !lines[end - 1].trim()) end--;
+      return end;
+    };
+    const no = scenes.filter((s) => s.line <= at).length;
+    if (no && (!inside || SCENE_TYPES.find((t) => t.id === scenes[no - 1].type).cont)) at = Math.max(at, endOf(no));
     while (at < lines.length && lines[at - 1].trim() && /^[^\s#>`|[*•-]/.test(lines[at].trim())) at++;
-    const blank = !lines[at - 1].trim(), line = "[ảnh] " + name + " | ";
-    lines.splice(blank ? at - 1 : at, blank ? 1 : 0, line);
-    return { text: lines.join("\n"), cursor: lines.slice(0, blank ? at : at + 1).join("\n").length };
+
+    const put = (row, body) => {
+      const out = lines.slice(), blank = !out[row - 1].trim(), n = body.split("\n").length, first = blank ? row : row + 1;
+      out.splice(blank ? row - 1 : row, blank ? 1 : 0, body);
+      const now = parseScript(out.join("\n")).scenes, mine = now.filter((s) => s.beats.some((b) => b.line >= first + n - rows && b.line < first + n));
+      return {
+        ok: printOf(now, first, first + n) === old && mine.length > 0 && mine.every((s) => s.type === type),
+        text: out.join("\n"), cursor: out.join("\n").split("\n").slice(0, first + n - 1).join("\n").length
+      };
+    };
+    const spots = [at];
+    for (let k = Math.max(1, no); k <= scenes.length; k++) if (endOf(k) > at) spots.push(endOf(k));
+    let got = null;
+    for (const row of spots) { got = put(row, block); if (got.ok) break; }
+    for (const row of got.ok ? [] : spots) { got = put(row, "## Phần mới\n" + block); if (got.ok) break; }
+    return { text: got.text, cursor: got.cursor };
   }
+
+  function insertLine(text, cursor, name) { return insertBlock(text, cursor, "[ảnh] " + name + " | ", true); }
 
   function insertInto(box, name) {
     const put = insertLine(box.value, box.selectionStart, name);
@@ -68,5 +92,5 @@
     box.selectionStart = box.selectionEnd = put.cursor;
   }
 
-  global.MotionAssets = { create, namesOf, insertLine, insertInto };
+  global.MotionAssets = { create, namesOf, insertBlock, insertLine, insertInto };
 })(window);

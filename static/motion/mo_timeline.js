@@ -6,6 +6,7 @@
   const MIN = 0.1;      // giây: 2 mốc không được sát nhau hơn
   const GRAB = 8;       // điểm ảnh: bấm gần mốc chừng này là nắm được
   const TOP = 18;       // chừa chỗ ghi số cảnh
+  const TAG = 17;       // nhãn hình của kho, ngay dưới số cảnh
   const r3 = (x) => Math.round(x * 1000) / 1000;
 
   // ---------- phần tính (hàm thuần) ----------
@@ -63,12 +64,21 @@
     return segments.map((s) => (s === v.seg ? next : left && s === prev.seg ? left : s));
   }
 
+  // Hình và hiệu ứng của kho đặt trong lời đọc (kéo được) → [{cue, t, lo, hi, name}]. stage: MotionStage.plan
+  function cuesOf(timing, stage) {
+    return (stage || []).flatMap((st, i) => (st ? [...st.pics, ...st.fx] : []).filter((c) => c.drag).map((cue) => {
+      const sc = timing.scenes[i], name = cue.pic ? global.MotionLib.BY_ICON[cue.pic].name : global.MotionLib.EFFECTS.find((e) => e.id === cue.fx).name;
+      const lo = Math.max(sc.start, cue.early - 9);
+      return { cue, t: cue.start, lo, hi: Math.max(lo, Math.min(sc.start + sc.dur - 0.3, cue.early + 9)), end: sc.start + sc.dur, name };   // 9 giây: giới hạn độ trễ của thẻ
+    }));
+  }
+
   // ---------- phần vẽ và chuột ----------
   /* dom: {box, scroll, wide, canvas, head, zoomIn, zoomOut}
-     hooks: {info(take), segments(), canEdit(), onSeek(giây), onMove(đoạn thu mới, giây của mốc)} */
+     hooks: {info(take), segments(), canEdit(), onSeek(giây), onMove(đoạn thu mới, giây của mốc), onCue(thẻ, độ trễ mới, giây, giây nên cho xem)} */
   function create(dom, hooks) {
     const ctx = dom.canvas.getContext("2d");
-    let timing = null, marks = [], drag = null, now = 0;
+    let timing = null, marks = [], cues = [], drag = null, now = 0;
     let pps = 60;   // điểm ảnh mỗi giây
 
     function resize() {
@@ -120,10 +130,21 @@
         ctx.fillRect(x - (m.j ? 0.5 : 1), m.j ? TOP : 0, m.j ? 1 : 2, h);
         if (m.drag || m.weak) ctx.fillRect(x - 4, h - 10, 8, 10);
       }
+      for (const c of cues) {
+        const x = (drag && drag.c === c ? drag.t : c.t) * pps - left;
+        c.w = ctx.measureText(c.name).width + 10;
+        if (x < -c.w || x > w) continue;
+        ctx.fillStyle = color("accent");
+        ctx.fillRect(x, TOP, 2, h - TOP);
+        ctx.fillRect(x, TOP, c.w, TAG);
+        ctx.fillStyle = color("bg");
+        ctx.fillText(c.name, x + 5, TOP + 13);
+      }
     }
 
-    function set(t) {
+    function set(t, stage) {
       timing = t;
+      cues = cuesOf(t, stage);
       marks = marksOf(t);
       drag = null;
       dom.box.hidden = !t.scenes.some((s) => s.voice);
@@ -156,8 +177,20 @@
       return best;
     }
 
+    // Nhãn hình ở chỗ (x, y); nhãn vẽ sau nằm trên.
+    function chip(x, y) {
+      if (y < TOP || y > TOP + TAG) return null;
+      return cues.findLast((c) => { const at = c.t * pps - dom.scroll.scrollLeft; return x >= at - 2 && x <= at + c.w; }) || null;
+    }
+
     dom.canvas.addEventListener("pointerdown", (e) => {
       if (!timing || e.button) return;
+      const c = hooks.canEdit() ? chip(e.offsetX, e.offsetY) : null;
+      if (c) {
+        drag = { c, t: c.t, x: e.offsetX, moved: false };
+        dom.canvas.setPointerCapture(e.pointerId);
+        return;
+      }
       const m = hooks.canEdit() ? hit(e.offsetX) : null;
       if (!m) { hooks.onSeek(Math.min(timing.total, timeOf(e.offsetX))); return; }
       drag = { m, t: m.t, x: e.offsetX, moved: false };
@@ -165,8 +198,16 @@
     });
     dom.canvas.addEventListener("pointermove", (e) => {
       if (!drag) {
+        if (chip(e.offsetX, e.offsetY)) { dom.canvas.style.cursor = "ew-resize"; return; }
         const m = hit(e.offsetX);
         dom.canvas.style.cursor = m ? (m.drag ? "ew-resize" : "pointer") : "";
+        return;
+      }
+      if (drag.c) {
+        if (!drag.moved && Math.abs(e.offsetX - drag.x) < 3) return;
+        drag.moved = true;
+        drag.t = Math.min(drag.c.hi, Math.max(drag.c.lo, drag.c.t + (e.offsetX - drag.x) / pps));
+        draw();
         return;
       }
       if (!drag.m.drag || (!drag.moved && Math.abs(e.offsetX - drag.x) < 3)) return;
@@ -179,6 +220,11 @@
       const d = drag;
       drag = null;
       if (!d) return;
+      if (d.c) {
+        if (d.moved && hooks.canEdit()) hooks.onCue(d.c.cue, d.t - d.c.cue.early, d.t, Math.min(d.t + (d.c.cue.fx === "tia" ? 0.3 : 1), d.c.end));
+        else { draw(); hooks.onSeek(d.c.t); }
+        return;
+      }
       if ((d.t !== d.m.t || (d.m.weak && !d.moved)) && hooks.canEdit()) hooks.onMove(move(hooks.segments(), timing, d.m, d.t), d.t);
       else { draw(); hooks.onSeek(d.m.t); }
     });
@@ -191,5 +237,5 @@
     return { set, at };
   }
 
-  global.MotionTimeline = { create, marksOf, limits, place, move };
+  global.MotionTimeline = { create, marksOf, cuesOf, limits, place, move };
 })(window);

@@ -1,10 +1,11 @@
 # Kho đồ họa chuyển động dùng chung, nói tới đâu ghép tới đó
-Trạng thái: Xong #28 · Người làm: Claude
-Nhánh: feat/kho-do-hoa, feat/kho-do-hoa-trang · PR: #28· Tạo: 2026-12-24 · Cập nhật: 2026-12-24
+Trạng thái: Xong #29 · Người làm: Claude
+Nhánh: feat/kho-do-hoa, feat/kho-do-hoa-trang · PR: #29 · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
 - 2026-12-24: người dùng bảo "lên kế hoạch tự thử và làm luôn", cho bỏ qua luật 5 mục chưa thử · Bước tiếp: GĐ1
 - 2026-12-24: GĐ1 xong (118 hình, 6 hiệu ứng, 4 mẫu cảnh), đã xem ảnh 2 khung × 2 nền · Bước tiếp: GĐ2 trang kho
+- 2026-12-24: GĐ1 merge #28; GĐ2 xong, Gemini thật viết kịch bản bằng prompt mới: 7 cảnh, 0 cảnh báo · Bước tiếp: review + merge PR GĐ2
 
 ## Bối cảnh
 Ý gốc của người dùng: app có sẵn KHO đồ họa chuyển động dùng chung, đọc tới đâu ghép hiệu ứng tới đó. Đo trên code: 10 loại cảnh, 0 hình minh họa, hình chỉ đổi theo dòng (câu dài thì đứng yên).
@@ -25,7 +26,7 @@ Bất biến: thẻ bị bóc khỏi `say`/`text` trước khi tính `sceneKey` 
 
 ## Các bước
 - [x] GĐ1 bộ vẽ (PR 1): `scripts/them_hinh.py` (SVG Lucide, ISC → nét) → `mo_icons.js`; `mo_lib.js` (tên Việt, từ khóa, bóc thẻ); `mo_pics.js` (vẽ hình tự hiện nét + chuyển động riêng, 6 hiệu ứng); `mo_stage.js` (giờ từng thẻ, chừa chỗ cột phải / dải dưới, phóng to); `mo_types2.js` + `mo_scenes3.js` (4 loại cảnh). Bộ vẽ cũ chỉ thêm `c.mark` (vùng của nhịp) để hiệu ứng biết khoanh vào đâu.
-- [ ] GĐ2 trang (PR 2): `mo_kho.js` khung «🎨 Kho đồ họa» (hình, hiệu ứng, mẫu cảnh chạy thử, tìm, bấm là chèn); «✨ Tự ghép hình» theo từ khóa + hoàn tác; hình hiện trên dòng thời gian, kéo được (sửa `+0,3` trong kịch bản); prompt AI biết danh sách kho.
+- [x] GĐ2 trang (PR 2): `mo_kho.js` khung «🎨 Kho đồ họa» (hình, hiệu ứng, mẫu cảnh chạy thử, tìm, bấm là chèn); «✨ Tự ghép hình» theo từ khóa + hoàn tác; hình hiện trên dòng thời gian, kéo được (sửa `+0,3` trong kịch bản); prompt AI biết danh sách kho.
 Hoàn tác: revert PR; kịch bản cũ không có `{}` vẽ y như trước (test so từng lệnh vẽ).
 
 ## File ảnh hưởng
