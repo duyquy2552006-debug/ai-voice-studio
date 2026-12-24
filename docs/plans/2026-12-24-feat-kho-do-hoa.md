@@ -1,5 +1,5 @@
 # Kho đồ họa chuyển động dùng chung, nói tới đâu ghép tới đó
-Trạng thái: Đang làm · Người làm: Claude
+Trạng thái: Xong #28 · Người làm: Claude
 Nhánh: feat/kho-do-hoa, feat/kho-do-hoa-trang · PR: #28· Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
