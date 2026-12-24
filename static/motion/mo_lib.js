@@ -288,7 +288,7 @@ mắt xích | link | lac | liên kết, mối liên hệ, gắn kết`
     doc.scenes.forEach((sc, i) => {
       const from = sc.line - 1, to = i + 1 < doc.scenes.length ? doc.scenes[i + 1].line - 1 : lines.length;
       if (["code", "pic", "image"].includes(sc.type) || lines.slice(from, to).some((s) => s.search(tagRe()) >= 0)) return;
-      const used = new Set(), shown = new Set(sc.beats.map((b) => b.line - 1));
+      const used = new Set(), shown = new Set(sc.beats.filter((b) => b.kind !== "kinetic" || b.say).map((b) => b.line - 1));   // chữ chốt không có lời riêng: thẻ nằm ngay trong chữ
       const put = (s, at, name) => { added++; return s.slice(0, at) + "{" + name + "} " + s.slice(at); };
       const label = (s) => { const f = spot(s, used); if (!f) return s; used.add(f.pic.icon); return put(s, /^\s*/.exec(s)[0].length, f.pic.name); };
       for (const k of new Set(sc.beats.filter((b) => INLINE.includes(b.kind)).map((b) => b.line - 1))) {
