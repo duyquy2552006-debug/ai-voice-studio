@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from routes import chat, common  # noqa: E402
+from routes import chat, common, motion, motion_store  # noqa: E402
 
 
 @contextmanager
@@ -77,9 +77,22 @@ def _no_loi(loai: type[BaseException], fn: Any) -> None:
     raise AssertionError(f"phai bao {loai.__name__}")
 
 
+def test_du_an_hong_duoc_dem() -> None:
+    with _tam() as tmp, patch.object(motion_store, "MOTION_DIR", tmp):
+        pid = motion.create_motion_project(motion_store.ProjectIn())["project"]["id"]
+        (tmp / "hong").mkdir()
+        (tmp / "hong" / "project.json").write_text("{", encoding="utf-8")
+        (tmp / "chua-co-gi").mkdir()  # không có project.json: không tính là dự án
+        got = motion.list_motion_projects()
+        assert [p["id"] for p in got["projects"]] == [pid] and got["broken"] == 1, got
+        assert [p["id"] for p in motion_store.list_projects()] == [pid]
+    print("[OK] du an hong duoc dem")
+
+
 def main() -> None:
     test_cau_hinh_hong_giu_ban_cu()
     test_cau_hinh_ghi_dut_va_bi_khoa()
+    test_du_an_hong_duoc_dem()
     print("ALL TESTS PASSED")
 
 
