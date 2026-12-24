@@ -1,0 +1,130 @@
+"""Phần tính của «AI chấm» (hàm thuần): đọc .srt, so lời nghe được với lời phải đọc, kiểm JSON của AI.
+
+Máy so chữ chứ không hỏi AI «có đọc sai không»: AI chép lời rất đúng, nhưng tự đánh giá giọng thì không tin được (đo 25/12/2026).
+"""
+
+from __future__ import annotations
+
+import difflib
+import json
+import re
+import unicodedata
+from typing import Any
+
+import vi_text
+
+
+MAX_DIFFS, MAX_ISSUES, MAX_TEXT = 30, 5, 400
+SCORES = ("minh_hoa", "bo_cuc", "de_doc", "nhip", "khop_tieng")
+# Cùng một tiếng, hai cách nói/viết đều đúng.
+_SAME = {"ngàn": "nghìn", "lăm": "năm", "nhăm": "năm", "tư": "bốn", "mốt": "một", "linh": "lẻ"}
+_DIGITS = set(vi_text._VI_DIGITS[1:])
+_TONES = "\u0300\u0301\u0303\u0309\u0323"
+_CUE_RE = re.compile(r"(\d+):(\d\d):(\d\d)[,.](\d{3})\s*-->\s*(\d+):(\d\d):(\d\d)[,.](\d{3})")
+
+
+def parse_srt(text: str) -> list[tuple[float, float, str]]:
+    """[(giây đầu, giây cuối, lời)]"""
+    cues = []
+    for block in re.split(r"\n\s*\n", text.lstrip("\ufeff").replace("\r\n", "\n")):
+        m = _CUE_RE.search(block)
+        said = " ".join(block[m.end():].split()) if m else ""
+        if m and said:
+            v = [int(x) for x in m.groups()]
+            cues.append((v[0] * 3600 + v[1] * 60 + v[2] + v[3] / 1000, v[4] * 3600 + v[5] * 60 + v[6] + v[7] / 1000, said))
+    return cues
+
+
+def words(text: str, abbreviations: dict[str, str] | None = None) -> list[str]:
+    """Lời → từng tiếng như lúc đọc lên. vi_text để nguyên vài số («50/30/20», «1 năm»): ở đây đổi nốt ra chữ."""
+    plain = vi_text.normalize_vietnamese_for_tts(vi_text.INLINE_TAG_PATTERN.sub(" ", text), abbreviations=abbreviations)
+    out: list[str] = []
+    for w in re.findall(r"\d+|[^\W\d_]+", vi_text.INLINE_TAG_PATTERN.sub(" ", plain).lower()):
+        if not w.isdecimal():
+            out.append(w)
+        elif len(w) > 12 or (len(w) > 1 and w[0] == "0"):
+            out += [vi_text._VI_DIGITS[int(c)] for c in w]
+        else:
+            out += vi_text._int_to_vi_words(int(w)).split()
+    return out
+
+
+def _key(word: str) -> str:
+    """Khóa so sánh: hòa = hoà, kỹ = kĩ, ngàn = nghìn."""
+    parts = unicodedata.normalize("NFD", _SAME.get(word, word))
+    tone = "".join(c for c in parts if c in _TONES)
+    base = unicodedata.normalize("NFC", "".join(c for c in parts if c not in _TONES))
+    return re.sub(r"^([^aeiouyăâêôơư]+)y$", r"\1i", base) + tone
+
+
+def _fold(items: list[tuple[str, float]]) -> list[tuple[str, float, str]]:
+    """→ [(tiếng để so, giây, chữ để hiện)]. «hai mươi bảy» và «hai bảy» là một: chữ «mươi» đứng giữa hai chữ số chỉ còn để hiện."""
+    out: list[tuple[str, float, str]] = []
+    for i, (word, sec) in enumerate(items):
+        after = items[i + 1][0] if i + 1 < len(items) else ""
+        if word == "mươi" and i and items[i - 1][0] in _DIGITS and _SAME.get(after, after) in _DIGITS:
+            out[-1] = (*out[-1][:2], out[-1][2] + " mươi")
+        else:
+            out.append((_key(word), sec, word))
+    return out
+
+
+def compare(cues: list[tuple[float, float, str]], heard: str, abbreviations: dict[str, str] | None = None) -> list[dict[str, Any]]:
+    """Chỗ nghe được khác lời phải đọc: [{sec, want, got, before}], want/got rỗng = thừa chữ/mất chữ."""
+    timed: list[tuple[str, float]] = []
+    for start, end, said in cues:
+        ws = words(said, abbreviations)
+        timed += [(w, start + (end - start) * i / len(ws)) for i, w in enumerate(ws)]
+    want, got = _fold(timed), _fold([(w, 0.0) for w in words(heard, abbreviations)])
+    ops: list[list[int]] = []
+    for op, i, j, k, m in difflib.SequenceMatcher(None, [w[0] for w in want], [w[0] for w in got], autojunk=False).get_opcodes():
+        if op == "equal":
+            continue
+        if ops and i - ops[-1][1] <= 1:   # cách nhau 1 tiếng: cùng một chỗ sai
+            ops[-1][1], ops[-1][3] = j, m
+        else:
+            ops.append([i, j, k, m])
+    show = lambda part: _cut(" ".join(w[2] for w in part))  # noqa: E731
+    return [{"sec": round(want[min(i, len(want) - 1)][1], 1) if want else 0.0, "want": show(want[i:j]), "got": show(got[k:m]),
+             "before": show(want[max(0, i - 3):i])} for i, j, k, m in ops[:MAX_DIFFS]]
+
+
+def _cut(value: Any) -> str:
+    text = " ".join(str(value).split()) if isinstance(value, (str, int, float)) else ""
+    return text if len(text) <= MAX_TEXT else text[:MAX_TEXT] + "…"
+
+
+def read_json(answer: str) -> dict[str, Any]:
+    """JSON trong câu trả lời (có thể bọc ``` hoặc kèm lời chào). Hỏng → ValueError."""
+    start, end = answer.find("{"), answer.rfind("}")
+    data = json.loads(answer[start:end + 1]) if 0 <= start < end else None
+    if not isinstance(data, dict):
+        raise ValueError("không có JSON")
+    return data
+
+
+def heard_text(data: dict[str, Any]) -> str:
+    lines = data.get("cau")
+    said = [_line(x) for x in lines] if isinstance(lines, list) else []
+    return "\n".join(s for s in said if s)
+
+
+def _line(item: Any) -> str:
+    chu = item.get("chu") if isinstance(item, dict) else item
+    return chu.strip() if isinstance(chu, str) else ""
+
+
+def clean_view(data: dict[str, Any], seconds: float) -> dict[str, Any]:
+    """Phần chấm hình: chỉ giữ điểm 1–5 và nhiều nhất 5 lỗi có chữ. Không còn gì dùng được → ValueError."""
+    raw = data.get("hinh") if isinstance(data.get("hinh"), dict) else {}
+    scores = {k: raw[k] for k in SCORES if type(raw.get(k)) is int and 1 <= raw[k] <= 5}
+    issues = []
+    for item in data.get("loi") if isinstance(data.get("loi"), list) else []:
+        if not isinstance(item, dict) or not _cut(item.get("gi")):
+            continue
+        sec = item.get("giay")
+        ok = type(sec) in (int, float) and 0 <= sec <= seconds
+        issues.append({"sec": sec if ok else None, "heavy": item.get("muc") == "nặng", "what": _cut(item.get("gi")), "fix": _cut(item.get("sua"))})
+    if not scores and not issues:
+        raise ValueError("không có điểm hay lỗi nào")
+    return {"scores": scores, "issues": issues[:MAX_ISSUES]}

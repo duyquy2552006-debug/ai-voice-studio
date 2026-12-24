@@ -7,6 +7,7 @@ Mỗi mục ghi: tên · GĐ/ngày · thước đo (⭐ Hình/Giọng) · cách 
 ## A. Vòng chạy thật (làm đầu tiên sau khi có xuất MP4, lặp lại sau mỗi đợt đổi hình/giọng)
 - [ ] **Vòng chạy thật** · Làm 1 video 1–2 phút từ kịch bản tới MP4, bấm đồng hồ → ghi số phút.
   - Chấm ⭐ Hình và ⭐ Giọng (1–5) + 1 dòng ghi chú → báo Claude. Mục tiêu: ≤ 30 phút, Hình + Giọng ≥ 4/5.
+  - Xuất xong bấm «🔎 AI chấm (0đ)» (25/12, chừng nửa phút): báo Claude nó bắt nhầm hay sót chữ nào, gợi ý sửa hình có dùng được không.
 
 ## B. Mục cần mắt/tai bạn
 - [ ] **Hình chuyển động** · GĐ1b, 23/12 · ⭐ Hình. Mở `chay_voice_studio.bat`, vào `http://127.0.0.1:8765/video.html` → «Kịch bản mẫu» → ▶ Phát. Đổi thử «Bảng phấn»/«Vở ô ly» và Ngang/Dọc. Thử thêm 3 loại cảnh mới (GĐ6, 24/12): «🖼 Thêm ảnh» 1 ảnh chụp màn hình rồi viết dòng `- phải trên | Bấm nút này`; `[biểu đồ] Sách 30% | Video 70%`; đoạn code giữa 2 dòng ```` ``` ````. Báo: chấm Hình 1–5, thích kiểu nào hơn, cảnh nào xấu.

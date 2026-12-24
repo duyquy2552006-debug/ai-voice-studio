@@ -26,6 +26,15 @@
   const infoOf = (take) => { const i = voice.info(take); return i && i.sound; };   // chỗ lặng của lượt thu, để đặt phụ đề và hình đúng từ
   const assets = Assets.create((name) => Api.BASE + "/" + S.current.id + "/assets/" + name);
   const exportUi = window.MotionExportUi.create($, setStatus);
+  const review = window.MotionReview.create($, {
+    changed: (script) => $("moScript").value !== script,
+    seek: (t, id) => {
+      if (!S.current || S.current.id !== id) { setStatus("Video đó thuộc dự án khác. Mở lại dự án đó để xem đúng chỗ."); return; }
+      if (S.busy || S.recording) return;
+      player.seek(t);
+      $("moCanvas").scrollIntoView({ block: "center" });
+    }
+  });
   const player = window.MotionPlayer.create({ canvas: $("moCanvas"), play: $("moPlay"), seek: $("moSeek"), clock: $("moClock"), onTime: (t) => timeline.at(t),
     onStuck: () => setStatus("Máy chưa phát được tiếng. Bấm Phát lại.") }, voice);
   const timeline = window.MotionTimeline.create({
@@ -151,7 +160,7 @@
 
   // Xuất đúng bản đang xem. Đang xuất vẫn sửa và lưu kịch bản được: chỗ sửa vào lần xuất sau.
   async function exportVideo() {
-    let job = null;
+    let job = null, script = "";
     await exclusive(async () => {
       if ($("moCanvas").dataset.font !== "ok") throw new Error("font chữ chưa nạp xong. Đợi vài giây rồi thử lại.");
       await saveNow();
@@ -162,11 +171,13 @@
       const miss = (silent ? "Còn " + silent + " cảnh chưa thu giọng, video sẽ im lặng ở đó. " : "") + (lost.length ? "Chưa có ảnh: " + lost.join(", ") + ". " : "");
       if (miss && !window.confirm(miss + "Vẫn xuất?")) return;
       S.exporting = true;
+      script = $("moScript").value;
       job = { id: S.current.id, title: $("moTitle").value, model: S.model, parts: Align.audioParts(S.model.timing), srt: Subs.toSrt(cues) };
     });
     if (!job) return;
     player.pause();
-    await exportUi.run(job, () => (isDirty() ? " · còn thay đổi chưa lưu" : ""));
+    const video = await exportUi.run(job, () => (isDirty() ? " · còn thay đổi chưa lưu" : ""));
+    if (video) review.offer({ id: job.id, name: video.name, script });
     S.exporting = false;
     syncButtons();
   }

@@ -251,6 +251,27 @@ def giong(e: Edge) -> tuple[bool, str]:
     return ok, f"ô cài mở {mo}, đóng {dong}, ô nhập {kieu}, từ điển tải được {tu_dien}, gọi /read {goi} lần"
 
 
+def cham(e: Edge) -> tuple[bool, str]:
+    """Video vừa xuất → «🔎 AI chấm»: gửi đúng video, hiện lỗi, bấm giây là nhảy tới. /review bị thay: smoke không gửi gì cho Gemini."""
+    e.js("""(() => { window.__fetch = window.fetch; window.__cham = [];
+      window.fetch = async (u, o) => {
+        if (!String(u).endsWith("/review")) return window.__fetch(u, o);
+        window.__cham.push(JSON.parse(o.body));
+        return new Response(JSON.stringify({ errors: {}, voice: { diffs: [{ sec: 1.5, want: "hai", got: "ba", before: "" }] },
+          view: { scores: { minh_hoa: 3 }, issues: [{ sec: null, heavy: true, what: "<b>trống</b>", fix: "thêm hình" }] } }), { status: 200 });
+      }; })()""")
+    try:
+        e.js('document.getElementById("moReview").click(); null')
+        hien = e.cho('document.querySelectorAll("#moReviewOut .mo-rv").length === 2', 5)
+        e.js('document.querySelector("#moReviewOut button").click(); null')
+        nhay = float(e.js('document.getElementById("moSeek").value'))
+        gui = e.js('window.__cham.length === 1 && document.getElementById("moLink").href.endsWith("/" + window.__cham[0].name) && window.__cham[0].rules.length > 200 && window.__cham[0].script === document.getElementById("moScript").value')
+        chen = e.js('document.querySelectorAll("#moReviewOut b").length')
+    finally:
+        e.js("window.fetch = window.__fetch; null")
+    return bool(hien and gui and chen == 0 and abs(nhay - 1.5) < 0.1), f"hiện {hien}, gửi đúng {gui}, nhảy tới {nhay}s, chèn HTML {chen}"
+
+
 def lam_dep(base: str) -> tuple[bool, str]:
     """Trang làm đẹp giọng: thả 1 file → nghe bản đã xử lý; thả thêm 1 file → làm cả hai, có .zip. Xóa hết file vừa tạo."""
     tha = """((ten) => { const n = 48000, b = new DataView(new ArrayBuffer(44 + n * 2)), chu = (i, s) => [...s].forEach((c, k) => b.setUint8(i + k, c.charCodeAt(0)));
@@ -296,4 +317,5 @@ def chay(base: str, http: Http, pid: str) -> Iterator[tuple[str, tuple[bool, str
             yield "edge-chia", chia(e)
             yield "edge-anh", anh(e)
             yield "edge-xuat", xuat(e, http)
+            yield "edge-cham", cham(e)
     yield "edge-lamdep", lam_dep(base)

@@ -8,7 +8,7 @@
   function create($, onStatus) {
     let signal = null;
 
-    // job: tham số của MotionExport.run (chưa có onProgress, signal) → true khi xuất xong
+    // job: tham số của MotionExport.run (chưa có onProgress, signal) → video vừa xuất, hỏng thì null
     async function run(job, note) {
       const began = performance.now();
       signal = { cancelled: false };
@@ -30,8 +30,10 @@
         $("moPath").textContent = got.path;
         $("moDone").hidden = false;
         onStatus("Đã xuất video " + mmss(got.duration_sec) + " (mất " + mmss((performance.now() - began) / 1000) + ")" + note());
+        return got;
       } catch (err) {
         onStatus("Lỗi: " + err.message);
+        return null;
       } finally {
         signal = null;
         $("moExporting").hidden = true;
