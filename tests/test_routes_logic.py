@@ -1,4 +1,4 @@
-"""Test logic routes/: lỗi cũ review PR #11 + từ điển viết tắt (G4) + giọng mẫu từ video. Tự chạy được, chạy được trên Ubuntu CI."""
+"""Test logic routes/: làm đẹp nhiều file, từ điển viết tắt, nạp video, mở cửa sổ. Tự chạy được, chạy được trên Ubuntu CI."""
 
 from __future__ import annotations
 
@@ -18,85 +18,8 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from fastapi import HTTPException  # noqa: E402
 
-from routes import abbr_store, chat, common, polish, synthesize, system, video_input  # noqa: E402
-from routes.voice_dna import _normalize_voice_dna, _parse_tuning_intent  # noqa: E402
+from routes import abbr_store, common, polish, system, video_input  # noqa: E402
 from test_studio_e2e import _drive_coro, _inline_threadpool, _make_synthetic_voice_wav, _MockRequest  # noqa: E402
-
-BASE_DSP = {"formant_semitones": 0.0, "pitch_semitones": 0.0, "bass_db": 1.0, "presence_db": 1.0, "speed": 1.0}
-
-
-def _tune(message: str) -> tuple[dict[str, Any], list[str], str | None]:
-    return _parse_tuning_intent(message, {"dsp": dict(BASE_DSP)})
-
-
-def test_tu_khoa_khop_nguyen_cum() -> None:
-    state, changes, _ = _tune("cham hon")
-    assert state["dsp"]["speed"] == 0.94 and state["dsp"]["bass_db"] == 1.0, (state, changes)
-    state, changes, _ = _tune("tram hon")
-    assert state["dsp"]["bass_db"] == 2.5 and len(changes) == 1, (state, changes)
-    for msg in ("am hon", "ấm hơn nữa"):
-        state, changes, _ = _tune(msg)
-        assert state["dsp"]["bass_db"] == 2.5 and changes == ["Bass +2.5dB"], (msg, changes)
-
-
-def test_doc_thu_khong_doi_thong_so() -> None:
-    state, changes, preview = _tune("đọc thử: Hôm nay ở Hà Nội trời chậm lại")
-    assert changes == [] and "region" not in state and state["dsp"]["speed"] == 1.0, (state, changes)
-    assert preview == "Hôm nay ở Hà Nội trời chậm lại"
-    state, changes, preview = _tune("chậm lại, đọc thử: Xin chào")
-    assert state["dsp"]["speed"] == 0.94 and preview == "Xin chào", (state, preview)
-    _, changes, preview = _tune("nhanh hơn rồi đọc thử")
-    assert changes and preview and "Xin chào" in preview
-    state, changes, preview = _tune("Yêu cầu: trầm hơn rồi đọc thử")
-    assert changes and state["dsp"]["bass_db"] > BASE_DSP["bass_db"] and "trầm hơn" not in (preview or ""), (changes, preview)
-
-
-def test_dna_bool_chuoi() -> None:
-    raw = {"dsp": {"denoise": "false", "deess": "true", "low_cut": 0, "normalize_lufs": "abc"}}
-    out = _normalize_voice_dna(raw)["dsp"]
-    assert (out["denoise"], out["deess"], out["low_cut"], out["normalize_lufs"]) == (False, True, False, True), out
-    out = _normalize_voice_dna({"dsp": {"denoise": True, "low_cut": "Tắt"}})["dsp"]
-    assert out["denoise"] is True and out["low_cut"] is False and out["normalize_lufs"] is True, out
-
-
-def test_profiles_hong_duoc_sao_luu() -> None:
-    tmp = Path(tempfile.mkdtemp(prefix="avs_test_prof_"))
-    try:
-        prof = tmp / "profiles.json"
-        for bad in ("{hỏng", '{"khong": "phai list"}', '[1, "x"]'):
-            prof.write_text(bad, encoding="utf-8")
-            with patch.object(common, "PROFILES_FILE", prof):
-                left = system.delete_profile("khong_ton_tai")["profiles"]
-            backups = list(tmp.glob("profiles.json.corrupt-*.json"))
-            assert len(backups) == 1 and backups[0].read_text(encoding="utf-8") == bad, backups
-            assert len(left) >= 3 and json.loads(prof.read_text(encoding="utf-8")) == left
-            assert not list(tmp.glob("*.tmp"))
-            backups[0].unlink()
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-
-
-@_inline_threadpool()
-def test_chat_bao_loi_gemini() -> None:
-    fid = "test_routes_logic_gemini.wav"
-    _make_synthetic_voice_wav(common.UPLOADS_DIR / fid, duration_sec=1.6)
-    cfg = {"gemini_api_key": "khong-phai-key", "model": "m", "tts_model": "t"}
-
-    async def _fail(**_: Any) -> str:
-        raise RuntimeError("Gemini API lỗi (403): denied")
-
-    async def _no_json(**_: Any) -> str:
-        return "không có khối JSON nào"
-
-    try:
-        for fake, expect in ((_fail, "403"), (_no_json, "không trả JSON DNA")):
-            with patch.object(chat, "_load_chat_config", return_value=cfg), patch.object(chat, "_call_gemini_api", fake):
-                res = _drive_coro(chat.chat_message(chat.ChatMessageRequest(message="", file_id=fid, state={})))
-            assert expect in res["reply"] and res["action"]["type"] == "apply_dna", res["reply"]
-            assert "khong-phai-key" not in res["reply"]
-    finally:
-        (common.UPLOADS_DIR / fid).unlink(missing_ok=True)
-
 
 def test_polish_batch_loi_khong_de_rac() -> None:
     fid = "test_routes_logic_batch.wav"
@@ -164,27 +87,6 @@ def test_tu_dien_viet_tat_luu_doc() -> None:
             assert not list(tmp.glob("*.tmp"))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-
-
-def test_tu_dien_truyen_vao_tts() -> None:
-    seen: list[Any] = []
-
-    async def _fake(**kw: Any) -> dict[str, Any]:
-        seen.append(kw.get("abbreviations"))
-        return {"filename": "x.wav", "duration_sec": 1.0, "base_voice": "v"}
-
-    abbr = {"KOL": "cây ô eo"}
-    cfg = {"gemini_api_key": "", "model": "m", "tts_model": "t"}
-    with (
-        patch.object(synthesize, "_load_abbreviations", return_value=abbr),
-        patch.object(chat, "_load_abbreviations", return_value=abbr),
-        patch.object(synthesize, "_load_chat_config", return_value=cfg),
-        patch.object(chat, "_load_chat_config", return_value=cfg),
-        patch.object(synthesize.tts_engine, "synthesize_with_dsp", _fake),
-    ):
-        _drive_coro(synthesize.synthesize(synthesize.SynthesizeRequest(text="KOL nói")))
-        res = _drive_coro(chat.chat_message(chat.ChatMessageRequest(message="đọc thử: KOL nói", state={})))
-    assert seen == [abbr, abbr], (seen, res)
 
 
 class _StreamRequest:
@@ -258,49 +160,6 @@ def test_upload_video() -> None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-@_inline_threadpool()
-def test_chat_gui_clip_gemini() -> None:
-    tmp = Path(tempfile.mkdtemp(prefix="test_clip_"))
-    cfg = {"gemini_api_key": "khong-phai-key", "model": "m", "tts_model": "t"}
-    seen: list[tuple[Path, bool, float]] = []
-
-    async def _fake(**kw: Any) -> str:
-        p = kw["audio_path"]
-        seen.append((p, p.exists(), polish.dsp.probe_audio_info(p)["duration_sec"]))
-        return "không có khối JSON nào"
-
-    try:
-        _make_synthetic_voice_wav(tmp / "long.wav", duration_sec=40.0)
-        _make_synthetic_voice_wav(tmp / "short.wav", duration_sec=5.0)
-        with patch.object(chat, "UPLOADS_DIR", tmp), patch.object(chat, "_load_chat_config", return_value=cfg), \
-                patch.object(chat, "_call_gemini_api", _fake):
-            for name in ("long.wav", "short.wav"):
-                _drive_coro(chat.chat_message(chat.ChatMessageRequest(message="", file_id=name, state={})))
-        (lp, l_exists, l_dur), (sp, _, s_dur) = seen
-        assert l_exists and 1.0 <= l_dur <= 30.5 and lp.parent != tmp, (lp, l_dur)
-        assert not lp.parent.exists(), "clip tạm phải được dọn sau khi gọi Gemini"
-        assert sp == tmp / "short.wav" and 4.8 <= s_dur <= 5.2, (sp, s_dur)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-
-
-def test_clip_gemini_dau_im_lang() -> None:
-    """30 s đầu im lặng (màn tiêu đề) → cắt lặng ra rỗng → vẫn có clip 30 s nguyên bản, không bỏ Gemini."""
-    tmp = Path(tempfile.mkdtemp(prefix="vs_clip_lang_"))
-    try:
-        src = tmp / "im_lang.wav"
-        with wave.open(str(src), "wb") as wf:
-            wf.setnchannels(1)
-            wf.setsampwidth(2)
-            wf.setframerate(24000)
-            wf.writeframes(b"\x00\x00" * 24000 * 40)
-        clip = video_input.gemini_clip(src, tmp)
-        dur = polish.dsp.probe_audio_info(clip)["duration_sec"]
-        assert clip != src and 29.0 <= dur <= 30.5, (clip, dur)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-
-
 def test_mo_phong_video() -> None:
     """Đích "video" mở đúng cổng đang chạy; test không mở cửa sổ thật."""
     from starlette.requests import Request
@@ -322,17 +181,9 @@ def test_mo_phong_video() -> None:
 
 
 def main() -> None:
-    test_tu_khoa_khop_nguyen_cum()
-    test_doc_thu_khong_doi_thong_so()
-    test_dna_bool_chuoi()
-    test_profiles_hong_duoc_sao_luu()
-    test_chat_bao_loi_gemini()
     test_polish_batch_loi_khong_de_rac()
     test_tu_dien_viet_tat_luu_doc()
-    test_tu_dien_truyen_vao_tts()
     test_upload_video()
-    test_chat_gui_clip_gemini()
-    test_clip_gemini_dau_im_lang()
     test_mo_phong_video()
     print("ALL TESTS PASSED")
 

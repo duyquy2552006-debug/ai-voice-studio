@@ -1,7 +1,7 @@
 {
   "name": "ai-voice-studio-panel",
-  "displayName": "AI Voice Studio — Khung Chat & Đạo Diễn Giọng",
-  "description": "Khung Chat Đạo Diễn Giọng + Studio thiết kế giọng nói tiếng Việt 0đ (Gemini Pro, Claude Pro, Rubberband DSP, Colab T4) ngay trong VS Code.",
+  "displayName": "AI Voice Studio — Làm video bằng giọng của bạn",
+  "description": "Mở phòng video và trang làm đẹp giọng của AI Voice Studio ngay từ VS Code.",
   "publisher": "local-studio",
   "version": "3.0.0",
   "engines": {
@@ -11,8 +11,6 @@
     "Other"
   ],
   "activationEvents": [
-    "onView:aiVoiceStudio.chatView",
-    "onCommand:aiVoiceStudio.openStudio",
     "onStartupFinished"
   ],
   "main": "./extension.js",
@@ -29,16 +27,15 @@
     "views": {
       "ai-voice-studio": [
         {
-          "type": "webview",
-          "id": "aiVoiceStudio.chatView",
-          "name": "Khung Chat & Đạo Diễn Giọng"
+          "id": "aiVoiceStudio.homeView",
+          "name": "Bắt đầu"
         }
       ]
     },
     "commands": [
       {
         "command": "aiVoiceStudio.openStudio",
-        "title": "AI Voice Studio: Mở Bảng Studio 4 Tab",
+        "title": "AI Voice Studio: Làm Đẹp Giọng",
         "icon": "$(layout)"
       },
       {
@@ -48,39 +45,20 @@
       },
       {
         "command": "aiVoiceStudio.restartServer",
-        "title": "AI Voice Studio: Khởi Động Lại Máy Chủ DSP",
+        "title": "AI Voice Studio: Khởi Động Lại Máy Chủ",
         "icon": "$(refresh)"
       },
       {
         "command": "aiVoiceStudio.openGeminiApp",
-        "title": "AI Voice Studio: Mở Cửa Sổ Nhỏ Gemini Pro",
+        "title": "AI Voice Studio: Mở Cửa Sổ Nhỏ Gemini",
         "icon": "$(sparkle)"
       },
       {
         "command": "aiVoiceStudio.openClaudeApp",
-        "title": "AI Voice Studio: Mở Cửa Sổ Nhỏ Claude Pro",
+        "title": "AI Voice Studio: Mở Cửa Sổ Nhỏ Claude",
         "icon": "$(comment-discussion)"
       }
     ],
-    "menus": {
-      "view/title": [
-        {
-          "command": "aiVoiceStudio.openStudio",
-          "when": "view == aiVoiceStudio.chatView",
-          "group": "navigation"
-        },
-        {
-          "command": "aiVoiceStudio.openVideo",
-          "when": "view == aiVoiceStudio.chatView",
-          "group": "navigation"
-        },
-        {
-          "command": "aiVoiceStudio.restartServer",
-          "when": "view == aiVoiceStudio.chatView",
-          "group": "navigation"
-        }
-      ]
-    },
     "configuration": {
       "title": "AI Voice Studio",
       "properties": {
@@ -90,6 +68,12 @@
           "description": "Đường dẫn tùy chọn tới thư mục ai-voice-studio (để trống nếu muốn tự dò workspace hoặc đường dẫn mặc định)."
         }
       }
-    }
+    },
+    "viewsWelcome": [
+      {
+        "view": "aiVoiceStudio.homeView",
+        "contents": "[🎬 Mở phòng video](command:aiVoiceStudio.openVideo)\n[🎙️ Làm đẹp giọng](command:aiVoiceStudio.openStudio)\n[🔄 Khởi động lại máy chủ](command:aiVoiceStudio.restartServer)"
+      }
+    ]
   }
 }

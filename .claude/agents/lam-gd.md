@@ -20,7 +20,7 @@ Bạn làm đúng 1 GĐ của kế hoạch đã duyệt trong dự án AI Voice 
 
 ## Phạm vi
 - Chỉ chạm file người gọi cho phép. Cần file khác → làm phần còn lại, ghi vào báo cáo.
-- KHÔNG sửa `dsp.py`, `tests/test_loi_am_thanh.py` (lõi của Gemini); không đọc/nhắc `workspace_data/chat_config.json`; không chép API key ở đâu cả.
+- KHÔNG sửa `dsp.py`, `tests/test_dsp.py` (lõi của Gemini); không đọc/nhắc `workspace_data/chat_config.json`; không chép API key ở đâu cả.
 - KHÔNG push, không mở PR, không `git reset --hard`, `git clean`, `--no-verify`; không gọi `scripts/hoi_gemini.py` (người gọi giữ lượt).
 - File code mới ≤ 400 dòng.
 

@@ -11,7 +11,6 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 let serverProcess = null;
 let outputChannel = null;
 let studioPanel = null;
-let sidebarView = null;
 
 function log(msg) {
   if (!outputChannel) {
@@ -68,7 +67,7 @@ function findVenvPython(studioDir) {
     : path.join(studioDir, ".venv_unix", "bin", "python");
 
   if (fs.existsSync(venvPy)) {
-    const probe = spawnSync(venvPy, ["-c", "import fastapi, uvicorn, edge_tts, httpx"], {
+    const probe = spawnSync(venvPy, ["-c", "import fastapi, uvicorn, httpx"], {
       cwd: studioDir,
       windowsHide: true,
       timeout: 5000,
@@ -93,7 +92,7 @@ function findSystemPython() {
         ];
 
   for (const cand of candidates) {
-    const res = spawnSync(cand.cmd, [...cand.args, "-c", "import fastapi, uvicorn, edge_tts, httpx"], {
+    const res = spawnSync(cand.cmd, [...cand.args, "-c", "import fastapi, uvicorn, httpx"], {
       windowsHide: true,
       timeout: 5000,
     });
@@ -169,7 +168,7 @@ async function ensureServerRunning(forceRestart = false) {
     }
   }
 
-  return { ok: false, studioDir, reason: "Máy chủ DSP khởi động quá thời gian chờ." };
+  return { ok: false, studioDir, reason: "Máy chủ khởi động quá lâu." };
 }
 
 function downloadFromLocalhost(urlStr) {
@@ -191,12 +190,8 @@ function downloadFromLocalhost(urlStr) {
 async function handleWebviewMessage(msg) {
   if (!msg || msg.type !== "ags-vscode") return;
   try {
-    if (msg.action === "copy" && typeof msg.text === "string") {
-      await vscode.env.clipboard.writeText(msg.text);
-    } else if (msg.action === "openExternal" && typeof msg.url === "string") {
+    if (msg.action === "openExternal" && typeof msg.url === "string") {
       await vscode.env.openExternal(vscode.Uri.parse(msg.url));
-    } else if (msg.action === "openStudio") {
-      await vscode.commands.executeCommand("aiVoiceStudio.openStudio");
     } else if (msg.action === "downloadUrl" && typeof msg.url === "string") {
       const targetUri = await vscode.window.showSaveDialog({
         defaultUri: vscode.Uri.file(msg.filename || "voice_output.wav"),
@@ -204,13 +199,6 @@ async function handleWebviewMessage(msg) {
       if (!targetUri) return;
       const buf = await downloadFromLocalhost(msg.url);
       await vscode.workspace.fs.writeFile(targetUri, buf);
-      vscode.window.showInformationMessage(`Đã lưu file: ${path.basename(targetUri.fsPath)}`);
-    } else if (msg.action === "saveTextFile" && typeof msg.content === "string") {
-      const targetUri = await vscode.window.showSaveDialog({
-        defaultUri: vscode.Uri.file(msg.filename || "export.json"),
-      });
-      if (!targetUri) return;
-      await vscode.workspace.fs.writeFile(targetUri, Buffer.from(msg.content, "utf8"));
       vscode.window.showInformationMessage(`Đã lưu file: ${path.basename(targetUri.fsPath)}`);
     }
   } catch (err) {
@@ -230,7 +218,7 @@ function buildIframeHtml(targetUrl) {
   </style>
 </head>
 <body>
-  <iframe id="studioFrame" src="${targetUrl}" allow="clipboard-read; clipboard-write; autoplay"></iframe>
+  <iframe id="studioFrame" src="${targetUrl}" allow="autoplay"></iframe>
   <script>
     const vscode = acquireVsCodeApi();
     window.addEventListener("message", (event) => {
@@ -268,10 +256,10 @@ function buildFallbackErrorHtml(reason) {
 </html>`;
 }
 
-async function renderWebview(webview, querySuffix) {
+async function renderWebview(webview) {
   const status = await ensureServerRunning(false);
   if (status.ok) {
-    webview.html = buildIframeHtml(`${BASE_URL}/${querySuffix}&t=${Date.now()}`);
+    webview.html = buildIframeHtml(`${BASE_URL}/?vscode=1&t=${Date.now()}`);
   } else {
     webview.html = buildFallbackErrorHtml(status.reason || "Chưa kết nối được 127.0.0.1:8765");
   }
@@ -296,24 +284,11 @@ function triggerProPopout(target) {
 }
 
 function activate(context) {
-  const provider = {
-    async resolveWebviewView(webviewView) {
-      sidebarView = webviewView;
-      webviewView.webview.options = { enableScripts: true };
-      webviewView.webview.onDidReceiveMessage(async (msg) => {
-        if (msg && msg.action === "retry") {
-          await renderWebview(webviewView.webview, "?view=chat&vscode=1");
-        } else {
-          await handleWebviewMessage(msg);
-        }
-      });
-      await renderWebview(webviewView.webview, "?view=chat&vscode=1");
-    },
-  };
-
+  // Thanh bên chỉ có các nút (viewsWelcome trong package.json), nên danh sách luôn rỗng.
   context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider("aiVoiceStudio.chatView", provider, {
-      webviewOptions: { retainContextWhenHidden: true },
+    vscode.window.registerTreeDataProvider("aiVoiceStudio.homeView", {
+      getTreeItem: (item) => item,
+      getChildren: () => [],
     })
   );
 
@@ -325,7 +300,7 @@ function activate(context) {
       }
       studioPanel = vscode.window.createWebviewPanel(
         "aiVoiceStudioPanel",
-        "AI Voice Studio (4 Tab)",
+        "Làm đẹp giọng",
         vscode.ViewColumn.One,
         { enableScripts: true, retainContextWhenHidden: true }
       );
@@ -334,12 +309,12 @@ function activate(context) {
       });
       studioPanel.webview.onDidReceiveMessage(async (msg) => {
         if (msg && msg.action === "retry") {
-          await renderWebview(studioPanel.webview, "?vscode=1");
+          await renderWebview(studioPanel.webview);
         } else {
           await handleWebviewMessage(msg);
         }
       });
-      await renderWebview(studioPanel.webview, "?vscode=1");
+      await renderWebview(studioPanel.webview);
     })
   );
 
@@ -347,9 +322,8 @@ function activate(context) {
     vscode.commands.registerCommand("aiVoiceStudio.restartServer", async () => {
       const status = await ensureServerRunning(true);
       if (status.ok) {
-        vscode.window.showInformationMessage("AI Voice Studio: Đã khởi động lại máy chủ DSP!");
-        if (sidebarView) await renderWebview(sidebarView.webview, "?view=chat&vscode=1");
-        if (studioPanel) await renderWebview(studioPanel.webview, "?vscode=1");
+        vscode.window.showInformationMessage("AI Voice Studio: Đã khởi động lại máy chủ.");
+        if (studioPanel) await renderWebview(studioPanel.webview);
       } else {
         vscode.window.showErrorMessage(status.reason || "Không khởi động lại được máy chủ.");
       }

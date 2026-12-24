@@ -41,7 +41,7 @@ def build_vsix() -> Path:
     <Identity Language="en-US" Id="{name}" Version="{version}" Publisher="{publisher}" />
     <DisplayName>{display_name}</DisplayName>
     <Description xml:space="preserve">{description}</Description>
-    <Tags>voice,tts,chat,ai-voice-studio</Tags>
+    <Tags>voice,video,ai-voice-studio</Tags>
     <Categories>Other</Categories>
     <Properties>
       <Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.85.0" />

@@ -68,7 +68,7 @@ def set_voice_config(req: VoiceConfigRequest) -> dict[str, bool]:
     if voice and not VOICE_RE.fullmatch(voice):
         raise HTTPException(status_code=400, detail="Mã giọng phải bắt đầu bằng voice_ hoặc voicekey_ và không có khoảng trắng.")
     busy = "File cấu hình đang bị chương trình khác giữ. Đợi vài giây rồi lưu lại."
-    with _CHAT_CONFIG_LOCK:  # dùng chung file với khung chat: không được ghi đè ô của nhau
+    with _CHAT_CONFIG_LOCK:  # đọc rồi ghi lại cả file: hai lần lưu không được chen nhau
         try:
             cfg = _load_chat_config(strict=True)
             if key is not None:
@@ -200,7 +200,7 @@ async def _speak(project_id: str, text: str, api_key: str, voice_id: str) -> dic
 async def read_scenes(project_id: str, req: ReadRequest) -> dict[str, Any]:
     motion_store.load_project(project_id)
     cfg = _load_chat_config()
-    api_key, voice_id = cfg["gemini_paid_key"], cfg["my_voice_id"]  # không bao giờ mượn key ⚙️
+    api_key, voice_id = cfg["gemini_paid_key"], cfg["my_voice_id"]  # không bao giờ mượn key miễn phí của khung chat cũ
     if not api_key:
         raise HTTPException(status_code=400, detail="Chưa có key trả phí. Mở ô cài giọng của tôi để dán key.")
     if not VOICE_RE.fullmatch(voice_id):

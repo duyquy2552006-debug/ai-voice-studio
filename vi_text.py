@@ -65,9 +65,6 @@ INLINE_TAG_PATTERN = re.compile(
     re.IGNORECASE | re.ASCII,
 )
 
-# Tags that mark a breathing pause become punctuation so edge-tts/F5 still pause naturally.
-_PAUSE_SHORT_RE = re.compile(r"<\s*(?:short pause|pause|heavy breath|breath|exhales?)\s*>", re.IGNORECASE)
-_PAUSE_LONG_RE = re.compile(r"<\s*long pause\s*>", re.IGNORECASE)
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?;…])\s+")
 
 
@@ -150,46 +147,6 @@ def split_vietnamese_chunks(text: str, max_chars: int = 240, pack_paragraphs: bo
     if buf:
         packed.append(buf)
     return packed
-
-
-def _strip_tags_with_pauses(text: str, long_pause: str) -> str:
-    """Replace inline tags with pauses and drop redundant pauses around line starts or punctuation."""
-    out = _PAUSE_LONG_RE.sub("\x00LP\x00", text)
-    out = _PAUSE_SHORT_RE.sub("\x00SP\x00", out)
-    out = INLINE_TAG_PATTERN.sub(" ", out)
-    out = re.sub(r"(?:\x00(?:SP|LP)\x00[ \t]*)*\x00LP\x00(?:[ \t]*\x00(?:SP|LP)\x00)*", "\x00LP\x00", out)
-    out = re.sub(r"\x00SP\x00(?:[ \t]*\x00SP\x00)+", "\x00SP\x00", out)
-    out = re.sub(r"(?m)^[ \t]*\x00SP\x00[ \t]*", "", out)
-    out = re.sub(r"([.!?…,;:])[ \t]*\x00SP\x00", r"\1 ", out)
-    out = re.sub(r"\x00SP\x00(?=[ \t]*[.!?…,;:])", "", out)
-    out = re.sub(r"(?m)^[ \t]*\x00LP\x00[ \t]*", "", out)
-    out = re.sub(r"([.!?…;:])[ \t]*\x00LP\x00", r"\1 ", out)
-    out = re.sub(r",[ \t]*\x00LP\x00", "\x00LP\x00", out)
-    out = re.sub(r"\x00LP\x00[ \t]*,", "\x00LP\x00", out)
-    out = re.sub(r"\x00LP\x00(?=[ \t]*[.!?…;:])", "", out)
-    out = out.replace("\x00LP\x00", long_pause).replace("\x00SP\x00", ", ")
-    out = re.sub(r"[ \t]+([,.;!?…])", r"\1", out)
-    out = re.sub(r"(?:,\s*){2,}", ", ", out)
-    return out
-
-
-def prepare_text_for_edge_tts(text: str) -> str:
-    """Convert Gemini 3.8 inline tags into natural Vietnamese punctuation pauses for edge-tts."""
-    if not text:
-        return ""
-    out = _strip_tags_with_pauses(text, long_pause="... ")
-    out = re.sub(r"[ \t]{2,}", " ", out)
-    out = re.sub(r"[ \t]+\n", "\n", out)
-    out = re.sub(r"\n{3,}", "\n\n", out)
-    return out.strip()
-
-
-def prepare_chunks_for_f5_vivoice(text: str, max_chars: int = 200) -> list[str]:
-    """Normalize text to lowercase with punctuation preserved and split for F5-TTS ViVoice."""
-    if not text:
-        return []
-    out = _strip_tags_with_pauses(text, long_pause=". ").lower()
-    return split_vietnamese_chunks(out, max_chars=max_chars)
 
 
 DEFAULT_VI_ABBREVIATIONS: dict[str, str] = {

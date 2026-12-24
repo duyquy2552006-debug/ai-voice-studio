@@ -9,7 +9,7 @@ Ràng buộc:    <vd: không thêm thư viện, giữ -16 LUFS>
 ```
 Ví dụ:
 ```
-Mục tiêu:  thêm nút "Tải tất cả" ở Tab Polish để tải mọi file đã xử lý thành 1 zip
+Mục tiêu:  thêm nút "Tải tất cả" ở trang Làm đẹp giọng để tải mọi file đã xử lý thành 1 zip
 Khu vực:   static/app.js, static/index.html, routes/polish.py (/api/polish-batch)
 Xong khi:  bấm nút ra file .zip đủ file; /kiem-tra và /verify đạt
 Ràng buộc: không thêm thư viện Python mới
@@ -96,7 +96,7 @@ Trong [docs/plans/](plans/), bảng tổng hợp ở [docs/plans/README.md](plan
 ```
 gh repo clone duyquy2552006-debug/ai-voice-studio
 cd ai-voice-studio
-chay_voice_studio.bat            (tự dựng .venv, mở phòng video; phòng giọng ở nút góc trên)
+chay_voice_studio.bat            (tự dựng .venv, mở phòng video; trang làm đẹp giọng ở nút góc trên)
 dong_goi_usb_ffmpeg.bat          (nếu máy chưa có FFmpeg)
 ```
-Sau đó nhập lại API key Gemini trong ⚙️ Khung Chat. Key không đồng bộ qua Git, và đó là chủ ý.
+Muốn máy đọc bằng giọng của bạn: nhập lại key trả phí và mã giọng ở «⚙ Cài giọng» trong phòng video. Key không đồng bộ qua Git, và đó là chủ ý.

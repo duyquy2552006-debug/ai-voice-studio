@@ -19,4 +19,4 @@ Mỗi mục ghi: tên · GĐ/ngày · thước đo (⭐ Hình/Giọng) · cách 
 
 ## C. Thử khi dùng thật
 - [ ] **Nhờ AI viết kịch bản** · GĐ7, 24/12 · số phút. Mở «✨ Nhờ AI viết kịch bản» → dán bài thô → «Chép prompt» → dán vào Gemini/Claude → chép khối mã trả lời, dán lại → «Đưa vào kịch bản». Báo: AI có viết đúng cú pháp không, lời đọc có tự nhiên không, phải sửa mấy chỗ.
-- [ ] **App v3.0** · GĐ5, 24/12. Mở `chay_voice_studio.bat` → vào thẳng phòng video; nút «🎙️ Phòng giọng» / «🎬 Phòng video» qua lại. Muốn dùng trong VS Code: cài lại extension bằng `cai_extension_vscode.bat`, chạy lệnh «Mở Phòng Video». Sau 1–2 tuần: báo có còn dùng 4 tab giọng AI không, để giữ hay bỏ.
+- [ ] **App v3.0, bản gọn** · 24/12. Mở `chay_voice_studio.bat` → vào thẳng phòng video → nút «🎙️ Làm đẹp giọng» → thả 1 file giọng → «✨ Làm đẹp và nghe thử». Dùng trong VS Code: cài lại bằng `cai_extension_vscode.bat`, thanh bên có 3 nút. Báo: có thiếu gì từng dùng ở 4 thẻ giọng AI cũ không.

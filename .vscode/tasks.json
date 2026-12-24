@@ -16,7 +16,7 @@
       "problemMatcher": []
     },
     {
-      "label": "🧩 Cài / Cập nhật Khung Chat vào VS Code",
+      "label": "🧩 Cài / Cập nhật tiện ích vào VS Code",
       "type": "shell",
       "windows": {
         "command": "${workspaceFolder}\\cai_extension_vscode.bat"

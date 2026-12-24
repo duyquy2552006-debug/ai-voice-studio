@@ -18,7 +18,7 @@
 
   function format(map) { return Object.keys(map || {}).map((k) => k + " = " + map[k]).join("\n"); }
 
-  // Ghi phần vừa sửa (từ base thành mine) lên bản đang có trên máy chủ: từ thêm ở phòng giọng hay cửa sổ khác không mất.
+  // Ghi phần vừa sửa (từ base thành mine) lên bản đang có trên máy chủ: từ thêm ở cửa sổ khác không mất.
   function merge(base, mine, server) {
     const out = Object.assign(Object.create(null), server);
     Object.keys(base).forEach((k) => { if (!(k in mine)) delete out[k]; });

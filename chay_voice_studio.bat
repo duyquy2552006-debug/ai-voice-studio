@@ -71,7 +71,7 @@ if not exist "%VENV_PY%" (
     )
 )
 
-"%VENV_PY%" -c "import fastapi, uvicorn, edge_tts, httpx" >nul 2>&1
+"%VENV_PY%" -c "import fastapi, uvicorn, httpx" >nul 2>&1
 if errorlevel 1 (
     echo [AI Voice Studio] Dang cai dat cac thu vien can thiet...
     "%VENV_PY%" -m pip install --upgrade pip >nul 2>&1

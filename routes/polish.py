@@ -1,8 +1,7 @@
-"""Sample upload/analysis, polishing (single + batch), mastering and Colab export."""
+"""Làm đẹp file giọng thu: nạp file (âm thanh hoặc video), xử lý 1 file, xử lý nhiều file."""
 
 from __future__ import annotations
 
-import shutil
 import urllib.parse
 import uuid
 import zipfile
@@ -13,7 +12,6 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-import colab_gen
 import dsp
 
 from routes import video_input
@@ -28,38 +26,6 @@ class PolishRequest(BaseModel):
 class PolishBatchRequest(BaseModel):
     file_ids: list[str]
     dsp: dict[str, Any] = Field(default_factory=dict)
-
-
-class MasterItem(BaseModel):
-    file_id: str
-    start_sec: float | None = None
-    end_sec: float | None = None
-
-
-class MasterSamplesRequest(BaseModel):
-    items: list[MasterItem]
-    trim_silence: bool = True
-    denoise: bool = True
-    normalize_lufs: bool = True
-    voice_name: str = "Giong_Doc_Ban"
-    script: str = ""
-    blend_notes: str = ""
-    ref_text: str = ""
-
-
-class ExportColabRequest(BaseModel):
-    voice_name: str = "Giong_Doc_Ban"
-    script: str = ""
-    blend_notes: str = ""
-    ref_text: str = ""
-
-
-class PromoteOutputRequest(BaseModel):
-    filename: str
-
-
-class AnalyzeSampleRequest(BaseModel):
-    file_id: str
 
 
 router = APIRouter()
@@ -88,38 +54,6 @@ async def upload_audio(request: Request) -> dict[str, Any]:
         "audio_url": f"/media/uploads/{urllib.parse.quote(file_id)}",
         "from_video": from_video,
         **info,
-    }
-
-
-@router.post("/api/analyze-sample")
-def analyze_sample(req: AnalyzeSampleRequest) -> dict[str, Any]:
-    src = UPLOADS_DIR / Path(req.file_id).name
-    if not src.exists():
-        raise HTTPException(status_code=404, detail="Không tìm thấy file mẫu đã tải lên.")
-    try:
-        return dsp.analyze_voice_sample(src)
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Lỗi phân tích âm học: {exc}") from exc
-
-
-@router.post("/api/promote-output")
-def promote_output(req: PromoteOutputRequest) -> dict[str, Any]:
-    safe_name = Path(req.filename).name
-    src = OUTPUTS_DIR / safe_name
-    if not src.exists():
-        raise HTTPException(status_code=404, detail="Không tìm thấy file thành phẩm để chuyển tiếp.")
-    file_id = f"{uuid.uuid4().hex[:8]}_{_safe_filename(safe_name)}"
-    dest = UPLOADS_DIR / file_id
-    shutil.copy2(src, dest)
-    try:
-        analysis = dsp.analyze_voice_sample(dest)
-    except Exception:
-        analysis = dsp.probe_audio_info(dest)
-    return {
-        "file_id": file_id,
-        "filename": safe_name,
-        "audio_url": f"/media/uploads/{urllib.parse.quote(file_id)}",
-        **analysis,
     }
 
 
@@ -202,78 +136,4 @@ def polish_batch(req: PolishBatchRequest) -> dict[str, Any]:
         "items": items_out,
         "zip_url": f"/media/outputs/{zip_name}",
         "zip_filename": "AI_Voice_Studio_Batch_DocBan.zip",
-    }
-
-
-@router.post("/api/master-samples")
-def master_samples(req: MasterSamplesRequest) -> dict[str, Any]:
-    if not req.items:
-        raise HTTPException(status_code=400, detail="Hãy nạp ít nhất 1 file mẫu.")
-
-    resolved_items: list[dict[str, Any]] = []
-    for item in req.items:
-        p = UPLOADS_DIR / Path(item.file_id).name
-        if not p.exists():
-            raise HTTPException(status_code=404, detail=f"Không tìm thấy mẫu: {item.file_id}")
-        resolved_items.append(
-            {
-                "file_path": str(p),
-                "start_sec": item.start_sec,
-                "end_sec": item.end_sec,
-            }
-        )
-
-    master_name = f"Master_Voice_Reference_24k_{uuid.uuid4().hex[:6]}.wav"
-    master_path = OUTPUTS_DIR / master_name
-    try:
-        res = dsp.master_multi_samples(
-            resolved_items,
-            master_path,
-            trim_silence=req.trim_silence,
-            denoise=req.denoise,
-            normalize_lufs=req.normalize_lufs,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Lỗi xử lý gộp mẫu: {exc}") from exc
-
-    nb_name = f"AI_Voice_Clone_Colab_T4_{uuid.uuid4().hex[:6]}.ipynb"
-    nb_path = OUTPUTS_DIR / nb_name
-    nb_path.write_text(
-        colab_gen.build_colab_notebook(
-            voice_name=req.voice_name,
-            sample_script=req.script,
-            blend_notes=req.blend_notes,
-            ref_text=req.ref_text,
-        ),
-        encoding="utf-8",
-    )
-
-    return {
-        "master_wav_url": f"/media/outputs/{master_name}",
-        "master_filename": "Master_Voice_Reference_24k.wav",
-        "duration_sec": res["duration_sec"],
-        "segment_count": res["segment_count"],
-        "colab_url": f"/media/outputs/{nb_name}",
-        "colab_filename": "AI_Voice_Clone_Colab_T4.ipynb",
-    }
-
-
-@router.post("/api/export-colab")
-def export_colab(req: ExportColabRequest) -> dict[str, Any]:
-    nb_name = f"AI_Voice_Clone_Colab_T4_{uuid.uuid4().hex[:6]}.ipynb"
-    nb_path = OUTPUTS_DIR / nb_name
-    nb_path.write_text(
-        colab_gen.build_colab_notebook(
-            voice_name=req.voice_name,
-            sample_script=req.script,
-            blend_notes=req.blend_notes,
-            ref_text=req.ref_text,
-        ),
-        encoding="utf-8",
-    )
-    return {
-        "colab_url": f"/media/outputs/{nb_name}",
-        "colab_filename": "AI_Voice_Clone_Colab_T4.ipynb",
     }

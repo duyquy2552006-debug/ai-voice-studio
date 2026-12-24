@@ -1,4 +1,4 @@
-"""Nhận file tải lên (trần dung lượng); video → wav, cắt clip ngắn gửi Gemini. Chỉ gọi lõi, không sửa lõi."""
+"""Nhận file tải lên (trần dung lượng); video → wav. Chỉ gọi lõi, không sửa lõi."""
 
 from __future__ import annotations
 
@@ -11,8 +11,7 @@ import dsp
 
 VIDEO_EXTS = (".mp4", ".mov", ".webm", ".mkv", ".m4v", ".avi")
 MAX_UPLOAD_BYTES = 500 * 1024 * 1024  # chung cho âm thanh và video
-MAX_VIDEO_SEC = 600.0  # chỉ lấy 10 phút đầu: đủ chọn đoạn mẫu, không phình ổ đĩa
-GEMINI_CLIP_SEC = 30.0  # Gemini nghe inline: clip ngắn, luôn dưới giới hạn ~20 MB
+MAX_VIDEO_SEC = 600.0  # chỉ lấy 10 phút đầu: không phình ổ đĩa
 
 
 def is_video(filename: str) -> bool:
@@ -20,7 +19,7 @@ def is_video(filename: str) -> bool:
 
 
 def video_to_wav(src: Path, dest: Path) -> None:
-    """Tách tiếng 10 phút đầu ra wav mono 24 kHz, giữ nguyên (không khử ồn/cắt lặng/loudnorm) để Tab gộp mẫu tự xử lý."""
+    """Tách tiếng 10 phút đầu ra wav mono 24 kHz, giữ nguyên (không khử ồn/cắt lặng/loudnorm) để bước làm đẹp tự xử lý."""
     try:
         dsp.master_multi_samples(
             [{"file_path": str(src), "start_sec": 0.0, "end_sec": MAX_VIDEO_SEC}],
@@ -31,22 +30,6 @@ def video_to_wav(src: Path, dest: Path) -> None:
         )
     except (RuntimeError, ValueError) as exc:
         raise ValueError(f"Không lấy được tiếng từ video (video không có tiếng hoặc file hỏng): {str(exc)[:240]}") from exc
-
-
-def gemini_clip(src: Path, tmp_dir: Path) -> Path:
-    """File dài hơn 30 s → clip 30 s đầu đã khử ồn + cắt lặng trong tmp_dir; ngắn hơn → trả nguyên src.
-
-    30 s đầu im lặng (vd video mở bằng màn tiêu đề) → cắt lặng ra rỗng → lấy lại 30 s đầu nguyên bản, Gemini vẫn được nghe.
-    """
-    if dsp.probe_audio_info(src)["duration_sec"] <= GEMINI_CLIP_SEC:
-        return src
-    clip = tmp_dir / "gemini_clip.wav"
-    part = [{"file_path": str(src), "start_sec": 0.0, "end_sec": GEMINI_CLIP_SEC}]
-    try:
-        dsp.master_multi_samples(part, clip, trim_silence=True, denoise=True, normalize_lufs=False)
-    except ValueError:
-        dsp.master_multi_samples(part, clip, trim_silence=False, denoise=False, normalize_lufs=False)
-    return clip
 
 
 async def save_body(request: Request, dest: Path, label: str) -> None:
