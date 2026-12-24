@@ -7,6 +7,7 @@ Nhánh: feat/doc-bang-giong-cua-toi · PR: · Tạo: 2026-12-24 · Cập nhật:
 - 2026-12-24 (chiều): tra tài liệu Google → giữ cách làm đã duyệt, bỏ bước bạn phải thử tay trước · Bước tiếp: gọi 2 agent `lam-gd` làm GĐ1 + GĐ2 cùng lúc. Không mở file mã giọng, không đọc key. Nói với người dùng bằng tên việc, không dùng mã.
 - 2026-12-24 (tối): máy chủ + trang xong, đã ghép; `KIEM_TRA: DAT`, `SMOKE_OK`; agent `soat-loi` ra 6 lỗi, đã sửa hết kèm test (1 lần bấm nhiều nhất 1 lượt gọi: gọi thẳng `_synthesize_gemini_chunks(max_retries=0)`; quá dài → 413, trang tự chẻ đôi lô; tiếng đã mua mà FFmpeg hỏng thì giữ lại) · Bước tiếp: người dùng dán key + mã vào «⚙ Cài giọng» → đọc 1 câu ngắn cho người dùng nghe → `pr.py mo --van-lam`.
 - 2026-12-24 (14:40): chủ dự án cho phép script chép key + mã từ app ghép video (không in ra); đọc thử 1 câu chạy được. Đổi câu dặn «miền Trung» sang câu của app ghép video (không dặn vùng miền), không cần sửa lõi · Bước tiếp: người dùng nghe so 2 bản → bài mẫu 56 giây → `pr.py mo --van-lam`.
+- 2026-12-24 (14:45): chủ dự án nghe, chốt giọng («ok»). Bài mẫu 7 cảnh/38 giây qua trang thật: 2 lượt gọi, 9,4 giây, 0 nhịp chưa chắc, mốc cảnh giữa bài sớm hơn tiếng 0,10–0,15 giây (đo trên sóng âm; đệm cố ý). Tổng ước tính ≈ 170đ · Bước tiếp: PR → `/code-review` → merge.
 
 ## Bối cảnh
 Bạn muốn máy đọc bằng key như app ghép video, và **chỉ dùng giọng của chính bạn** cho hợp chính sách. Thước đo: số phút/video, cho video kiến thức 16:9 và 9:16.
@@ -37,7 +38,7 @@ Hẹn trước: `POST /api/motion/projects/{id}/read` `{scenes: [[lời từng n
 - [x] GĐ1: lỗi chỉ trả câu chung + mã HTTP, không chép chữ của Google; `scan_secrets.py` bắt thêm mã giọng.
 - [x] GĐ2: chia lô cảnh liền nhau ≤ 320 ký tự (cảnh dài đứng riêng; quá 750 thì báo bấm «✂ Tự chia cảnh»); nút «🔊» có lớp riêng, sửa `smoke_edge.py:70` chọn nút thu theo lớp thay vì theo số thứ tự; xong lô nào lưu lô đó. Có tiếng rồi mà bước sau hỏng → thử lại bằng tiếng đã mua, không gọi Google lần nữa. Không ghi tốc độ của máy vào tốc độ đọc của bạn (`keepRate`).
 - [x] GĐ2: giá ước tính ngay trên nút, bảng giá 1 chỗ có ngày đổi giá; chưa cài thì mở ô cài; đang đọc mà đóng trang thì hỏi. Hoàn tác chỉ bỏ được lô cuối.
-- [ ] GĐ3: người dùng dán key + mã vào ô cài mới → đọc 1 câu ngắn (~20đ) cho người dùng nghe; không giống vì câu dặn vùng miền → giao Gemini thêm lựa chọn «không dặn» trong lõi. Đúng giọng mới đọc bài mẫu 56 giây (tổng tối đa 3 lượt ≈ 700đ), đạt khi mốc cảnh lệch ≤ 0,2 giây và 0 nhịp chưa chắc; gửi bạn nghe; ghi `DECISIONS.md` (phòng video chỉ dùng giọng của bạn, trả phí khi bấm nút), `PRODUCT.md`, `BUOI_THU.md`.
+- [x] GĐ3: người dùng dán key + mã vào ô cài mới → đọc 1 câu ngắn (~20đ) cho người dùng nghe; không giống vì câu dặn vùng miền → giao Gemini thêm lựa chọn «không dặn» trong lõi. Đúng giọng mới đọc bài mẫu 56 giây (tổng tối đa 3 lượt ≈ 700đ), đạt khi mốc cảnh lệch ≤ 0,2 giây và 0 nhịp chưa chắc; gửi bạn nghe; ghi `DECISIONS.md` (phòng video chỉ dùng giọng của bạn, trả phí khi bấm nút), `PRODUCT.md`, `BUOI_THU.md`.
 
 ## Kiểm tra
 - `/kiem-tra` → `KIEM_TRA: DAT`; `smoke_studio.py --edge` → `SMOKE_OK` (chưa cài thì nút mở ô cài, không gọi Google).
