@@ -32,7 +32,7 @@ Bạn yêu cầu ─► Claude phân loại
 Ngữ cảnh đã lớn thì Claude sẽ dừng ở 2 mốc và đề xuất `/clear` (xem mục 5).
 Quy tắc chi tiết (kế hoạch, nhánh, commit, merge) nằm trong [AGENTS.md](../AGENTS.md). Claude đọc file đó mỗi phiên.
 
-**Việc lõi âm thanh** (`dsp.py`, `tts_engine.py`, `vi_text.py`) → mở **Antigravity (Gemini)**, không giao Claude. Gemini *chỉ* sửa code âm thanh. Tài liệu, lộ trình, giải xung đột, review và merge đều do Claude làm. Xem việc của ai ở cột "Người làm" trong [docs/plans/README.md](plans/README.md). Gemini push xong → nói với Claude *"review PR #N"*. Không chạy hai bên cùng lúc.
+**Việc lọc ồn, độ to** (`dsp.py`) → mở **Antigravity (Gemini)**, không giao Claude. Đọc sai chữ, lỗi gọi Google (`vi_text.py`, `tts_engine.py`) → giao Claude. Gemini *chỉ* sửa `dsp.py` và test của nó. Tài liệu, lộ trình, giải xung đột, review và merge đều do Claude làm. Xem việc của ai ở cột "Người làm" trong [docs/plans/README.md](plans/README.md). Gemini push xong → nói với Claude *"review PR #N"*. Không chạy hai bên cùng lúc.
 
 **Tự động, bạn không cần nhớ:**
 - **Đầu phiên:** Claude tự thấy nhánh hiện tại, kế hoạch đang làm và "Bước tiếp" (hook SessionStart).
