@@ -170,7 +170,7 @@ MONG_DOI: dict[str, Any] = {
     "khong_nham_dau": "- a\ntiến độ tiên tiến, tiền đề, {đồng hồ cát} đồng hồ cát chảy",
     "chen_the": ["mua {tiền} ^sách hay", "mua {tiền} ^sách", "mua {tiền} ^sách", "mua sách {tiền}^", "- {tiền} ^ý", "- {tiền}^", "{tiền}^",
                  "[số] {tiền} ^75% | a", "**{tiền} ^Chốt**", "a {não} {tiền} ^bc", "a {tiền} ^{não} b", "x\n{tiền}^\ny"],
-    "chen_the_hiem": ["đạt {tiền} {khoanh tròn}, rồi", "cỡ {tiền} {khoanh tròn}75%", "[hình] bóng đèn | {tiền} Ý", "[hình] bóng đèn | {tiền}", "[ảnh] a.png | {tiền} một",
+    "chen_the_hiem": ["đạt {tiền} {khoanh tròn}, rồi", "cỡ {tiền} {khoanh tròn}75%", "[hình] bóng đèn | {tiền} Ý", "[hình] bóng đèn | {tiền} bóng đèn", "[ảnh] a.png | {tiền} một",
                       "[dòng thời gian]\n- {tiền} 1760 | Máy\n- 1870 | Điện", None, None, "a\n```\nb\n```\nc {tiền} d", "{tiền}\n- a", None],
     "chen_mau_hiem": ["bullets3 compare2", "stat1 bullets2 compare2 stat1", "compare2 bullets3", "timeline1 bullets3", "bullets2 compare2", "bullets4", "quote1", "cycle4", "bullets2 stat1"],
     "chen_mau": "- a\nlời\n[dòng thời gian]\n- 1 | b\n- 2 | c\n[số] 1\nlời\n\n**d**", "mau_canh_dung": [], "ghi": ["abXc", 3], "ghi_giu_ctrl_z": [[True, "delete"], [True, "insertText"]],
