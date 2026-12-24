@@ -193,6 +193,8 @@ def _load_chat_config(strict: bool = False) -> dict[str, Any]:
         "gemini_api_key": "",
         "model": "gemini-4-hydrogen",
         "tts_model": "gemini-3.8-flash-tts",
+        "gemini_paid_key": "",  # key trả phí + mã giọng: chỉ routes/motion_read.py dùng, khung chat không đụng
+        "my_voice_id": "",
     }
     with _CHAT_CONFIG_LOCK:
         try:

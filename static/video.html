@@ -47,7 +47,7 @@
     .mo-done p { overflow-wrap: anywhere; }
     #moProgress { flex: 1 1 auto; min-width: 0; }
     #moVoiceBar { flex-wrap: wrap; }
-    .mo-scene-voice { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--text-muted); }
+    .mo-scene-voice { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--text-muted); }
     .mo-scene-voice.warn { color: var(--warning); }
     .mo-scene-voice span { flex: 1 1 auto; }
     .mo-check { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -74,6 +74,9 @@
     .mo-kho-o span { max-width: 100%; }
     .mo-kho-o[hidden], .mo-kho-nhom[hidden] { display: none; }
     .mo-nut { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+    #moGiong { width: min(520px, 94vw); padding: 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--text); }
+    #moGiong::backdrop { background: rgba(0, 0, 0, 0.55); }
+    #moGiong h2 { margin: 0; font-size: 16px; }
     #moTlHead { position: absolute; top: 0; left: 0; width: 2px; height: 100%; background: var(--danger); pointer-events: none; }
     @media (max-width: 900px) { .mo-grid { grid-template-columns: minmax(0, 1fr); } #moScript { min-height: 40vh; } }
   </style>
@@ -85,7 +88,7 @@
         <div class="brand-icon">🎬</div>
         <div>
           <h1>Video kiến thức</h1>
-          <p>Gõ kịch bản, xem ngay hình chuyển động, tự đọc giọng của bạn</p>
+          <p>Gõ kịch bản, xem ngay hình chuyển động, đọc bằng giọng của bạn</p>
         </div>
       </div>
       <div class="topbar-actions">
@@ -174,6 +177,8 @@
         <div id="moVoiceBar" class="mo-player">
           <button id="moRecord" class="btn btn-sm" type="button">🎙 Thu giọng cả video</button>
           <button id="moImport" class="btn btn-sm" type="button">Nạp file đã thu</button>
+          <button id="moDocHet" class="btn btn-sm" type="button">🔊 Đọc bằng giọng của tôi</button>
+          <button id="moGiongOpen" class="btn btn-sm" type="button" title="Key trả phí và mã giọng để máy đọc bằng giọng của bạn">⚙ Cài giọng</button>
           <button id="moExport" class="btn btn-primary btn-sm" type="button">🎬 Xuất MP4</button>
           <button id="moUndo" class="btn btn-sm" type="button" hidden></button>
           <button id="moRetry" class="btn btn-sm" type="button" hidden>Gửi lại bản thu vừa rồi</button>
@@ -213,6 +218,20 @@
       <div id="moKhoList"></div>
     </div>
   </dialog>
+  <dialog id="moGiong" aria-label="Cài giọng">
+    <h2>⚙ Cài giọng của bạn</h2>
+    <label class="mo-ai">Key Gemini trả phí
+      <input id="moGiongKey" type="password" autocomplete="off" placeholder="Để trống: giữ nguyên" /></label>
+    <p class="mo-say">Key này tính tiền thật, và chỉ dùng khi bạn bấm 🔊.</p>
+    <label class="mo-ai">Mã giọng
+      <input id="moGiongMa" type="password" autocomplete="off" placeholder="Để trống: giữ nguyên" /></label>
+    <p class="mo-say">Mã giọng là giọng của chính bạn.</p>
+    <p id="moGiongNote" role="status"></p>
+    <div class="mo-nut">
+      <button id="moGiongSave" class="btn btn-primary btn-sm" type="button">Lưu</button>
+      <button id="moGiongClose" class="btn btn-sm" type="button">Đóng</button>
+    </div>
+  </dialog>
   <script src="motion/mo_core.js"></script>
   <script src="motion/mo_types.js"></script>
   <script src="motion/mo_lib.js"></script>
@@ -241,6 +260,7 @@
   <script src="motion/mo_split.js"></script>
   <script src="motion/mo_project.js"></script>
   <script src="motion/mo_take.js"></script>
+  <script src="motion/mo_giong.js"></script>
   <script src="motion/mo_page.js"></script>
 </body>
 </html>

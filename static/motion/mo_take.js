@@ -1,4 +1,4 @@
-/* MotionTake — thu giọng của trang video: thu, nạp file, gửi máy chủ làm sạch, chia nhịp, gửi lại khi hỏng. Trạng thái dùng chung S do mo_page.js giữ. */
+/* MotionTake — thu giọng của trang video: thu, nạp file, gửi máy chủ làm sạch, chia nhịp (cả cho tiếng máy đọc), gửi lại khi hỏng. Trạng thái dùng chung S do mo_page.js giữ. */
 (function (global) {
   "use strict";
 
@@ -50,22 +50,36 @@
 
     // Gửi bản thu đang giữ → máy chủ làm sạch → chia nhịp → lưu. Gửi hỏng thì bản thu vẫn còn để gửi lại.
     async function sendTake() {
+      if (S.pending.take) return useTake(S.pending);   // tiếng máy đọc đã mua: không gửi, không mua lại
       const { body, ext, from, scenes } = S.pending;
       setStatus("Đang làm sạch giọng…");
       const { take } = await api("POST", "/" + S.current.id + "/take?ext=" + encodeURIComponent(ext), null, body);
       S.history = [];   // máy chủ vừa dọn lượt thừa: bản thu của lần hoàn tác cũ có thể không còn
+      return useTake({ take, from, scenes });
+    }
+
+    // Nạp tiếng đã có trên máy chủ → chia nhịp → đặt vào cảnh → lưu → trả lời nhắc (nếu có).
+    // Tiếng đã mua (got chính là S.pending) giữ tới khi lưu xong, và không tính vào tốc độ đọc của bạn.
+    async function useTake(got) {
+      const { take, from, scenes } = got, bought = got === S.pending;
       const sound = await voice.load(take);
-      S.pending = null;
+      if (!bought) S.pending = null;
       render();
-      const cut = Align.splitTake(sound.getChannelData(0), sound.sampleRate, scenes, take);
-      remember(true);
-      S.segments = Align.putSegments(S.parsed.scenes, S.segments, from, cut.segments);
-      if (cut.syllables >= 30 && !cut.warn) Api.keepRate(cut.rate);
-      S.editNo++;
+      let warn = "";
+      if (!S.segments.some((s) => s.take === take)) {   // lần trước hỏng lúc lưu thì đã ghép rồi
+        const cut = Align.splitTake(sound.getChannelData(0), sound.sampleRate, scenes, take, bought);
+        remember(true);
+        S.segments = Align.putSegments(S.parsed.scenes, S.segments, from, cut.segments);
+        if (!bought && cut.syllables >= 30 && !cut.warn) Api.keepRate(cut.rate);
+        S.editNo++;
+        warn = cut.warn;
+      }
       await saveNow();
+      if (bought) S.pending = null;
       const at = S.model.timing.scenes[Math.min(from, S.parsed.scenes.length - 1)];
       if (at) player.seek(at.start);
-      setStatus(cut.warn ? "⚠ " + cut.warn : "Đã lưu giọng. Bấm Phát để nghe.");
+      setStatus(warn ? "⚠ " + warn : "Đã lưu giọng. Bấm Phát để nghe.");
+      return warn;
     }
 
     $("moRecord").addEventListener("click", () => record(0, S.parsed.scenes.length));
@@ -83,7 +97,7 @@
       });
     });
 
-    return { record };
+    return { record, okToReplace, useTake };
   }
 
   global.MotionTake = { create };

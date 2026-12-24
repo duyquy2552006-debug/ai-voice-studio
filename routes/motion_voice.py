@@ -32,11 +32,14 @@ def _takes_dir(project_id: str) -> Path:
     return motion_store.project_dir(project_id) / "takes"
 
 
-def _prune(project_id: str) -> None:
-    """Chỉ xóa lượt thu không cảnh nào dùng, và luôn giữ KEEP_UNUSED lượt mới nhất trong số đó."""
+def _prune(project_id: str, keep_recorded: bool = False) -> None:
+    """Chỉ xóa lượt thu không cảnh nào dùng, và luôn giữ KEEP_UNUSED lượt mới nhất trong số đó.
+    keep_recorded: chừa lượt bạn tự thu (có file .goc): máy đọc nhiều lô liền không được đẩy chúng đi."""
     with motion_store._LOCK:
         used = {s["take"] for s in motion_store.load_project(project_id)["segments"]}
         names = sorted((p.name for p in _takes_dir(project_id).glob("*.wav") if TAKE_RE.fullmatch(p.name)), reverse=True)
+        if keep_recorded:
+            names = [n for n in names if not any(_takes_dir(project_id).glob(f"{Path(n).stem}.goc.*"))]
         for name in [n for n in names if n not in used][KEEP_UNUSED:]:
             for path in _takes_dir(project_id).glob(f"{Path(name).stem}.*"):
                 try:

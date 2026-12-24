@@ -280,7 +280,7 @@ MONG_DOI = {
     "keo_ranh_gioi": [True, "Có thay đổi chưa lưu", True, True, True, "↩ Bỏ lần kéo mốc"],
     "bo_lan_keo": [True, "↩ Bỏ lượt vừa thu"],
     "bam_song_am": "0.6",
-    "thu_tu_day": [[2, 3, 2], ["chó con chạy", "thêm"], [False, True, True]],
+    "thu_tu_day": [[3, 4, 3], ["chó con chạy", "thêm"], [False, True, True]],
     "xuat_phu_de": [True, "mèo con ngủ say", 3, "/v.srt", "v.srt", False],
     "xuat_tat_phu_de": [None, True, False],
     "sua_loi": ["⚠ Lời", "✓ Đã ", "Chưa "],

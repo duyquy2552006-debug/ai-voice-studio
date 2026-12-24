@@ -1,4 +1,4 @@
-/* MotionList — danh sách cảnh bên phải: chữ từng nhịp, giờ, tình trạng giọng và nút thu lại. */
+/* MotionList — danh sách cảnh bên phải: chữ từng nhịp, giờ, tình trạng giọng, nút thu lại và nút máy đọc. */
 (function (global) {
   "use strict";
 
@@ -31,15 +31,15 @@
     return "✓ Đã thu";
   }
 
-  function button(text, title, fn) {
-    const b = el("button", "btn btn-sm", text);
+  function button(text, title, fn, cls) {
+    const b = el("button", "btn btn-sm " + cls, text);
     b.type = "button";
     b.title = title;
     b.addEventListener("click", fn);
     return b;
   }
 
-  // on: {play(giây), record(cảnh đầu, số cảnh)} → các khối để đặt vào trang.
+  // on: {play(giây), record(cảnh đầu, số cảnh), read(cảnh), price(cảnh), keep(nút)} → các khối để đặt vào trang.
   function rows(scenes, timing, on) {
     const pace = Align.oddPace(timing), n = scenes.length;
     return scenes.map((sc, i) => {
@@ -61,8 +61,9 @@
         box.append(row);
       });
       const note = voiceNote(v, pace[i]), foot = el("div", "mo-scene-voice" + (note.startsWith("⚠") ? " warn" : ""));
-      foot.append(el("span", "", note), button(v ? "Thu lại" : "🎙 Thu cảnh này", "Chỉ thu cảnh này", () => on.record(i, 1)));
-      if (i > 0 && i < n - 1) foot.append(button("Thu từ đây", "Thu một mạch từ cảnh này tới hết video", () => on.record(i, n - i)));
+      foot.append(el("span", "", note), on.keep(button(v ? "Thu lại" : "🎙 Thu cảnh này", "Chỉ thu cảnh này", () => on.record(i, 1), "mo-thu")));
+      if (i > 0 && i < n - 1) foot.append(on.keep(button("Thu từ đây", "Thu một mạch từ cảnh này tới hết video", () => on.record(i, n - i), "mo-thu")));
+      if (sc.beats.some((b) => Align.speaks(Core.spokenText(b)))) foot.append(on.keep(button("🔊", "Đọc cảnh này bằng giọng của bạn (≈ " + on.price(sc) + ")", () => on.read(i), "mo-doc")));
       box.append(foot);
       return box;
     });

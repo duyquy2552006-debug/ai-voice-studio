@@ -160,25 +160,54 @@
     return sc.beats.map((b) => plain(Core.spokenText(b))).join("|");
   }
 
-  /* Cắt 1 lượt thu thành đoạn cho từng cảnh → {segments, rate, warn}. Không nghe thấy tiếng thì báo lỗi. */
-  function splitTake(pcm, sr, scenes, take) {
+  // Lời có gì để máy đọc không: chỉ biểu tượng, dấu câu hay thẻ <laugh> thì máy chủ bỏ qua (routes/motion_read.py).
+  // TAG phải giống vi_text.INLINE_TAG_PATTERN: chỉ thẻ chữ không dấu, còn <Tiếng Việt> vẫn được đọc.
+  const TAG = /<\/?[A-Za-z](?:[A-Za-z0-9 .'’\-]{0,78}[A-Za-z0-9.'’\-])?>/g;
+  // Thẻ có khoảng trắng sát ngoặc (< laugh >): chỉ nhận đúng các thẻ của Gemini (vi_text.GEMINI_VOCAL_TAGS, test so 2 bên).
+  const VOCAL =
+    "argh, breath, heavy breath, exhale, exhales, cackle, cheer, chuckle, chuckles, cough, cry, gasp, giggle, groan, growl, " +
+    "grunt, grr, hiss, laugh, laughs, laughter, moan, pant, pff, phew, scream, shout, shriek, sigh, sighs, sneeze, snicker, " +
+    "snort, sob, throat-clearing, tsk, whimper, whispers, whispering, yawn, pause, short pause, long pause";
+  const TAG_WIDE = new RegExp("<[ \\t]*/?(?:" + VOCAL.split(", ").join("|").replace(/ /g, "[ \\t]+") + ")[ \\t]*>", "gi");
+  function speaks(text) { return /[\p{L}\p{N}]/u.test(String(text).replace(TAG, " ").replace(TAG_WIDE, " ")); }
+
+  /* Cắt 1 lượt thu thành đoạn cho từng cảnh → {segments, rate, warn}. Không nghe thấy tiếng thì báo lỗi.
+     machine: tiếng máy đọc, nhịp không có lời thì không có tiếng → bắt đầu cùng lúc với nhịp có lời kế tiếp
+     trong cảnh; đứng cuối cảnh thì hiện trước khi hết cảnh một lát. */
+  function splitTake(pcm, sr, scenes, take, machine) {
     const a = analyse(pcm, sr);
     if (!a) throw new Error("không nghe thấy giọng trong bản thu. Kiểm tra micro rồi thu lại.");
-    const syl = [];
-    scenes.forEach((sc) => sc.beats.forEach((b) => syl.push(Math.max(1, Core.countSyllables(Core.spokenText(b))))));
+    const syl = [], at = [];   // at: nhịp thứ mấy của cả lượt (tính cả nhịp không lời)
+    let all = 0;
+    scenes.forEach((sc) => sc.beats.forEach((b) => {
+      const text = Core.spokenText(b);
+      if (!machine || speaks(text)) { syl.push(Math.max(1, Core.countSyllables(text))); at.push(all); }
+      all++;
+    }));
     if (!syl.length) throw new Error("chưa có lời nào để đọc.");
-    const { starts, weak } = alignBeats(syl, a);
-    const end = Math.min(a.dur, a.end + TAIL), gain = speechGain(a);
+    const cut = alignBeats(syl, a), end = Math.min(a.dur, a.end + TAIL), gain = speechGain(a);
+    const starts = new Array(all).fill(null), weak = cut.weak.map((k) => at[k]);
+    at.forEach((i, k) => { starts[i] = cut.starts[k]; });
+    for (let s = scenes.length - 1, stop = all, limit = end; s >= 0; s--) {   // cảnh s = nhịp top..stop-1, hết ở giây limit
+      const top = stop - scenes[s].beats.length;
+      let last = stop - 1;
+      while (last >= top && starts[last] === null) last--;   // nhịp có lời cuối cùng của cảnh
+      const tail = stop - 1 - last, from = last >= top ? starts[last] : limit, step = Math.min(0.8, (limit - from) / 2 / Math.max(1, tail));
+      for (let i = last + 1; i < stop; i++) starts[i] = limit - step * (stop - i);
+      for (let i = last - 1; i >= top; i--) if (starts[i] === null) starts[i] = starts[i + 1];
+      if (stop > top) limit = starts[top];
+      stop = top;
+    }
     const r3 = (x) => Math.round(x * 1000) / 1000;
     let n = 0;
     const segments = scenes.map((sc) => {
-      const at = n;
+      const top = n;
       n += sc.beats.length;
-      const from = r3(starts[at]), to = r3(n < starts.length ? starts[n] : end);
+      const from = r3(starts[top]), to = r3(n < starts.length ? starts[n] : end);
       return {
         take, in: from, out: Math.max(from, to), gain, key: sceneKey(sc),
-        beats: starts.slice(at, n).map((t) => r3(t - from)),
-        weak: weak.filter((k) => k >= at && k < n).map((k) => k - at)
+        beats: starts.slice(top, n).map((t) => r3(t - from)),
+        weak: weak.filter((k) => k >= top && k < n).map((k) => k - top)
       };
     });
     const D = Core.TIMING_DEFAULTS, total = syl.reduce((x, y) => x + y, 0);
@@ -302,6 +331,6 @@
   }
 
   global.MotionAlign = {
-    LEAD, analyse, peaks, speechGain, alignBeats, sceneKey, splitTake, matchSegments, putSegments, voiceTiming, oddPace, audioParts, encodeWav
+    LEAD, analyse, peaks, speechGain, alignBeats, sceneKey, splitTake, speaks, VOCAL, matchSegments, putSegments, voiceTiming, oddPace, audioParts, encodeWav
   };
 })(window);
