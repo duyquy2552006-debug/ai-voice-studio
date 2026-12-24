@@ -138,7 +138,7 @@
 
   // Thêm loại cảnh từ file khác (mo_types.js). check(cảnh) → [{line, msg}]: nhắc riêng của loại đó.
   function addType(t) { SCENE_TYPES.push(t); TYPE_BY_ID[t.id] = t; }
-  const finishers = [];   // việc làm sau khi đọc xong kịch bản (mo_lib.js bóc thẻ hình): fn({title, scenes, warnings})
+  const finishers = [];   // việc làm sau khi đọc xong kịch bản (mo_lib.js bóc thẻ hình): fn({title, scenes, warnings}, các dòng gốc)
 
   function matchLine(line) {
     const tagM = /^\[([^\]]+)\]\s*(.*)$/.exec(line);
@@ -162,8 +162,7 @@
     const warnings = [];
     let title = "";
     let section = "";   // tên phần ('## ') đang mở, gắn cho các cảnh sau nó
-    let scene = null;
-    let lastBeat = null;
+    let scene = null, lastBeat = null, bare = null;   // bare: nhịp tạm của dòng đầu không có ký hiệu
     let fence = null;   // đang ở giữa khối ``` code ```: {line, rows}
 
     function openScene(type, lineNo) {
@@ -223,9 +222,10 @@
         if (!lastBeat) {
           warnings.push({ line: lineNo, msg: "Lời đọc chưa có nhịp phía trên → tạm hiện thành chữ chốt." });
           openScene("kinetic", lineNo);
-          addBeats([{ kind: "kinetic", text: line }], lineNo);
+          addBeats([{ kind: "kinetic", text: line }], lineNo); bare = lastBeat;
           return;
         }
+        if (lastBeat === bare && !bare.say) { bare.say = bare.text; bare.text = [bare.text, line].map((s) => s.replace(/\{[^{}]*\}\s*/g, "").trim()).find(Boolean) || bare.text; }   // dòng đầu cũng là lời đọc
         lastBeat.say = lastBeat.say ? lastBeat.say + " " + line : line;
         return;
       }
@@ -260,7 +260,7 @@
       }
     });
     const doc = { title, scenes, warnings };
-    finishers.forEach((fn) => fn(doc));
+    finishers.forEach((fn) => fn(doc, lines));
     return doc;
   }
 

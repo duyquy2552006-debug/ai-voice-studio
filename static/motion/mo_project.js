@@ -11,9 +11,14 @@
     const { $, S, player, assets, setStatus, isDirty, syncButtons, render } = page;
 
     async function refreshList() {
-      const { projects } = await api("GET", "");
+      const { projects, broken } = await api("GET", "");
       const opts = projects.map((p) => option(p.id, p.title || p.id));
       if (!S.current) opts.unshift(option("", "(dự án mới, chưa lưu)"));
+      if (broken > 0) {   // chỉ để báo, không chọn được
+        const note = option("broken", "⚠ " + broken + " dự án không đọc được");
+        note.disabled = true;
+        opts.push(note);
+      }
       $("moProject").replaceChildren(...opts);
       $("moProject").value = S.current ? S.current.id : "";
       return projects;

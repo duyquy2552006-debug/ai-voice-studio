@@ -23,7 +23,7 @@
 
     async function load(take) {
       if (buffers.has(take)) return buffers.get(take);
-      const res = await global.fetch(url(take));
+      const res = await global.fetch(url(take)).catch(global.MotionApi.offline);
       if (!res.ok) throw new Error("không tải được bản thu " + take + " (lỗi " + res.status + ").");
       const buffer = await audio().decodeAudioData(await res.arrayBuffer());
       const pcm = buffer.getChannelData(0);

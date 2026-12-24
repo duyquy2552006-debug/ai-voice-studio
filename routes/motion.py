@@ -15,7 +15,8 @@ router = APIRouter()
 
 @router.get("/api/motion/projects")
 def list_motion_projects() -> dict[str, Any]:
-    return {"projects": motion_store.list_projects()}
+    projects, broken = motion_store.scan_projects()
+    return {"projects": projects, "broken": broken}
 
 
 @router.post("/api/motion/projects")

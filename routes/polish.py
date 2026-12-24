@@ -74,10 +74,7 @@ async def upload_audio(request: Request) -> dict[str, Any]:
         file_id = f"{Path(file_id).stem}.wav"
         await video_input.receive_video(request, safe_name, UPLOADS_DIR / file_id)
     else:
-        raw_bytes = await request.body()
-        if not raw_bytes:
-            raise HTTPException(status_code=400, detail="File rỗng.")
-        (UPLOADS_DIR / file_id).write_bytes(raw_bytes)
+        await video_input.save_body(request, UPLOADS_DIR / file_id, "File âm thanh")
     dest = UPLOADS_DIR / file_id
     try:
         info = await run_in_threadpool(dsp.probe_audio_info, dest)

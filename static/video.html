@@ -113,6 +113,7 @@
           <h2 class="card-title">Kịch bản</h2>
           <div class="mo-nut">
             <button id="moKhoOpen" class="btn btn-primary btn-sm" type="button" title="Hình, hiệu ứng, mẫu cảnh làm sẵn: bấm là chèn vào chỗ con trỏ">🎨 Kho đồ họa</button>
+            <button id="moSplit" class="btn btn-sm" type="button" title="Dán bài chữ thường rồi bấm: máy chia thành nhiều cảnh, lời đọc giữ nguyên từng chữ">✂ Tự chia cảnh</button>
             <button id="moAuto" class="btn btn-sm" type="button" title="Máy tìm từ khớp với kho rồi ghép hình cho các cảnh chưa có hình">✨ Tự ghép hình</button>
             <button id="moAddPic" class="btn btn-sm" type="button" title="Ảnh png, jpg, webp: chèn vào chỗ con trỏ">🖼 Thêm ảnh</button>
             <input id="moPic" type="file" accept="image/png,image/jpeg,image/webp" hidden />
@@ -133,7 +134,7 @@
         <details class="mo-help">
           <summary>Cách viết từng loại cảnh</summary>
           <ul id="moSyntax"></ul>
-          <p>Dòng không có ký hiệu là lời bạn sẽ đọc cho dòng ngay phía trên.</p>
+          <p>Dòng không có ký hiệu là lời bạn sẽ đọc cho dòng ngay phía trên. Dán bài chữ thường thì bấm «✂ Tự chia cảnh».</p>
           <p>Thẻ <code>{tiền}</code> đặt trước từ nào thì hình hiện khi đọc tới từ đó. <code>{tiền +0,3}</code> là trễ thêm 0,3 giây.</p>
         </details>
       </section>
@@ -237,6 +238,7 @@
   <script src="motion/mo_timeline.js"></script>
   <script src="motion/mo_ai.js"></script>
   <script src="motion/mo_kho.js"></script>
+  <script src="motion/mo_split.js"></script>
   <script src="motion/mo_project.js"></script>
   <script src="motion/mo_take.js"></script>
   <script src="motion/mo_page.js"></script>

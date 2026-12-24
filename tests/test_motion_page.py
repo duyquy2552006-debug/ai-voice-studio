@@ -227,6 +227,19 @@ const status = () => $("moStatus").textContent;
   $("moAiAnswer").value = "Chào bạn\n```\n# Tên\n- ý\n```"; answer = false; $("moAiUse").fire("click"); const giu = $("moScript").value;
   answer = true; $("moAiUse").fire("click"); await cho();
   r.nho_ai = [giu, $("moScript").value, $("moScenes").kids.length, status()];
+  // Tự chia cảnh: chưa thu thì chia ngay và thành chưa lưu; đã thu thì hỏi, bấm Hủy là giữ nguyên.
+  const dai = "- mèo con ngủ\n" + "Hôm nay trời đẹp nên mèo con ra sân nằm phơi nắng thật lâu. ".repeat(8).trim();
+  type("moScript", dai); await cho(); await $("moSave").fire("click"); await wait(); asked = 0;
+  const nhac = $("moWarnings").kids.map((k) => k.textContent.includes("Tự chia cảnh"));
+  $("moSplit").fire("click"); const chia1 = $("moScript").value; await cho();
+  r.chia_canh = [nhac, chia1 !== dai, asked, status(), $("moScenes").kids.length, $("moWarnings").kids.length];
+  answer = false; $("moProject").value = "p1"; $("moProject").fire("change"); await wait();
+  r.chia_canh_chua_luu = [asked, $("moScript").value === chia1]; answer = true;
+  $("moSplit").fire("click"); r.chia_lan_2 = [$("moScript").value === chia1, status().slice(0, 14)];
+  type("moScript", dai); await cho(); giong = doc([1]); $("moRecord").fire("click"); await wait(); asked = 0;
+  const da_thu = canh(); answer = false; $("moSplit").fire("click");
+  r.chia_da_thu_huy = [da_thu, asked, $("moScript").value === dai];
+  answer = true; $("moSplit").fire("click"); r.chia_da_thu_dong_y = [asked, $("moScript").value === chia1]; await cho();
   // Tiếng của máy không chạy: sau 2 giây phải dừng và báo, không đứng im.
   $("moPlay").fire("click"); $("moPlay").fire("click"); frames = []; ghi.start = (t) => () => t;
   $("moPlay").fire("click"); nextFrame(0); nextFrame(1500); const dang = $("moPlay").textContent; nextFrame(2100);
@@ -286,6 +299,11 @@ MONG_DOI = {
     "xuat_co_anh": [True],
     "xuat_thieu_anh": [True, True],
     "nho_ai": ["[ảnh] mat.png | x", "# Tên\n- ý", 2, "Có thay đổi chưa lưu"],
+    "chia_canh": [[True], True, 0, "Đã chia thành 5 cảnh. Bấm tiếp «✨ Tự ghép hình». Không ưng thì bấm Ctrl+Z trong ô kịch bản.", 5, 0],
+    "chia_canh_chua_luu": [1, True],
+    "chia_lan_2": [True, "Không có đoạn "],
+    "chia_da_thu_huy": [["✓ Đã "], 1, True],
+    "chia_da_thu_dong_y": [2, True],
     "luu_kieu_hinh": ["vo", "9:16"],
     "du_an_rong": [True, "0:00 / 0:00", "bang"],
 }

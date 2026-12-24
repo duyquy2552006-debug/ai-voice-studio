@@ -67,7 +67,7 @@ def test_profiles_hong_duoc_sao_luu() -> None:
             prof.write_text(bad, encoding="utf-8")
             with patch.object(common, "PROFILES_FILE", prof):
                 left = system.delete_profile("khong_ton_tai")["profiles"]
-            backups = list(tmp.glob("profiles.corrupt-*.json"))
+            backups = list(tmp.glob("profiles.json.corrupt-*.json"))
             assert len(backups) == 1 and backups[0].read_text(encoding="utf-8") == bad, backups
             assert len(left) >= 3 and json.loads(prof.read_text(encoding="utf-8")) == left
             assert not list(tmp.glob("*.tmp"))
@@ -246,7 +246,7 @@ def test_upload_video() -> None:
             big = _StreamRequest(b"x", {"x-filename": "big.mov", "content-length": str(600 * 1024 * 1024)})
             _expect_http(polish.upload_audio(big), 413)
             assert not big.streamed, "phải chặn 413 trước khi đọc body"
-            with patch.object(video_input, "MAX_VIDEO_BYTES", 100):  # không có Content-Length → chặn khi đang đọc
+            with patch.object(video_input, "MAX_UPLOAD_BYTES", 100):  # không có Content-Length → chặn khi đang đọc
                 _expect_http(polish.upload_audio(_StreamRequest(b"x" * 300, {"x-filename": "chunked.webm"})), 413)
             _expect_http(polish.upload_audio(_StreamRequest(b"", {"x-filename": "rong.mp4"})), 400)
             assert list(up.iterdir()) == [], f"còn rác: {list(up.iterdir())}"
