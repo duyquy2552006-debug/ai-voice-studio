@@ -23,6 +23,24 @@ CO_TU_DIEN = [
     ("Nặng 5-10 kg, thêm 2,5 kg", {"kg": "ký"}, "Nặng năm đến mười ký, thêm hai phẩy năm ký"),  # đơn vị, số vẫn đọc đúng
     ("Dùng AI và GPU", {"AI": "AI", "GPU": "gi pi iu"}, "Dùng AI và gi pi iu"),
     ("Thẻ <laugh> TAG0", {"TAG0": "tắc không"}, "Thẻ <laugh> tắc không"),
+    # Sát thẻ cảm xúc vẫn đổi.
+    ("<laugh>AI hay, AI<short pause>nhé", {}, "<laugh>ây ai hay, ây ai<short pause>nhé"),
+    ("<laugh>4K<sigh>", {"4K": "bốn ca"}, "<laugh>bốn ca<sigh>"),
+    # Chỉ là một mẩu của số, ngày dài hơn → đọc số như thường.
+    ("Giá 2,4K", {"4K": "bốn ca"}, norm("Giá 2,4K")),
+    ("ngày 24/7/2026", {"24/7": "hai bốn trên bảy"}, norm("ngày 24/7/2026")),
+    ("tăng 2,5%", {"5%": "năm phần trăm nhé"}, norm("tăng 2,5%")),
+    # Gạch nối sau từ đã đổi không phải dấu âm.
+    ("Từ 4K-8K", {"4K": "bốn ca"}, "Từ bốn ca-tám nghìn"),
+    ("Từ 4K-8K, 4K/8K", {"4K": "bốn ca", "8K": "tám ca"}, "Từ bốn ca-tám ca, bốn ca/tám ca"),
+    ("5G-10km", {"5G": "năm gờ"}, "năm gờ-mười ki lô mét"),
+    ("Chip M4-2024", {"M4": "em bốn"}, "Chip em bốn-2024"),
+    # Khóa chỉ có chữ số: đứng riêng thì đổi, đi với đơn vị, khoảng, tiền thì đọc số.
+    ("Xe 911 mới, số 911.", {"911": "chín một một"}, "Xe chín một một mới, số chín một một."),
+    ("đi 911 km, 5-911 kg, $911, -911 km", {"911": "chín một một"}, norm("đi 911 km, 5-911 kg, $911, -911 km")),
+    ("5-10 phút", {"10": "mười chẵn"}, norm("5-10 phút")),
+    # k, đ, tr sau số luôn là tiền.
+    ("vitamin K giá 50K", {"K": "ca"}, "vitamin ca giá năm mươi nghìn"),
     ("Học C++ 11", {"C++ 11": "xi cộng cộng mười một"}, "Học xi cộng cộng mười một"),  # ký tự đặc biệt trong khóa
 ]
 

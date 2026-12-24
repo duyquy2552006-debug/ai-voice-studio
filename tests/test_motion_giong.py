@@ -156,6 +156,10 @@ const moiChu = () => Object.values(els).flatMap(function all(e) { return [e.valu
   await bam("moGiongOpen"); r.tu_dien_giu_chu = $("moDict").value.includes("thiếu dấu");
   $("moDict").value = "GPU = gi pi iu\n4K=bốn ca\na = b = c"; await bam("moDictSave");
   r.tu_dien_luu = [luuTu[0], $("moDict").value, $("moDictNote").textContent.startsWith("Đã lưu 3 từ")];
+  // Đang gõ dở thì phòng giọng thêm KOL, sửa GPU → lưu vẫn giữ cả hai; từ mình xóa thì mất.
+  tuDien = { ...tuDien, KOL: "kây âu eo", GPU: "gờ pu" };
+  $("moDict").value = "GPU = gi pi iu\n4K=bốn ca nhé"; await bam("moDictSave");
+  r.tu_dien_gop = luuTu.pop();
   hong.tudien = 1; await bam("moGiongOpen"); await bam("moDictSave");
   r.tu_dien_hong = [luuTu.length, $("moDict").disabled, $("moDictSave").disabled, $("moDictNote").textContent.includes("Chưa tải được")];
   $("moGiong").close();
@@ -281,6 +285,7 @@ MONG_DOI = {
     "tu_dien_sai": [0, "Chưa lưu. Dòng 5 sai, cần viết: từ = cách đọc"],
     "tu_dien_giu_chu": True,
     "tu_dien_luu": [{"GPU": "gi pi iu", "4K": "bốn ca", "a": "b = c"}, "GPU = gi pi iu\n4K = bốn ca\na = b = c", True],
+    "tu_dien_gop": {"GPU": "gờ pu", "4K": "bốn ca nhé", "KOL": "kây âu eo"},
     "tu_dien_hong": [1, True, True, True],
     "qua_dai": [0, 0, True, True],
     "canh_sau_qua_dai": [0, True],

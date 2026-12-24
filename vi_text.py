@@ -246,6 +246,15 @@ _UNIT_WORDS: dict[str, str] = {
     "kg": "ki lô gam",
 }
 
+_MONEY_UNITS = {"k", "đ", "tr"}  # sau số luôn là tiền: ghi "K = ca" để đọc «vitamin K» không được đổi «50K»
+
+# Chỗ đã khóa giữ bằng 1 ký tự dùng riêng của Unicode (không phải chữ, không phải số nên luật khác không đụng tới):
+# thẻ cảm xúc từ F0000, từ của từ điển riêng từ 100000.
+_LOCK_TAG, _LOCK_WORD = 0xF0000, 0x100000
+_LOCK_RE = re.compile(r"[\U000F0000-\U0010FFFF]")
+_NUMBER_KEY_RE = re.compile(r"[\d.,]+\s*%?")
+_NUMBER_GOES_ON_RE = re.compile(rf"\s*{_UNIT_ALT}(?!\w)|\s*[-–]\s*\d", re.IGNORECASE)
+
 _DATE_DMY_RE = re.compile(r"(?:(?<!\w)ngày\s+)?(?<!\d)(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?!\d)", re.IGNORECASE)
 _DATE_NGAY_DM_RE = re.compile(r"(?<!\w)ngày\s+(\d{1,2})/(\d{1,2})(?!\d)", re.IGNORECASE)
 _RATIO_24_7_RE = re.compile(r"(?<!\d)24/7(?!\d)")
@@ -259,7 +268,7 @@ _RANGE_COUNT_RE = re.compile(
     rf"(?<!\w)({_NUM_PAT})\s*[-–]\s*({_NUM_PAT})\s+(giây|phút|giờ|ngày|tuần|tháng|năm|lần|người|tuổi|bước|điểm|sao)(?!\w)",
     re.IGNORECASE,
 )
-_SINGLE_UNIT_RE = re.compile(rf"(?<![\w\d])([+-]?{_NUM_PAT})\s*({_UNIT_ALT})(?!\w)", re.IGNORECASE)
+_SINGLE_UNIT_RE = re.compile(rf"(?<![\w\U00100000-\U0010FFFF])([+-]?{_NUM_PAT})\s*({_UNIT_ALT})(?!\w)", re.IGNORECASE)
 _THOUSANDS_ONLY_RE = re.compile(r"(?<!\d)(\d{1,3}(?:\.\d{3})+)(?!\d|[,.]\d)")
 _STANDALONE_COMMA_DEC_RE = re.compile(r"(?<!\w)(\d+,\d+)(?!\w)")
 
@@ -344,21 +353,35 @@ def _parse_vn_number_to_words(raw: str) -> str:
     return raw
 
 
+def _part_of_longer_number(key: str, text: str, start: int, end: int) -> bool:
+    """Khóa có chữ số tìm thấy trong text có đang là một mẩu của số, ngày, khoảng dài hơn không (4K trong «2,4K»)."""
+    before, after = text[:start][-4:], text[end:]
+    if key[0].isdigit() and re.search(r"\d[.,/:\-–]$", before):
+        return True
+    if key[-1].isdigit() and re.match(r"[.,/:\-–]\d" if key[0].isdigit() else r"[.,]\d", after):
+        return True
+    if not _NUMBER_KEY_RE.fullmatch(key):
+        return False
+    # Khóa chỉ là con số: đi với đơn vị, khoảng, tiền hay dấu âm thì để bước đọc số lo.
+    return bool(_NUMBER_GOES_ON_RE.match(after) or re.search(r"\d\s*[-–]\s*$|\$$|(?<!\w)[+-]$", before))
+
+
 def normalize_vietnamese_for_tts(text: str, abbreviations: dict[str, str] | None = None) -> str:
     """Normalize Vietnamese scripts for TTS while preserving Gemini inline vocal tags.
 
-    abbreviations = từ điển riêng của người dùng, luôn thắng: khóa có chữ số (4K, 24/7) đổi trước bước đọc số,
-    khóa là đơn vị (kg) thay cách đọc đơn vị, khóa còn lại đổi ở cuối cùng với viết tắt mặc định."""
+    abbreviations = từ điển riêng của người dùng: khóa có chữ số (4K, 24/7) đổi trước bước đọc số (trừ khi chỉ là
+    một mẩu của số dài hơn), khóa là đơn vị (kg) thay cách đọc đơn vị, khóa còn lại đổi ở cuối cùng viết tắt mặc định."""
     if not text:
         return ""
 
     user = {str(k): str(v) for k, v in (abbreviations or {}).items() if k and v is not None}
 
     def _unit(name: str) -> str:
-        return user.get(name) or _UNIT_WORDS[name.lower()]
+        word = _UNIT_WORDS[name.lower()]
+        return word if name.lower() in _MONEY_UNITS else user.get(name) or word
 
     out = text.lstrip("\ufeff")
-    out = unicodedata.normalize("NFC", out)
+    out = _LOCK_RE.sub("", unicodedata.normalize("NFC", out))
     out = out.replace("\r\n", "\n").replace("\r", "\n")
     out = re.sub(r"\*\*([^\n*]+)\*\*", r"\1", out)
     out = re.sub(r"__([^\n_]+)__", r"\1", out)
@@ -367,12 +390,9 @@ def normalize_vietnamese_for_tts(text: str, abbreviations: dict[str, str] | None
 
     locked_tags: list[str] = []
 
-    def _lock_text(value: str) -> str:
-        locked_tags.append(value)
-        return f"\x00TAG{len(locked_tags) - 1}\x00"
-
     def _lock_tag(match: re.Match[str]) -> str:
-        return _lock_text(match.group(0))
+        locked_tags.append(match.group(0))
+        return chr(_LOCK_TAG + len(locked_tags) - 1)
 
     out = _TAG_PROTECT_RE.sub(_lock_tag, out)
 
@@ -406,11 +426,17 @@ def normalize_vietnamese_for_tts(text: str, abbreviations: dict[str, str] | None
         return f"{_int_to_vi_words(h)} giờ" if 0 <= h <= 23 else m.group(0)
 
     # Khóa lại như thẻ để bước đọc số không sửa đè cách đọc người dùng ghi.
+    def _lock_word(m: re.Match[str]) -> str:
+        key = m.group(0)
+        if _part_of_longer_number(key, m.string, m.start(), m.end()):
+            return key
+        return chr(_LOCK_WORD + digit_keys.index(key))
+
     digit_keys = sorted((k for k in user if re.search(r"\d", k)), key=len, reverse=True)
     if digit_keys:
         out = re.sub(
-            r"(?<![\w\x00])(?:" + "|".join(re.escape(k) for k in digit_keys) + r")(?![\w\x00])",
-            lambda m: _lock_text(user[m.group(0)]),
+            r"(?<!\w)(?:" + "|".join(re.escape(k) for k in digit_keys) + r")(?!\w)",
+            _lock_word,
             out,
         )
 
@@ -441,10 +467,10 @@ def normalize_vietnamese_for_tts(text: str, abbreviations: dict[str, str] | None
     out = _THOUSANDS_ONLY_RE.sub(lambda m: _parse_vn_number_to_words(m.group(1)), out)
     out = _STANDALONE_COMMA_DEC_RE.sub(lambda m: _parse_vn_number_to_words(m.group(1)), out)
 
-    abbr_map = {**DEFAULT_VI_ABBREVIATIONS, **user}
+    abbr_map = {**DEFAULT_VI_ABBREVIATIONS, **{k: v for k, v in user.items() if k not in digit_keys}}
     if abbr_map:
         abbr_keys = sorted(abbr_map.keys(), key=len, reverse=True)
-        abbr_re = re.compile(r"(?<![\w\x00])(?:" + "|".join(re.escape(k) for k in abbr_keys) + r")(?![\w\x00])")
+        abbr_re = re.compile(r"(?<!\w)(?:" + "|".join(re.escape(k) for k in abbr_keys) + r")(?!\w)")
         out = abbr_re.sub(lambda m: abbr_map[m.group(0)], out)
 
     out = re.sub(r"[ \t]+[—–][ \t]+", ", ", out)
@@ -456,8 +482,12 @@ def normalize_vietnamese_for_tts(text: str, abbreviations: dict[str, str] | None
     out = re.sub(r"(?:;\s*){2,}", "; ", out)
     out = re.sub(r"([,;!?])([^\s,.;!?…\)\"'\”])", r"\1 \2", out)
 
+    def _unlock(m: re.Match[str]) -> str:
+        code = ord(m.group(0))
+        return user[digit_keys[code - _LOCK_WORD]] if code >= _LOCK_WORD else locked_tags[code - _LOCK_TAG]
+
+    out = _LOCK_RE.sub(_unlock, out)
     if locked_tags:
-        out = re.sub(r"\x00TAG(\d+)\x00", lambda m: locked_tags[int(m.group(1))], out)
         out = re.sub(r"(,\s*)(<[^>]+>)\s*,", r"\1\2 ", out)
 
     out = re.sub(r",\s*([.!?…])", r"\1", out)

@@ -18,6 +18,14 @@
 
   function format(map) { return Object.keys(map || {}).map((k) => k + " = " + map[k]).join("\n"); }
 
+  // Ghi phần vừa sửa (từ base thành mine) lên bản đang có trên máy chủ: từ thêm ở phòng giọng hay cửa sổ khác không mất.
+  function merge(base, mine, server) {
+    const out = Object.assign(Object.create(null), server);
+    Object.keys(base).forEach((k) => { if (!(k in mine)) delete out[k]; });
+    Object.keys(mine).forEach((k) => { if (mine[k] !== base[k]) out[k] = mine[k]; });
+    return out;
+  }
+
   async function call(body) {
     const res = await global.fetch(URL, body
       ? { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
@@ -54,7 +62,7 @@
       busy = true;
       lock();
       try {
-        const got = await call({ abbreviations: map });
+        const got = await call({ abbreviations: merge(parse(saved).map, map, await call()) });
         saved = format(got);
         if (box.value === text) box.value = saved;   // gõ tiếp trong lúc chờ thì không đè
         note.textContent = "Đã lưu " + Object.keys(got).length + " từ. Cảnh đã đọc rồi thì bấm 🔊 để đọc lại.";
