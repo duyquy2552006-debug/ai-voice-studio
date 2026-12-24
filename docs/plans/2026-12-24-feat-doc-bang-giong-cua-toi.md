@@ -1,5 +1,5 @@
 # Phòng video: đọc bằng giọng của chính bạn
-Trạng thái: Đang làm · Người làm: Claude
+Trạng thái: Xong #37 · Người làm: Claude
 Nhánh: feat/doc-bang-giong-cua-toi · PR: #37· Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
