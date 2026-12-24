@@ -153,6 +153,23 @@ def kho(e: Edge) -> tuple[bool, str]:
     return ok, f"{trong[0]} ô, trống {trong[1]}, chèn {chen}, kéo nhãn → trễ {tre}, Ctrl+Z {ve_cu}, tự ghép {ghep.splitlines()[0]!r}"
 
 
+def chia(e: Edge) -> tuple[bool, str]:
+    """Dán bài chữ thường → có cảnh báo hình đứng yên → «✂ Tự chia cảnh» ra nhiều cảnh, hết cảnh báo; Ctrl+Z về đúng bài đã dán."""
+    chu, canh, nhac = 'document.getElementById("moScript").value', 'document.querySelectorAll(".mo-scene").length', 'document.querySelectorAll(".mo-warn").length'
+    goc, bai = e.js(chu), "\n".join(["Mỗi ngày ta tiêu tiền mà không để ý, và cuối tháng thì ví trống rỗng. Bạn có tự hỏi tiền đi đâu không?"] * 4)
+    dan = "(() => {{ const s = document.getElementById('moScript'); s.focus(); s.select(); document.execCommand('insertText', false, {}); }})()"
+    e.js(dan.format(json.dumps(bai)))
+    truoc = e.cho(f"{canh} === 1 && {nhac} === 2", 5)
+    e.js('document.getElementById("moSplit").click()')
+    sau = e.cho(f"{canh} >= 4 && {nhac} === 0", 5)
+    so, ra = e.js(canh), e.js(chu)
+    e.js("document.getElementById('moScript').focus(); document.execCommand('undo'); null")
+    ve_cu = e.js(chu) == bai
+    e.js(dan.format(json.dumps(goc)))
+    e.cho(f"{canh} === 7", 5)
+    return truoc and sau and ve_cu and ra.startswith("**Mỗi ngày"), f"1 → {so} cảnh, cảnh báo trước {truoc}, hết sau khi chia {sau}, Ctrl+Z {ve_cu}"
+
+
 def anh(e: Edge) -> tuple[bool, str]:
     """Chọn 1 ảnh màu tím qua nút «Thêm ảnh» → kịch bản có dòng [ảnh], khung xem trước vẽ đúng màu ảnh."""
     e.js("""(async () => { const c = new OffscreenCanvas(800, 600), x = c.getContext("2d"); x.fillStyle = "#c020c0"; x.fillRect(0, 0, 800, 600);
@@ -221,5 +238,6 @@ def chay(base: str, http: Http, pid: str) -> Iterator[tuple[str, tuple[bool, str
             yield "edge-thu", thu(e, http, pid, wav)
             yield "edge-moc", moc(e)
             yield "edge-kho", kho(e)
+            yield "edge-chia", chia(e)
             yield "edge-anh", anh(e)
             yield "edge-xuat", xuat(e, http)
