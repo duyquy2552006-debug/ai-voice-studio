@@ -15,6 +15,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
 
+sys.path.insert(0, str(ROOT))
+
+import vi_text  # noqa: E402
 from test_studio_e2e import _find_js_runtime  # noqa: E402
 
 KICH_BAN = r"""
@@ -206,7 +209,8 @@ const moiChu = () => Object.values(els).flatMap(function all(e) { return [e.valu
   await duAnMoi(); await go("- một hai ba bốn\n- ❤️\n- 🎉"); await bam("moDocHet");
   { const s = hienTai().segments[0], het = s.out - s.in; r.nhip_cuoi_video = [s.beats[0] < s.beats[1], s.beats[1] < s.beats[2], het - s.beats[2] >= 0.2]; }
   const { speaks } = ctx.window.MotionAlign;
-  r.the_ngoac = ["<Tiếng Việt>", "<laugh>", "<short pause>", "a < b", "</b>", "<3"].map(speaks);
+  r.the_ngoac = ["<Tiếng Việt>", "<laugh>", "<short pause>", "a < b", "</b>", "<3", "< laugh >", "<short  pause >", "< Việt >"].map(speaks);
+  r.the_gemini = ctx.window.MotionAlign.VOCAL;
   // Nhiều nhịp ngắn: thẻ nghỉ cũng tính vào độ dài. Máy chủ vẫn báo quá dài thì chẻ đôi, không dừng.
   await duAnMoi(); await go(Array(9).fill(0).map((_, i) => "[sơ đồ] Học" + i + " -> Ôn -> Thi -> Nghỉ -> Chơi").join("\n")); await bam("moDocHet");
   r.nhieu_nhip = [doc().length > 1, doc().every((l) => l.flat().reduce((n, t) => n + t.length + 15, 0) <= 600), doc().flat().length, $("moDocHet").disabled];
@@ -272,7 +276,8 @@ MONG_DOI = {
     "nhip_khong_chu": [3, True, True, []],
     "nhip_cuoi_canh": [2, 2, True, True],
     "nhip_cuoi_video": [True, True, True],
-    "the_ngoac": [True, False, False, True, False, True],
+    "the_ngoac": [True, False, False, True, False, True, False, False, True],
+    "the_gemini": ", ".join(vi_text.GEMINI_VOCAL_TAGS),
     "nhieu_nhip": [True, True, 9, True],
     "canh_nhieu_nhip": [0, True],
     "che_doi": [[3, 2, 1, 1, 1], 3, "Đã đọc 3 cảnh. Bấm Phát để nghe.", False],

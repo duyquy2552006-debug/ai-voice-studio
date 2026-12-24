@@ -163,7 +163,13 @@
   // Lời có gì để máy đọc không: chỉ biểu tượng, dấu câu hay thẻ <laugh> thì máy chủ bỏ qua (routes/motion_read.py).
   // TAG phải giống vi_text.INLINE_TAG_PATTERN: chỉ thẻ chữ không dấu, còn <Tiếng Việt> vẫn được đọc.
   const TAG = /<\/?[A-Za-z](?:[A-Za-z0-9 .'’\-]{0,78}[A-Za-z0-9.'’\-])?>/g;
-  function speaks(text) { return /[\p{L}\p{N}]/u.test(String(text).replace(TAG, " ")); }
+  // Thẻ có khoảng trắng sát ngoặc (< laugh >): chỉ nhận đúng các thẻ của Gemini (vi_text.GEMINI_VOCAL_TAGS, test so 2 bên).
+  const VOCAL =
+    "argh, breath, heavy breath, exhale, exhales, cackle, cheer, chuckle, chuckles, cough, cry, gasp, giggle, groan, growl, " +
+    "grunt, grr, hiss, laugh, laughs, laughter, moan, pant, pff, phew, scream, shout, shriek, sigh, sighs, sneeze, snicker, " +
+    "snort, sob, throat-clearing, tsk, whimper, whispers, whispering, yawn, pause, short pause, long pause";
+  const TAG_WIDE = new RegExp("<[ \\t]*/?(?:" + VOCAL.split(", ").join("|").replace(/ /g, "[ \\t]+") + ")[ \\t]*>", "gi");
+  function speaks(text) { return /[\p{L}\p{N}]/u.test(String(text).replace(TAG, " ").replace(TAG_WIDE, " ")); }
 
   /* Cắt 1 lượt thu thành đoạn cho từng cảnh → {segments, rate, warn}. Không nghe thấy tiếng thì báo lỗi.
      machine: tiếng máy đọc, nhịp không có lời thì không có tiếng → bắt đầu cùng lúc với nhịp có lời kế tiếp
@@ -325,6 +331,6 @@
   }
 
   global.MotionAlign = {
-    LEAD, analyse, peaks, speechGain, alignBeats, sceneKey, splitTake, speaks, matchSegments, putSegments, voiceTiming, oddPace, audioParts, encodeWav
+    LEAD, analyse, peaks, speechGain, alignBeats, sceneKey, splitTake, speaks, VOCAL, matchSegments, putSegments, voiceTiming, oddPace, audioParts, encodeWav
   };
 })(window);
