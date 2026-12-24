@@ -21,17 +21,19 @@
   // Đoạn đứng yên dài nhất: mỗi thẻ {tên} làm hiện thêm hình nên tính lại từ đó.
   function still(s) { return Math.max(...s.split(/\{[^{}]*\}/).map(secs)); }
 
-  // Mẩu không có chữ nào (thẻ hình, dấu gạch) dính vào mẩu đứng trước, đứng đầu thì dính vào mẩu sau:
+  // Mẩu không có chữ nào (thẻ hình, dấu gạch, emoji) dính vào mẩu đứng trước; mẩu trước đã hết câu thì dính vào mẩu sau:
   // để riêng thì thành 1 nhịp không lời, máy sẽ đọc tên hình.
   function glue(list, join) {
     const out = [];
     let head = "";
     for (const s of list) {
       if (WORD.test(bareText(s))) { out.push(head + s); head = ""; }
-      else if (out.length) out[out.length - 1] += join + s;
+      else if (out.length && !head && !STOP.test(bareText(out[out.length - 1]))) out[out.length - 1] += join + s;
       else head += s + join;
     }
-    return head ? [...out, head.trim()] : out;
+    if (head && out.length) out[out.length - 1] += join + head.trim();
+    else if (head) out.push(head.trim());
+    return out;
   }
 
   // Thẻ {tên} dính liền với từ ngay sau nó, không bao giờ bị xé đôi.
@@ -64,10 +66,10 @@
     return out.map(pieces);
   }
 
-  // Dòng mở một loại cảnh có ký hiệu [tên]: kể cả cảnh chưa có nhịp nào (bảng để trống rồi mỗi mục 1 dòng).
-  function opens(line) {
-    const m = /^\s*\[([^\]]+)\]/.exec(line), key = m && Core.stripMarks(m[1]).replace(/\s+/g, " ").trim();
-    return !!m && Core.SCENE_TYPES.some((t) => t.tag === key);
+  // Dòng [tên] mở cảnh thật, kể cả cảnh chưa có nhịp nào (bảng để trống rồi mỗi mục 1 dòng). «[số]» thiếu giá trị thì vẫn là lời đọc.
+  function opens(raw) {
+    const line = raw.trim(), m = /^\[([^\]]+)\]\s*(.*)$/.exec(line), key = m && Core.stripMarks(m[1]).replace(/\s+/g, " ").trim();
+    return !!m && Core.SCENE_TYPES.some((t) => t.tag === key && t.match(line, m[2]));
   }
 
   // Chỗ hình đứng yên quá lâu: {line, sec, can, bare, table, from, to}. Lời nằm ở lines[from..to); can = chia được mà không vỡ cảnh.

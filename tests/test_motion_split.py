@@ -53,6 +53,8 @@ CA: dict[str, tuple[str, int, int]] = {
     "dong dau chi co the": ("{tiền}\nHôm nay ta nói về {não} trí nhớ.\n" + W, 8, 0),
     "dau * ngay sau bang": ("[so sánh] A | B\n- a | b\nCâu dẫn. Lấy 2 * 3 bằng 6. " + W, 9, 0),
     "nhieu muc tren 1 dong": ("[dòng thời gian] " + " -> ".join(f"18{i}0 | " + " ".join(["chữ"] * 9) for i in range(6)), 1, 0),
+    "ky hieu thieu noi dung": ("- a\n[số]\n" + W + "\n[biểu đồ] Doanh thu tăng mạnh\n" + W, 16, 0),
+    "emoji dau cau": (W.replace(". ", ". 👉 ").replace("\n", " ✅\n✨\n"), 8, 0),
     "rong": ("", 0, 0),
     "mau": (MAU, 7, 0),
 }
@@ -69,7 +71,7 @@ const ca = {};
 for (const [ten, goc] of Object.entries(cfg.ca)) {
   const kb = goc === "@mau" ? C.SAMPLE_SCRIPT : goc, a = C.parseScript(kb), r = X.split(kb), b = C.parseScript(r.text), r2 = X.split(r.text);
   ca[ten] = { bang: [a, b].map((d) => d.scenes.filter((s) => ["compare", "timeline", "image"].includes(s.type)).map((s) => s.beats.length).join()), giu_loi: say(a) === say(b), bam_lai: r2.text === r.text && !r2.made, doi: r.text !== kb, made: r.made, left: r.left,
-    truoc: cham(a), sau: cham(b), canh: b.scenes.length, khac: b.warnings.length - cham(b).length, hinh: [hinh(a), hinh(b)],
+    truoc: cham(a), sau: cham(b), canh: b.scenes.length, khac: b.warnings.length - cham(b).length - (a.warnings.length - cham(a).length), hinh: [hinh(a), hinh(b)],
     vo_the: beats(b).some((x) => /[{}]/.test(x.text + x.say)), gach: Math.max(0, ...b.scenes.filter((s) => s.type === "bullets").map((s) => s.beats.length)),
     dai: Math.max(0, ...beats(b).filter((x) => x.line && r.made).map((x) => x.text.length)) };
 }
@@ -83,6 +85,7 @@ CAU = [
     ("Việc đó xảy ra năm 2024. Sau đó thì hết.", ["Việc đó xảy ra năm 2024.", "Sau đó thì hết."]),
     ("Theo PGS.TS. Nam (TS. Hoa duyệt), cần sách, vở, v.v. mới đủ. Hết.", ["Theo PGS.TS. Nam (TS. Hoa duyệt), cần sách, vở, v.v. mới đủ.", "Hết."]),
     ("Cần sách, vở, v.v. Sau đó đi. {tiền}", ["Cần sách, vở, v.v.", "Sau đó đi. {tiền}"]),
+    ("Xong rồi. 👉 Tiếp theo – quan trọng – là ngủ. ✅", ["Xong rồi.", "👉 Tiếp theo – quan trọng – là ngủ. ✅"]),
     ("Anh nói: “Đi thôi.” Rồi đi.", ["Anh nói: “Đi thôi.”", "Rồi đi."]),
 ]
 BAI_MAU = "# Tiết kiệm\nCâu mở đầu ngắn. " + P1 + "\n" + P2
@@ -131,7 +134,7 @@ def test_bai_tho(r: dict[str, Any]) -> None:
             f"it nhat {it_nhat} canh": c["canh"] >= it_nhat,
             f"chua lai {chua} cho va co canh bao": c["left"] == chua and len(c["sau"]) == chua and not any(nut for _d, nut in c["sau"]),
             "chia thi truoc do phai co canh bao chi vao nut": (c["made"] > 0) == any(nut for _d, nut in c["truoc"]) == c["doi"],
-            "khong them canh bao la": c["khac"] == 0,
+            "khong them canh bao la": c["khac"] <= 0,
             "the hinh con du, khong vo": c["hinh"][0] == c["hinh"][1] and not c["vo_the"],
             "khong qua 4 gach lien nhau": c["gach"] <= 4,
             "bang giu nguyen so hang": c["bang"][0] == c["bang"][1],

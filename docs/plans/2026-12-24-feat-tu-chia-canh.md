@@ -3,7 +3,7 @@ Trạng thái: Đang làm · Người làm: Claude
 Nhánh: feat/tu-chia-canh · PR: #31· Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
-- 2026-12-24: xong 3 bước, test 27 bài thô đạt · Bước tiếp: người dùng dán bài thật, bấm «✂ Tự chia cảnh» rồi báo
+- 2026-12-24: xong 3 bước, test 29 bài thô đạt · Bước tiếp: người dùng dán bài thật, bấm «✂ Tự chia cảnh» rồi báo
 
 ## Bối cảnh
 Người dùng dán kịch bản vào, «chạy được khúc đầu là hết». Đo bằng code thật (V8, 24/12):
@@ -36,7 +36,7 @@ Thước đo: ⭐ Hình + số phút/video, cho mọi video dán từ bài viế
 - `static/motion/mo_core.js`, `mo_split.js` (mới), `mo_page.js`, `static/video.html`, `tests/test_motion_split.py` (mới), `tests/test_motion.py`, `tests/test_motion_page.py`, `AGENTS.md` (1 tên file), `docs/BUOI_THU.md` (gộp vào mục 5)
 
 ## Kiểm tra
-- `test_motion_split.py`: 27 kiểu bài (nhiều dòng, cách dòng, một dòng dài, có `#`/`##`, bảng đầu/giữa/cuối, ảnh, lời dẫn, code, thẻ hình dài, `**`/`*` giữa câu, không dấu câu, rỗng, mẫu). Mỗi bài kiểm: ghép lời đọc trước = sau từng chữ · không nhịp nào đứng > 15 giây (trừ giữa bảng/ảnh, phải có cảnh báo) · bấm lần 2 không đổi · kịch bản mẫu không đổi, 0 cảnh báo.
+- `test_motion_split.py`: 29 kiểu bài (nhiều dòng, cách dòng, một dòng dài, có `#`/`##`, bảng đầu/giữa/cuối, ảnh, lời dẫn, code, thẻ hình dài, `**`/`*` giữa câu, không dấu câu, rỗng, mẫu). Mỗi bài kiểm: ghép lời đọc trước = sau từng chữ · không nhịp nào đứng > 15 giây (trừ giữa bảng/ảnh, phải có cảnh báo) · bấm lần 2 không đổi · kịch bản mẫu không đổi, 0 cảnh báo.
 - `test_motion.py`: dòng đầu còn trong lời đọc. `test_motion_page.py`: bấm nút → ô đổi + chuyển dự án thì bị hỏi (chưa lưu); đã thu giọng mà bấm «Hủy» → giữ nguyên.
 - `/kiem-tra` → `KIEM_TRA: DAT` · `/verify` → `SMOKE_OK`
 
