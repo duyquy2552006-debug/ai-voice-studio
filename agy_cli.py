@@ -55,10 +55,8 @@ def fence(folder: Path) -> dict[str, object]:
     deny = ["write_file(*)", "command(*)", "read_url(*)", "mcp(*)"]
     keep = folder
     for parent in folder.parents:
-        try:
-            deny += [f"read_file({p.as_posix()})" for p in parent.iterdir() if p != keep and not _leads_to(p, folder)]
-        except OSError:
-            pass  # thư mục máy không cho liệt kê
+        # Không liệt kê được thì để lỗi văng ra: thà không chấm còn hơn chạy với rào hở.
+        deny += [f"read_file({p.as_posix()})" for p in parent.iterdir() if p != keep and not _leads_to(p, folder)]
         keep = parent
     drives = [Path(f"{c}:/") for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"] if folder.drive else []
     deny += [f"read_file({d.as_posix()})" for d in drives if d.drive != folder.drive.upper() and d.exists()]

@@ -26,7 +26,7 @@ import dsp
 from routes import motion_store, review_text
 from routes.abbr_store import _load_abbreviations
 from routes.common import _atomic_write_json
-from routes.motion_export import NAME_RE, _exports_dir
+from routes.motion_export import NAME_RE, _exports_dir, _join
 
 
 router = APIRouter()
@@ -57,6 +57,14 @@ class ReviewRequest(BaseModel):
     name: str
     script: str = Field(default="", max_length=100_000)
     rules: str = Field(default="", max_length=20_000)
+
+
+def _saved(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def _stop(proc: subprocess.Popen[bytes]) -> None:
@@ -98,8 +106,7 @@ def _hear(agy: str, video: Path, folder: Path, seconds: float) -> dict[str, Any]
         raise RuntimeError("file phụ đề .srt đã bị lưu lại kiểu chữ khác, hãy xuất lại video") from None
     if not cues:
         raise RuntimeError("video này không có phụ đề nên không có gì để so")
-    dsp._run_subprocess(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(video),
-                         "-vn", "-ac", "1", "-b:a", "64k", str(folder / "tieng.mp3")])
+    _join(["-y", "-hide_banner", "-loglevel", "error", "-i", str(video), "-vn", "-ac", "1", "-b:a", "64k", str(folder / "tieng.mp3")], seconds)
     heard = review_text.heard_text(_ask(agy, HEAR, folder, seconds))
     if not heard:
         raise RuntimeError("AI không nghe thấy lời nào")
@@ -108,9 +115,9 @@ def _hear(agy: str, video: Path, folder: Path, seconds: float) -> dict[str, Any]
 
 def _view(agy: str, video: Path, folder: Path, seconds: float, req: ReviewRequest) -> dict[str, Any]:
     small = folder / "video.mp4"  # AI chỉ xem 1 khung/giây: bản 720p nhẹ gấp nhiều lần, gửi nhanh và không chạm trần dung lượng
-    dsp._run_subprocess(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(video),
-                         "-vf", "scale='if(gt(iw,ih),-2,720)':'if(gt(iw,ih),720,-2)',fps=10", "-c:v", "libx264", "-preset", "veryfast",
-                         "-crf", "28", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ac", "1", "-b:a", "64k", str(small)])
+    _join(["-y", "-hide_banner", "-loglevel", "error", "-i", str(video),
+           "-vf", "scale='if(gt(iw,ih),-2,720)':'if(gt(iw,ih),720,-2)',fps=10", "-c:v", "libx264", "-preset", "veryfast",
+           "-crf", "28", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ac", "1", "-b:a", "64k", str(small)], seconds)
     if small.stat().st_size > MAX_BYTES:
         raise RuntimeError("video quá nặng để gửi cho AI")
     (folder / "kichban.txt").write_text(req.script, encoding="utf-8")
@@ -145,20 +152,18 @@ def _review(agy: str, video: Path, seconds: float, req: ReviewRequest) -> dict[s
 
 @router.get("/api/motion/projects/{project_id}/review")
 def last_export(project_id: str) -> dict[str, Any]:
-    """Video xuất gần nhất + lần chấm của nó: mở lại dự án là thấy, khỏi xuất lại. changed: dự án đã lưu sau khi xuất."""
+    """Video xuất gần nhất + lần chấm của nó: mở lại dự án là thấy, khỏi xuất lại.
+    source = kịch bản + dấu lúc xuất; video của bản cũ chưa có thì null, khi đó changed so theo giờ lưu dự án."""
     project = motion_store.load_project(project_id)
     videos = [(p.stat().st_mtime, p) for p in _exports_dir(project_id).glob("*.mp4") if NAME_RE.fullmatch(p.name)]
     if not videos:
-        return {"video": None, "review": None, "changed": False}
+        return {"video": None, "review": None, "source": None, "changed": False}
     at, video = max(videos)
     url = f"/api/motion/projects/{project_id}/exports/{video.stem}"
-    try:
-        review = json.loads(video.with_suffix(".cham.json").read_text(encoding="utf-8"))
-        review = review if isinstance(review, dict) and "errors" in review else None
-    except (OSError, ValueError):
-        review = None
+    review, source = _saved(video.with_suffix(".cham.json")), _saved(video.with_suffix(".goc.json"))
     return {"video": {"name": video.name, "url": url + ".mp4", "srt_url": url + ".srt" if video.with_suffix(".srt").is_file() else None, "path": str(video)},
-            "review": review, "changed": datetime.fromisoformat(project["updated"]).timestamp() > at}
+            "review": review if "errors" in review else None, "source": source or None,
+            "changed": not source and datetime.fromisoformat(project["updated"]).timestamp() > at}
 
 
 @router.post("/api/motion/projects/{project_id}/review")

@@ -22,6 +22,10 @@ _SAME = {"ngàn": "nghìn", "nhăm": "lăm", "tư": "bốn", "mốt": "một", "
 _DIGITS = set(vi_text._VI_DIGITS[1:])
 _ONES = (_DIGITS - {"năm"}) | {"lăm"}  # chữ số hàng đơn vị sau «mươi»; «năm» ở đó là năm tháng
 _TONES = "\u0300\u0301\u0303\u0309\u0323"
+_PHONE_RE = re.compile(r"(?<![\d.,-])0\d(?:[ .-]?\d){8,9}(?![\d.,-]*\d)")
+# Chữ nối giữa hai số mà vi_text để nguyên dấu («5-10», «5 - 3 = 2», «24/7»): đọc thêm ra là đúng.
+_LINKS = {"đến", "tới", "trừ", "bằng", "phần", "trên"}
+_NUMBER_WORDS = {_v for _v in vi_text._VI_DIGITS} | {"mười", "mươi", "mốt", "lăm", "tư", "trăm", "nghìn", "triệu", "tỷ"}
 _CUE_RE = re.compile(r"(\d+):(\d\d):(\d\d)[,.](\d{3})\s*-->\s*(\d+):(\d\d):(\d\d)[,.](\d{3})")
 
 
@@ -39,8 +43,8 @@ def parse_srt(text: str) -> list[tuple[float, float, str]]:
 
 def words(text: str, abbreviations: dict[str, str] | None = None) -> list[str]:
     """Lời → từng tiếng như lúc đọc lên. vi_text để nguyên vài số («50/30/20», «1 năm»): ở đây đổi nốt ra chữ."""
+    text = _PHONE_RE.sub(lambda m: " ".join(re.sub(r"\D", "", m.group())), text)  # số điện thoại đọc từng số
     plain = vi_text.normalize_vietnamese_for_tts(vi_text.INLINE_TAG_PATTERN.sub(" ", text), abbreviations=abbreviations)
-    plain = re.sub(r"(?<=\d)\s*[-–]\s*(?=\d)", " đến ", plain)  # «5-10 cốc» vi_text để nguyên, máy vẫn đọc «năm đến mười»
     out: list[str] = []
     for w in re.findall(r"\d+|[^\W\d_]+", vi_text.INLINE_TAG_PATTERN.sub(" ", plain).lower()):
         if not w.isdecimal():
@@ -102,11 +106,19 @@ def _timed(group: list[Cue], abbreviations: dict[str, str] | None) -> list[tuple
 
 def compare(cues: list[tuple[float, float, str]], heard: str, abbreviations: dict[str, str] | None = None) -> list[dict[str, Any]]:
     """Chỗ nghe được khác lời phải đọc: [{sec, want, got, before}], want/got rỗng = thừa chữ/mất chữ."""
-    timed = [item for group in _sentences(cues) for item in _timed(group, abbreviations)]
+    # Chỗ ngắt giữa 2 câu phụ đề có thể nằm giữa 1 số («đúng 5» + «kg») hoặc giữa 2 ý («nhóm 2» + «K và D»), .srt không ghi rõ.
+    # Đổi số theo cả hai cách, lấy cách khớp với lời nghe được hơn.
+    ways = [_diff(groups, heard, abbreviations) for groups in (_sentences(cues), [[c] for c in cues])]
+    return min(ways, key=len)[:MAX_DIFFS]
+
+
+def _diff(groups: list[list[Cue]], heard: str, abbreviations: dict[str, str] | None) -> list[dict[str, Any]]:
+    timed = [item for group in groups for item in _timed(group, abbreviations)]
     want, got = _fold(timed), _fold([(w, 0.0) for w in words(heard, abbreviations)])
     ops: list[list[int]] = []
     for op, i, j, k, m in difflib.SequenceMatcher(None, [w[0] for w in want], [w[0] for w in got], autojunk=False).get_opcodes():
-        if op == "equal":
+        if op == "equal" or (op == "insert" and 0 < i < len(want) and {w[2] for w in got[k:m]} <= _LINKS
+                             and want[i - 1][2].split()[-1] in _NUMBER_WORDS and want[i][2].split()[0] in _NUMBER_WORDS):
             continue
         if ops and i - ops[-1][1] <= 1:   # cách nhau 1 tiếng: cùng một chỗ sai
             ops[-1][1], ops[-1][3] = j, m
@@ -114,7 +126,7 @@ def compare(cues: list[tuple[float, float, str]], heard: str, abbreviations: dic
             ops.append([i, j, k, m])
     show = lambda part: _cut(" ".join(w[2] for w in part))  # noqa: E731
     return [{"sec": round(want[min(i, len(want) - 1)][1], 1) if want else 0.0, "want": show(want[i:j]), "got": show(got[k:m]),
-             "before": show(want[max(0, i - 3):i])} for i, j, k, m in ops[:MAX_DIFFS]]
+             "before": show(want[max(0, i - 3):i])} for i, j, k, m in ops]
 
 
 def _cut(value: Any) -> str:

@@ -27,7 +27,7 @@
   const assets = Assets.create((name) => Api.BASE + "/" + S.current.id + "/assets/" + name);
   const exportUi = window.MotionExportUi.create($, setStatus);
   const review = window.MotionReview.create($, {
-    mark: () => $("moScript").value + JSON.stringify(S.segments),   // lời hoặc giọng đổi thì số giây của video cũ hết đúng
+    mark: () => JSON.stringify([$("moScript").value, S.segments.map((s) => s && [s.take, s.in, s.out, s.beats || []])]),   // lời hoặc giọng đổi thì số giây của video cũ hết đúng
     script: () => $("moScript").value,
     isOpen: (id) => !!S.current && S.current.id === id,
     done: exportUi.done, setStatus,
@@ -174,7 +174,7 @@
       if (miss && !window.confirm(miss + "Vẫn xuất?")) return;
       S.exporting = true;
       from = review.now();
-      job = { id: S.current.id, title: $("moTitle").value, model: S.model, parts: Align.audioParts(S.model.timing), srt: Subs.toSrt(cues) };
+      job = { id: S.current.id, title: $("moTitle").value, model: S.model, parts: Align.audioParts(S.model.timing), srt: Subs.toSrt(cues), ...from };
     });
     if (!job) return;
     player.pause();

@@ -80,7 +80,7 @@
       const got = await global.MotionApi.call("GET", "/" + id + "/review").catch(() => null);
       if (!got || !got.video || video || !hooks.isOpen(id)) return;   // vừa xuất xong bản mới hoặc đã sang dự án khác
       hooks.done(got.video);
-      offer({ id, name: got.video.name, ...now(), old: got.changed }, got.review);
+      offer({ id, name: got.video.name, ...(got.source || now()), old: got.changed }, got.review);
     }
 
     button.addEventListener("click", async () => {
@@ -94,7 +94,12 @@
         got = await global.MotionApi.call("POST", "/" + v.id + "/review", { name: v.name, script: v.script, rules: rules() });
       } catch (err) { fail = "Lỗi: " + err.message; }
       running = null;
-      if (!same(video, v)) {   // đang mở video khác: máy chủ đã cất kết quả
+      if (got && video && video.id === v.id && !same(video, v)) {   // vừa xuất thêm bản mới của chính dự án này
+        paint(v, got);
+        box.prepend(el("p", "mo-warn", "Kết quả này là của bản xuất trước. Bấm chấm lại để chấm bản mới."));
+        return;
+      }
+      if (!same(video, v)) {   // đang mở dự án khác: máy chủ đã cất kết quả
         hooks.setStatus(got ? "AI đã chấm xong video trước. Mở lại dự án đó để xem." : "AI chưa chấm được video trước. " + fail);
         return;
       }
