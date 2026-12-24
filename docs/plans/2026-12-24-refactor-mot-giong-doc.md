@@ -1,5 +1,5 @@
 # Một nguồn đọc duy nhất: giọng của bạn; gỡ edge-tts và mọi giọng AI khác
-Trạng thái: Đang làm · Người làm: Claude
+Trạng thái: Xong #40 · Người làm: Claude
 Nhánh: (mỗi GĐ 1 nhánh) · PR: #40· Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
