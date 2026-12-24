@@ -11,6 +11,7 @@
   const LONG = 110;   // câu tới chừng này chữ cái vẫn để nguyên làm 1 chữ chốt được
   const ITEM = 130;   // 1 mục của chuỗi liệt kê
   const STEP = /^(?:trước hết|trước tiên|đầu tiên|thứ (?:nhất|hai|ba|tư|năm|sáu|bảy)|(?:một|hai|ba|bốn|năm) là|tiếp theo|cuối cùng|\d+[.)])(?=[\s,:]|$)/i;
+  const HEAD = /^(?:trước hết|trước tiên|đầu tiên|thứ nhất|một là|1[.)])(?=[\s,:]|$)/i;   // mở một chuỗi mới
   const TAGS = /\{[^{}]*\}\s*/g;
   const STOP = /[.!?…]["”’')\]]*$/;
   const SHORT = /^[("“‘'[]*(?:(?:TP|Tp|ThS|Th|S|TS|PGS|GS|BS|KS|ST|Q|P|Mr|Mrs|Dr|vs)\.)+$/;   // viết tắt (cả PGS.TS.), chưa hết câu
@@ -101,9 +102,10 @@
   function units(paras) {
     const sents = paras.flatMap((p, para) => p.map((ideas) => ({ ideas, para, text: ideas.join(" ") })));
     const step = sents.map((x) => STEP.test(bareText(x.text)));
+    const next = sents.map((x, i) => step[i] && !!step[i - 1] && !HEAD.test(bareText(x.text)));   // nối tiếp bước ngay trước
     return sents.flatMap(({ ideas, para, text }, i) => {
-      const run = step[i] && !!(step[i - 1] || step[i + 1]), all = run && bareText(text).length <= ITEM ? [text] : ideas;
-      return all.map((idea, k) => ({ idea, para, run, more: run && !k && !!step[i - 1], mid: k > 0,   // more: nối tiếp bước trước; mid: đang giữa câu
+      const run = next[i] || !!next[i + 1], all = run && bareText(text).length <= ITEM ? [text] : ideas;
+      return all.map((idea, k) => ({ idea, para, run, more: next[i] && !k, mid: k > 0, end: k === all.length - 1,   // more: nối tiếp bước trước; mid: đang giữa câu; end: hết câu
         whole: !k && all.length > 1 ? { text, n: all.length } : null, ask: k === all.length - 1 && /\?["”’')\]]*$/.test(bareText(text)) }));
     });
   }
@@ -118,8 +120,8 @@
       for (const [last, had] of Object.entries(best[i] || {})) {
         const from = had.cost + (i && u.mid ? 4 : 0) + (i && u.more ? 3 : 0), out = had.out;
         const big = from + (last === "big" ? 0.6 : 0) + (u.run ? 1.5 : 0);
-        add(i + 1, "big", big + 1, [...out, { big: u.idea }]);
-        if (u.whole && (u.whole.n === 2 || bareText(u.whole.text).length <= LONG)) {
+        add(i + 1, "big", big + 1 + (u.mid ? 1.2 : 0), [...out, { big: u.idea }]);
+        if (u.whole && (bareText(u.whole.text).length <= LONG || (u.whole.n === 2 && still(u.whole.text) <= SLOW))) {
           add(i + u.whole.n, "big", big + (bareText(u.whole.text).length <= LONG ? 1.6 : 3), [...out, { big: u.whole.text }]);
         }
         if (last === "list") continue;
@@ -127,6 +129,7 @@
           const list = all.slice(i, i + n), end = list[n - 1], steps = list.filter((x) => x.run).length;
           if ((n > 1 && end.para !== list[n - 2].para && !end.more) || (n > GROUP && steps < n)) break;   // không gom qua đoạn khác, trừ các bước
           if (end.ask) asks++;   // câu hỏi hợp làm chữ chốt hơn
+          if (list.some((x, k) => k && !x.mid) && (u.mid || !end.end)) continue;   // khúc của câu bị cắt không nằm chung với câu khác
           if (n > 1) add(i + n, "list", from + 1 + (steps && steps < n ? 1.5 : 0) + 2 * asks, [...out, { list: list.map((x) => x.idea) }]);
         }
       }
