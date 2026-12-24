@@ -118,7 +118,7 @@ def test_xuat() -> None:
                 job = f"{no:016x}"
                 nua = len(data) // 2
                 assert _khuc(pid, data[:nua], job, 0, codec)["next"] == 1 and _khuc(pid, data[nua:], job, 1, codec)["next"] == 2
-                got = finish(job)
+                got = finish(job, script="# Bài", mark="m1")
                 ra = Path(got["path"])
                 v = _soi(ra)
                 assert ra.parent == exports and got["name"].startswith("3-meo-doc-nhanh-thu-") and motion_export.NAME_RE.fullmatch(got["name"])
@@ -129,6 +129,8 @@ def test_xuat() -> None:
                 assert abs(lufs + 14) < 1, f"am luong {lufs}"
                 assert _im_lang(ra, 2.1, 2.9) and not _im_lang(ra, 0.2, 1.8) and not _im_lang(ra, 3.2, 4.8), "tieng dat sai cho"
                 assert Path(motion_export.get_export(pid, got["name"]).path) == ra
+                assert json.loads(ra.with_suffix(".goc.json").read_text(encoding="utf-8")) == {"script": "# Bài", "mark": "m1"}
+                ra.with_suffix(".goc.json").unlink()
                 ra.unlink()
             assert not list(exports.iterdir()), "khong duoc de lai file tam"
 

@@ -42,6 +42,7 @@
       player.pause();
       render();
       player.still(Scenes.spotAtLine(S.model, 0));
+      page.opened(project ? project.id : null);   // hiện lại video xuất gần nhất
     }
 
     // Mỗi lúc chỉ 1 thao tác với máy chủ: bấm Lưu 2 lần không tạo 2 dự án.

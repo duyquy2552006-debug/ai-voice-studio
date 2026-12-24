@@ -45,6 +45,8 @@
     .mo-rec[hidden], .mo-player[hidden], .mo-done[hidden], #moRetry[hidden] { display: none; }
     .mo-done { margin-top: 12px; }
     .mo-done p { overflow-wrap: anywhere; }
+    .mo-done h4 { margin: 12px 0 4px; }
+    .mo-rv { margin: 6px 0; }
     #moProgress { flex: 1 1 auto; min-width: 0; }
     #moVoiceBar { flex-wrap: wrap; }
     .mo-scene-voice { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--text-muted); }
@@ -193,7 +195,9 @@
           <a id="moLink" class="btn btn-sm" target="_blank" rel="noopener">▶ Xem video</a>
           <a id="moDownload" class="btn btn-sm">⬇ Tải về</a>
           <a id="moSrt" class="btn btn-sm">⬇ Phụ đề .srt</a>
+          <button id="moReview" class="btn btn-sm" type="button" title="Gửi video và kịch bản cho Gemini gói Pro của bạn, không tốn thêm tiền">🔎 AI chấm (0đ)</button>
           <p class="mo-say">File nằm ở: <span id="moPath"></span></p>
+          <div id="moReviewOut" role="status"></div>
         </div>
       </section>
       <section class="card">
@@ -261,6 +265,7 @@
   <script src="motion/mo_export.js"></script>
   <script src="motion/mo_list.js"></script>
   <script src="motion/mo_export_ui.js"></script>
+  <script src="motion/mo_review.js"></script>
   <script src="motion/mo_timeline.js"></script>
   <script src="motion/mo_ai.js"></script>
   <script src="motion/mo_kho.js"></script>

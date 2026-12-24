@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 
 import dsp
 from routes import motion_store
+from routes.common import _atomic_write_json
 from routes.motion_voice import TAKE_RATE, TAKE_RE, _takes_dir
 
 
@@ -66,6 +67,8 @@ class FinishRequest(BaseModel):
     title: str = Field(default="", max_length=200)
     parts: list[Part] = Field(default_factory=list, max_length=motion_store.MAX_SCENES)
     srt: str = Field(default="", max_length=2_000_000)  # phụ đề do trang dựng, cất cạnh video cùng tên
+    script: str = Field(default="", max_length=motion_store.MAX_SCRIPT)  # kịch bản đã tạo ra video: «AI chấm» cần đúng bản này
+    mark: str = Field(default="", max_length=2_000_000)  # dấu của lời + giọng lúc xuất: trang so để biết dự án đã sửa chưa
 
 
 def _exports_dir(project_id: str) -> Path:
@@ -230,6 +233,11 @@ def export_finish(project_id: str, req: FinishRequest) -> dict[str, Any]:
         out.replace(final)
         if req.srt.strip():
             tmp.with_suffix(".srt").replace(final.with_suffix(".srt"))
+        if req.script:
+            try:
+                _atomic_write_json(final.with_suffix(".goc.json"), {"script": req.script, "mark": req.mark})
+            except OSError:
+                pass  # chỉ để «AI chấm» biết bản gốc: thiếu nó thì video vẫn dùng được
     except (RuntimeError, OSError) as exc:
         raise HTTPException(status_code=500, detail=f"Không ghép được video: {str(exc)[-300:]}") from exc
     finally:

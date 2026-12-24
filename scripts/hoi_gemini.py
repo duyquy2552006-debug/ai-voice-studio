@@ -17,13 +17,16 @@ import argparse
 import hashlib
 import json
 import re
-import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from agy_cli import build_agy_args, find_agy, parse_answer  # noqa: E402
+
 PROMPTS = ROOT / "scripts" / "prompts"
 WORK = ROOT / "workspace_data" / ".hoi_gemini"  # trong .gitignore
 LOG = WORK / "luot.jsonl"
@@ -41,29 +44,6 @@ def build_prompt(mode: str, **fields: str) -> str:
     """Lấy chữ lệnh trong scripts/prompts/ và điền chỗ trống (hàm thuần)."""
     text = (PROMPTS / MODES[mode]).read_text(encoding="utf-8")
     return text.format(review_format=REVIEW_FORMAT, **fields).strip()
-
-
-def build_agy_args(agy: str, prompt: str, model: str | None = None, add_dirs: list[str] | None = None) -> list[str]:
-    """Dựng dòng lệnh agy (hàm thuần, test được, không gọi gì)."""
-    args = [agy, "-p", prompt, "--output-format", "json", "--disable-slash-commands"]
-    if model:
-        args += ["--model", model]
-    for d in add_dirs or []:
-        args += ["--add-dir", d]
-    return args
-
-
-def parse_answer(out: str) -> tuple[str, bool]:
-    """Đầu ra `--output-format json` của agy → (câu trả lời, thành công?). Không phải JSON → in nguyên, coi là lỗi."""
-    lines = [ln for ln in out.splitlines() if ln.startswith("{")]
-    try:
-        d = json.loads(lines[-1] if lines else out)
-        text = str(d.get("response") or "").strip()
-        if d.get("status") == "SUCCESS" and text:
-            return text, True
-        return f"Gemini lỗi: {d.get('error') or d.get('status') or 'trả lời rỗng'}", False
-    except (ValueError, AttributeError):
-        return out.strip()[-2000:] or "(agy không trả gì)", False
 
 
 def count_tokens(out: str) -> int:
@@ -124,13 +104,6 @@ def thieu_tra_ngoai(text: str) -> str:
     return "dòng «Tra ngoài:» chưa có link"
 
 
-def find_agy() -> str:
-    for c in (shutil.which("agy"), Path.home() / ".gemini/bin/agy.exe", Path.home() / ".gemini/bin/agy"):
-        if c and Path(c).is_file():
-            return str(c)
-    sys.exit("Không thấy agy: mở Antigravity và đăng nhập gói Google AI Pro.")
-
-
 def git(*args: str, root: Path = ROOT) -> str:
     r = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
@@ -140,8 +113,9 @@ def git(*args: str, root: Path = ROOT) -> str:
 
 def run_agy(mode: str, prompt: str, model: str, timeout: int, add_dirs: list[str] | None = None) -> int:
     """Chạy 1 lượt agy, in câu trả lời; trả 2 nếu Gemini lỡ đổi file, 1 nếu agy lỗi, 0 nếu ổn."""
+    agy = find_agy() or sys.exit("Không thấy agy: mở Antigravity và đăng nhập gói Google AI Pro.")
     before = snapshot()
-    args = build_agy_args(find_agy(), prompt, model, add_dirs)
+    args = build_agy_args(agy, prompt, model, add_dirs)
     tokens, t0 = 0, time.time()
     try:
         r = subprocess.run(args, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)

@@ -130,7 +130,7 @@
       });
     }
     o.onProgress(0.92, "Đang ghép tiếng");
-    return Api.call("POST", path + "finish", { job, frames, title: o.title, parts: o.parts, srt: o.srt || "" });
+    return Api.call("POST", path + "finish", { job, frames, title: o.title, parts: o.parts, srt: o.srt || "", script: o.script || "", mark: o.mark || "" });
   }
 
   global.MotionExport = { run, ivfHeader, ivfFrame, FPS };
