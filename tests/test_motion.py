@@ -24,11 +24,12 @@ from routes import motion, motion_store  # noqa: E402
 from test_studio_e2e import _find_js_runtime  # noqa: E402
 
 MOTION_JS = ROOT / "static" / "motion"
+CU_PHAP = ("mo_core.js", "mo_types.js", "mo_lib.js", "mo_types2.js")
 
 # (tên ca, biểu thức JS dùng M = MotionCore, kết quả mong đợi)
 JS_CASES: list[tuple[str, str, Any]] = [
     ("mau: loai canh", "types(M.SAMPLE_SCRIPT)",
-     ["title", "bullets", "stat", "compare", "diagram", "quote", "kinetic"]),
+     ["title", "bullets", "stat", "compare", "cycle", "quote", "kinetic"]),
     ("mau: so nhip", "M.parseScript(M.SAMPLE_SCRIPT).scenes.map(s=>s.beats.length)", [1, 4, 1, 3, 3, 1, 1]),
     ("mau: ten + khong canh bao", "(r=>[r.title,r.warnings.length])(M.parseScript(M.SAMPLE_SCRIPT))",
      ["3 mẹo học nhanh gấp đôi", 0]),
@@ -107,7 +108,7 @@ def _chay_js() -> dict[str, Any] | None:
         body = ",".join(f"()=>({expr})" for _n, expr, _w in JS_CASES)
         script.write_text(
             "const fs=require('fs'),vm=require('vm');const ctx={window:{}};vm.createContext(ctx);"
-            f"vm.runInContext(fs.readFileSync({json.dumps(str(MOTION_JS / 'mo_core.js'))},'utf8'),ctx);"
+            f"{json.dumps([str(MOTION_JS / n) for n in CU_PHAP])}.forEach(f=>vm.runInContext(fs.readFileSync(f,'utf8'),ctx));"
             f"const M=ctx.window.MotionCore;{JS_HELPERS}"
             f"const got=[{body}].map(f=>{{try{{return {{v:f()}}}}catch(e){{return {{err:String(e)}}}}}});"
             f"new vm.Script(fs.readFileSync({json.dumps(str(MOTION_JS / 'mo_page.js'))},'utf8'));"

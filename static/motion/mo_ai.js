@@ -74,7 +74,7 @@
     for (const s of lines.slice(from, to)) {
       if (code ? s.trim() === "```" : FENCE.test(s)) code = !code;
       else if (!code && /^\s*([-*_])(\s*\1){2,}\s*$/.test(s)) continue;
-      out.push(code ? s : s.replace(/\\([[\]#*>|_-])/g, "$1").replace(/^\s*###+\s/, "## "));
+      out.push(code ? s : s.replace(/\\([[\]{}#*>|_-])/g, "$1").replace(/^\s*###+\s/, "## "));
     }
     return out.join("\n").trim();
   }

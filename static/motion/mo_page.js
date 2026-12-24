@@ -3,8 +3,7 @@
   "use strict";
 
   const Core = window.MotionCore;
-  const Draw = window.MotionDraw;
-  const Scenes = window.MotionScenes;
+  const Draw = window.MotionDraw, Scenes = window.MotionScenes;
   const Align = window.MotionAlign;
   const Subs = window.MotionSubs;
   const Assets = window.MotionAssets;
@@ -30,6 +29,7 @@
   let picsReady = Promise.resolve();    // xong khi mọi ảnh trong kịch bản đã nạp (hoặc máy chủ báo không có)
   let pending = null;      // bản thu chưa xử lý xong {body, ext, from, scenes}: giữ lại để gửi lại được
   const voice = window.MotionVoice.create((take) => Api.BASE + "/" + current.id + "/takes/" + take);
+  const infoOf = (take) => { const i = voice.info(take); return i && i.sound; };   // chỗ lặng của lượt thu, để đặt phụ đề và hình đúng từ
   const assets = Assets.create((name) => Api.BASE + "/" + current.id + "/assets/" + name);
   const exportUi = window.MotionExportUi.create($, setStatus);
   const player = window.MotionPlayer.create({ canvas: $("moCanvas"), play: $("moPlay"), seek: $("moSeek"), clock: $("moClock"), onTime: (t) => timeline.at(t),
@@ -68,8 +68,8 @@
   function render() {
     parsed = Core.parseScript($("moScript").value);
     const timing = Align.voiceTiming(parsed.scenes, segments, { rate: Api.readingRate() });
-    cues = Subs.cuesOf(parsed.scenes, timing, (take) => { const i = voice.info(take); return i && i.sound; }, $("moAspect").value === "9:16");
-    model = Scenes.buildModel(parsed.scenes, { aspect: $("moAspect").value, theme: $("moTheme").value, timing, subs: $("moSubs").checked ? cues : null, images: assets.images });
+    cues = Subs.cuesOf(parsed.scenes, timing, infoOf, $("moAspect").value === "9:16");
+    model = Scenes.buildModel(parsed.scenes, { aspect: $("moAspect").value, theme: $("moTheme").value, timing, subs: $("moSubs").checked ? cues : null, images: assets.images, infoOf });
     const voiced = timing.scenes.filter((s) => s.voice).length, n = parsed.scenes.length;
     $("moTotal").textContent = !n ? "" : n + " cảnh · " + (voiced === n ? "" : "ước tính ") + mmss(timing.total) + (voiced ? " · đã thu " + voiced + "/" + n : "");
     syncButtons();

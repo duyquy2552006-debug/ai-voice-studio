@@ -18,7 +18,8 @@ sys.path.insert(0, str(ROOT / "tests"))
 from test_studio_e2e import _find_js_runtime  # noqa: E402
 
 MOTION_JS = ROOT / "static" / "motion"
-MODULES = ["mo_core.js", "mo_types.js", "mo_draw.js", "mo_kinetic.js", "mo_scenes.js", "mo_scenes2.js", "mo_subs.js"]
+MODULES = ["mo_core.js", "mo_types.js", "mo_lib.js", "mo_types2.js", "mo_draw.js", "mo_kinetic.js", "mo_subs.js", "mo_icons.js", "mo_pics.js",
+           "mo_stage.js", "mo_scenes.js", "mo_scenes2.js", "mo_scenes3.js"]
 
 KHO = """# Tiêu đề video rất dài để thử xem chữ có tự thu nhỏ và xuống dòng mà không tràn ra ngoài khung hình hay không nhé
 ## Một tiêu đề phần khá dài để xem chữ có tự thu nhỏ và xuống dòng gọn gàng hay không
@@ -78,6 +79,26 @@ function chao(ten) {
 }
 ```
 Đọc phần này.
+## Kho đồ họa
+- {não} Ý có hình đứng cạnh chữ, dài để xuống dòng xem có đè lên nhau hay không nhé các bạn
+- Ý không hình
+Lời đọc {tiền} có hình bên cạnh và {khoanh tròn} khoanh tròn, rồi {mũi tên} mũi tên.
+[số] {tăng} 1.200.000 đồng | học phí
+[so sánh] {sai} Cách cũ | Cách mới
+- Đọc lại cả cuốn sách từ đầu tới cuối | Tự kiểm tra
+Lời {gạch bỏ} đọc.
+[sơ đồ] {sách} Đọc sách mỗi ngày -> {não} Ghi nhớ -> Dạy lại cho người khác cùng nghe -> {cúp} Giỏi
+[hình] tiền | Tiền không mua được giấc ngủ ngon mỗi đêm của bạn
+[hình] sách
+[hình] não | Não
+[hình] chưa có | Thiếu
+[dòng thời gian] {nhà máy} 1760 | Máy hơi nước ra đời ở nước Anh -> 1870 | Điện -> Không có mốc -> {rô bốt} 2010 | Trí tuệ nhân tạo -> 2026 | Nay -> 2050 | Mai
+Lời {đồng hồ} cuối.
+[vòng lặp] Học -> {câu hỏi} Tự kiểm tra lại toàn bộ kiến thức -> Ôn -> Nghỉ ngơi -> Lặp lại -> Dạy -> Bảy
+[vòng lặp] Một -> Hai
+[kim tự tháp] {giường} Ngủ đủ tám tiếng mỗi đêm -> Ăn -> Tập -> Uống -> Chơi -> Khác
+Lời {tia sáng} đọc {sao} ở đỉnh.
+**Chốt {sao} có hình**
 ## Phần cuối
 """
 

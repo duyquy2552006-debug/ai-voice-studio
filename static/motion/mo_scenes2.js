@@ -62,6 +62,8 @@
       }
       ctx.restore();
     });
+    const zone = now.beat.zone || { x: 0, y: 0, w: 1, h: 1 };
+    c.mark(now, x + zone.x * w, y + zone.y * h, zone.w * w, zone.h * h);
     const L = Ls[c.pos];
     if (L) Draw.drawText(ctx, L, F.x + F.w / 2, y + h + 28, { align: "center", color: th.text, em: th.accent, word: Draw.rise(c.t - now.start, Draw.pace(0.06, now.dur, L.count), 24) });
   };
@@ -88,6 +90,7 @@
         const h = Math.max(0, b.num / top) * tall * run, on = it.k === c.pos;
         if (h > 2) Draw.box(ctx, cx - bw / 2, base - 4 - h, bw, h, Math.min(14, h / 2), on ? th.accent : th.second);
         const V = run < 1 ? Draw.layout(ctx, Core.formatLike(b.num * run, b), { ...vo, min: vo.size, live: true }) : values[i];
+        c.mark(it, cx - V.w / 2, base - 14 - h - vh, V.w, vh);
         Draw.drawText(ctx, V, cx, base - 14 - h - vh, { align: "center", color: on ? th.accent : th.text });
         Draw.drawText(ctx, labels[i], cx, base + 20, { align: "center", color: th.text, em: th.accent });
       });
@@ -119,6 +122,7 @@
     const w = Math.min(area.w, Math.max(longest * cw + pad * 2, area.w * 0.6)), h = rows.length * lineH + pad * 2;
     const x = area.x + (area.w - w) / 2, y = area.y + (area.h - h) * 0.45, step = Math.min(0.25, it.dur * 0.5 / rows.length);
     const color = [th.text, th.muted, th.second, th.accent];
+    c.mark(it, x, y, w, h);
     kit.faded(ctx, kit.appear(c, it, 0.35), () => {
       Draw.box(ctx, x, y, w, h, 24, th.box, th.muted, 3);
       ctx.textBaseline = "alphabetic";

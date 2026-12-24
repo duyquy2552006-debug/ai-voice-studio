@@ -15,10 +15,11 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
 
+from test_motion_draw import MODULES as VE  # noqa: E402
 from test_studio_e2e import _find_js_runtime  # noqa: E402
 
 MOTION_JS = ROOT / "static" / "motion"
-MODULES = ["mo_core.js", "mo_draw.js", "mo_kinetic.js", "mo_scenes.js", "mo_align.js", "mo_subs.js", "mo_timeline.js"]
+MODULES = [*VE, "mo_align.js", "mo_timeline.js"]
 
 KICH_BAN = r"""
 const fs = require("fs"), vm = require("vm");

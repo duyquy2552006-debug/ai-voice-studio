@@ -87,7 +87,7 @@
 
   // no = thứ tự cảnh chữ chốt trong video: mỗi cảnh 1 kiểu, lần lượt, để không lặp.
   function draw(ctx, F, th, text, age, dur, no) {
-    if (age < 0) return;
+    if (age < 0) return null;
     const L = Draw.layout(ctx, text, {
       size: F.vertical ? 150 : 190, min: 48, maxW: F.w, maxH: F.h * 0.8, weight: 800
     });
@@ -103,6 +103,7 @@
     Draw.chalk(ctx, cx - w / 2, y + L.h + 26, cx + w / 2, y + L.h + 20, ease("outCubic", progress(age, 0.45, 0.5)),
       th.accent, 12, "chot" + no);
     ctx.restore();
+    return { x: cx - L.w / 2, y, w: L.w, h: L.h };
   }
 
   global.MotionKinetic = { NAMES, draw };
