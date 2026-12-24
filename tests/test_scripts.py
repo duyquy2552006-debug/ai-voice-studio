@@ -275,6 +275,10 @@ def test_hoi_gemini() -> None:
                        capture_output=True, env={**os.environ, "PYTHONIOENCODING": "cp1258"}, check=False)
     assert r.returncode == 0, r.stderr[-300:]
     # đọc câu trả lời JSON của agy
+    with tempfile.TemporaryDirectory() as td:
+        for ten in ("uploads", ".hoi_gemini", "motion"):
+            (Path(td) / "workspace_data" / ten).mkdir(parents=True)
+        assert sorted(p.name for p in hoi_gemini.private_paths(Path(td))) == ["motion", "uploads"] and hoi_gemini.private_paths(Path(td) / "x") == []
     assert hoi_gemini.parse_answer('log\n{"status": "SUCCESS", "response": "ổn"}') == ("ổn", True)
     assert hoi_gemini.parse_answer('{"status": "ERROR", "error": "hết hạn mức"}') == ("Gemini lỗi: hết hạn mức", False)
     assert hoi_gemini.parse_answer("không phải json") == ("không phải json", False)

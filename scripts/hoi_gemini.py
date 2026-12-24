@@ -7,7 +7,8 @@ Chế độ:
 
 Mỗi lượt ghi 1 dòng (chế độ, model, token, giây) vào workspace_data/.hoi_gemini/luot.jsonl.
 
-agy chạy với cwd = gốc repo này. Gemini chỉ được dặn bằng lời là không sửa file, nên script so NỘI DUNG các file khác HEAD
+agy chạy với cwd = gốc repo này, sau rào `agy_cli.fence`: không ghi, không chạy lệnh, không đọc workspace_data (key, giọng) hay file ngoài repo.
+Phòng khi rào hở, script vẫn so NỘI DUNG các file khác HEAD
 trước/sau (bắt được cả file đang sửa dở bị ghi đè; không thấy file bị .gitignore bỏ qua): có file đổi → in cảnh báo rõ + thoát mã 2 (người dùng tự xem `git status`, KHÔNG reset --hard / clean).
 """
 
@@ -19,13 +20,14 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from agy_cli import build_agy_args, find_agy, parse_answer  # noqa: E402
+from agy_cli import build_agy_args, fence, find_agy, parse_answer  # noqa: E402
 
 PROMPTS = ROOT / "scripts" / "prompts"
 WORK = ROOT / "workspace_data" / ".hoi_gemini"  # trong .gitignore
@@ -111,11 +113,19 @@ def git(*args: str, root: Path = ROOT) -> str:
     return r.stdout
 
 
+def private_paths(root: Path = ROOT) -> list[Path]:
+    """Dữ liệu riêng trong repo (key, giọng, video): Gemini chỉ cần đọc code và tài liệu. Chừa chỗ cất diff.patch."""
+    data = root / "workspace_data"
+    return [p for p in data.iterdir() if p.name != WORK.name] if data.is_dir() else []
+
+
 def run_agy(mode: str, prompt: str, model: str, timeout: int, add_dirs: list[str] | None = None) -> int:
     """Chạy 1 lượt agy, in câu trả lời; trả 2 nếu Gemini lỡ đổi file, 1 nếu agy lỗi, 0 nếu ổn."""
     agy = find_agy() or sys.exit("Không thấy agy: mở Antigravity và đăng nhập gói Google AI Pro.")
     before = snapshot()
-    args = build_agy_args(agy, prompt, model, add_dirs)
+    with tempfile.NamedTemporaryFile("w", suffix=".json", prefix="avs_rao_", encoding="utf-8", delete=False) as f:
+        json.dump(fence(ROOT, *map(Path, add_dirs or []), hide=private_paths()), f, ensure_ascii=False)
+    args = [*build_agy_args(agy, prompt, model, add_dirs), "--settings", f.name]
     tokens, t0 = 0, time.time()
     try:
         r = subprocess.run(args, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
@@ -124,6 +134,8 @@ def run_agy(mode: str, prompt: str, model: str, timeout: int, add_dirs: list[str
         tokens = count_tokens(r.stdout)
     except subprocess.TimeoutExpired:
         out, code = f"Quá {timeout}s, agy bị dừng.", 1
+    finally:
+        Path(f.name).unlink(missing_ok=True)
     print(out)
     secs = time.time() - t0
     log_run(mode, model, tokens, secs, code == 0)
