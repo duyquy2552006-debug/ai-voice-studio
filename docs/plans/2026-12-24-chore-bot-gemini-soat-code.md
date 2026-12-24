@@ -1,6 +1,6 @@
 # Bỏ bước Gemini soát code khỏi quy trình
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: chore/bot-gemini-soat-code · PR: · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
+Nhánh: chore/bot-gemini-soat-code · PR: #35· Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
 - 2026-12-24: đã sửa luật, script, test · Bước tiếp: mở PR, `/code-review`, merge khi xanh; rồi quay lại việc đọc bằng giọng của bạn.
