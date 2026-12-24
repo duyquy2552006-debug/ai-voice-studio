@@ -69,6 +69,8 @@ def test_so_loi() -> None:
     for noi, nghe in (("hoà thuận, kỹ lưỡng", "hòa thuận kĩ lưỡng"), ("24 người", "hai mươi tư người"), ("<breath> Chào bạn", "chào bạn"), ("21 con", "hai mốt con"), ("25 con", "hai lăm con"), ("uống 5-10 cốc", "uống năm đến mười cốc"), ("35 con", "ba mươi nhăm con")):
         assert review_text.compare([(0, 1, noi)], nghe) == [], noi
     for noi, nghe in (("Đội nhà thắng 2-1", "đội nhà thắng hai một"), ("Mở cửa 24-7", "mở cửa hai mươi bốn bảy"), ("5 - 3 = 2", "năm trừ ba bằng hai"),
+                      ("Uống 20-30 cốc", "uống hai mươi đến ba mươi cốc"), ("Uống 20-30 cốc", "uống hai mươi ba mươi cốc"), ("Quy tắc 50/30", "quy tắc năm mươi trên ba mươi"),
+                      ("Ngày 05-10-2025 20 người", "ngày năm tháng mười năm hai nghìn không trăm hai mươi lăm hai mươi người"),
                       ("Gọi 0912-345-678 nhé", "gọi không chín một hai ba bốn năm sáu bảy tám nhé")):
         assert review_text.compare([(0, 1, noi)], nghe) == [], (noi, review_text.compare([(0, 1, noi)], nghe))
     assert review_text.compare([(0, 1, "Đi đâu")], "đi đến đâu"), "chữ nối không nằm giữa 2 số thì vẫn là thừa chữ"

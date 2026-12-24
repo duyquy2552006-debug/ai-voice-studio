@@ -22,7 +22,7 @@ _SAME = {"ngàn": "nghìn", "nhăm": "lăm", "tư": "bốn", "mốt": "một", "
 _DIGITS = set(vi_text._VI_DIGITS[1:])
 _ONES = (_DIGITS - {"năm"}) | {"lăm"}  # chữ số hàng đơn vị sau «mươi»; «năm» ở đó là năm tháng
 _TONES = "\u0300\u0301\u0303\u0309\u0323"
-_PHONE_RE = re.compile(r"(?<![\d.,-])0\d(?:[ .-]?\d){8,9}(?![\d.,-]*\d)")
+_PHONE_RE = re.compile(r"(?<![\d.,-])(?!\d\d[ .-]\d{1,2}[ .-]\d{4}(?!\d))0\d(?:[ .-]?\d){8,9}(?![\d.,-]*\d)")
 # Chữ nối giữa hai số mà vi_text để nguyên dấu («5-10», «5 - 3 = 2», «24/7»): đọc thêm ra là đúng.
 _LINKS = {"đến", "tới", "trừ", "bằng", "phần", "trên"}
 _NUMBER_WORDS = {_v for _v in vi_text._VI_DIGITS} | {"mười", "mươi", "mốt", "lăm", "tư", "trăm", "nghìn", "triệu", "tỷ"}
@@ -41,12 +41,15 @@ def parse_srt(text: str) -> list[tuple[float, float, str]]:
     return cues
 
 
-def words(text: str, abbreviations: dict[str, str] | None = None) -> list[str]:
-    """Lời → từng tiếng như lúc đọc lên. vi_text để nguyên vài số («50/30/20», «1 năm»): ở đây đổi nốt ra chữ."""
+def words(text: str, abbreviations: dict[str, str] | None = None, gaps: bool = False) -> list[str]:
+    """Lời → từng tiếng như lúc đọc lên. vi_text để nguyên vài số («50/30/20», «1 năm»): ở đây đổi nốt ra chữ.
+    gaps: chèn «|» vào dấu nối giữa hai số («20-30»), để không dính thành «hai (mươi) ba»."""
     text = _PHONE_RE.sub(lambda m: " ".join(re.sub(r"\D", "", m.group())), text)  # số điện thoại đọc từng số
     plain = vi_text.normalize_vietnamese_for_tts(vi_text.INLINE_TAG_PATTERN.sub(" ", text), abbreviations=abbreviations)
+    if gaps:
+        plain = re.sub(r"(?<=\d)\s*[-–/]\s*(?=\d)", " | ", plain)
     out: list[str] = []
-    for w in re.findall(r"\d+|[^\W\d_]+", vi_text.INLINE_TAG_PATTERN.sub(" ", plain).lower()):
+    for w in re.findall(r"\||\d+|[^\W\d_]+", vi_text.INLINE_TAG_PATTERN.sub(" ", plain).lower()):
         if not w.isdecimal():
             out.append(w)
         elif len(w) > 12 or (len(w) > 1 and w[0] == "0"):
@@ -68,6 +71,8 @@ def _fold(items: list[tuple[str, float]]) -> list[tuple[str, float, str]]:
     """→ [(tiếng để so, giây, chữ để hiện)]. «hai mươi bảy» và «hai bảy» là một: chữ «mươi» đứng giữa hai chữ số chỉ còn để hiện."""
     out: list[tuple[str, float, str]] = []
     for i, (word, sec) in enumerate(items):
+        if word == "|":
+            continue
         after = items[i + 1][0] if i + 1 < len(items) else ""
         if word == "mươi" and i and items[i - 1][0] in _DIGITS and _SAME.get(after, after) in _ONES:
             out[-1] = (*out[-1][:2], out[-1][2] + " mươi")
@@ -90,9 +95,9 @@ def _sentences(cues: list[Cue]) -> list[list[Cue]]:
     return groups
 
 
-def _timed(group: list[Cue], abbreviations: dict[str, str] | None) -> list[tuple[str, float]]:
+def _timed(group: list[Cue], abbreviations: dict[str, str] | None, gaps: bool) -> list[tuple[str, float]]:
     """Từng tiếng của 1 câu nói kèm giây ước tính, chia theo số tiếng của mỗi câu phụ đề."""
-    whole = words(" ".join(c[2] for c in group), abbreviations)
+    whole = words(" ".join(c[2] for c in group), abbreviations, gaps)
     sizes = [max(1, len(words(c[2], abbreviations))) for c in group]
     out = []
     for i, w in enumerate(whole):
@@ -107,13 +112,13 @@ def _timed(group: list[Cue], abbreviations: dict[str, str] | None) -> list[tuple
 def compare(cues: list[tuple[float, float, str]], heard: str, abbreviations: dict[str, str] | None = None) -> list[dict[str, Any]]:
     """Chỗ nghe được khác lời phải đọc: [{sec, want, got, before}], want/got rỗng = thừa chữ/mất chữ."""
     # Chỗ ngắt giữa 2 câu phụ đề có thể nằm giữa 1 số («đúng 5» + «kg») hoặc giữa 2 ý («nhóm 2» + «K và D»), .srt không ghi rõ.
-    # Đổi số theo cả hai cách, lấy cách khớp với lời nghe được hơn.
-    ways = [_diff(groups, heard, abbreviations) for groups in (_sentences(cues), [[c] for c in cues])]
+    # «20-30» cũng có 2 cách đọc đúng: có và không có chữ «đến». Thử mọi cách, lấy cách khớp với lời nghe được nhất.
+    ways = [_diff(groups, heard, abbreviations, gaps) for groups in (_sentences(cues), [[c] for c in cues]) for gaps in (False, True)]
     return min(ways, key=len)[:MAX_DIFFS]
 
 
-def _diff(groups: list[list[Cue]], heard: str, abbreviations: dict[str, str] | None) -> list[dict[str, Any]]:
-    timed = [item for group in groups for item in _timed(group, abbreviations)]
+def _diff(groups: list[list[Cue]], heard: str, abbreviations: dict[str, str] | None, gaps: bool) -> list[dict[str, Any]]:
+    timed = [item for group in groups for item in _timed(group, abbreviations, gaps)]
     want, got = _fold(timed), _fold([(w, 0.0) for w in words(heard, abbreviations)])
     ops: list[list[int]] = []
     for op, i, j, k, m in difflib.SequenceMatcher(None, [w[0] for w in want], [w[0] for w in got], autojunk=False).get_opcodes():
