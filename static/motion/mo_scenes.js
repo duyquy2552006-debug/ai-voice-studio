@@ -9,7 +9,8 @@
   const EXIT = 0.35;   // giây cảnh mờ đi trước khi sang cảnh sau (nằm trong khoảng nghỉ giữa cảnh)
 
   // ---------- bối cảnh của 1 khung hình ----------
-  // c: {ctx, F, th, sc, tm, t, seed, no, items, pos, images} — items: nhịp nội dung (bỏ nhịp tiêu đề phần), pos: nhịp đang đọc.
+  // c: {ctx, F, th, sc, tm, t, seed, no, items, pos, images, mark} — items: nhịp nội dung (bỏ nhịp tiêu đề phần), pos: nhịp đang đọc.
+  // mark(nhịp, x, y, rộng, cao): báo nội dung của nhịp nằm đâu, để MotionStage khoanh tròn, gạch chân… đúng chỗ.
   function appear(c, it, dur, name) { return ease(name || "outCubic", progress(c.t, it.start, dur || 0.45)); }
 
   // Nhịp đã đọc qua thì mờ bớt để mắt theo nhịp đang đọc.
@@ -46,9 +47,10 @@
     if (own) {
       const b0 = c.tm.beats[0], b1 = c.tm.beats[1];
       const k = b1 ? ease("inOutCubic", progress(c.t, b1.start - 0.25, 0.5)) : 0;
-      const s = lerp(big, 1, k);
+      const s = lerp(big, 1, k), y = lerp(F.y + (F.h - L.h * big) / 2, F.y, k);
+      c.mark({ j: 0 }, F.x, y, L.w * s, L.h * s);
       ctx.save();
-      ctx.translate(F.x, lerp(F.y + (F.h - L.h * big) / 2, F.y, k));
+      ctx.translate(F.x, y);
       ctx.scale(s, s);
       Draw.drawText(ctx, L, 0, 0, { color: th.text, em: th.accent, word: Draw.rise(c.t - b0.start, Draw.pace(0.06, b0.dur, L.count), 30) });
       Draw.chalk(ctx, 0, L.h + 12, Math.min(L.w, 340), L.h + 8, ease("outCubic", progress(c.t, b0.start + 0.35, 0.5)), th.accent, 9, c.seed);
@@ -58,6 +60,27 @@
     }
     const top = L.h + (own ? 64 : 56);
     return { x: F.x, y: F.y + top, w: F.w, h: F.h - top };
+  }
+
+  // Hộp của sơ đồ và vòng lặp. pics: trong cảnh có hộp kèm hình → chừa chỗ (hộp cao: hình trên chữ, hộp dẹt: hình bên trái).
+  function nodeText(c, texts, bw, bh, pics) {
+    const tall = bh >= 240, ps = !pics ? 0 : tall ? Math.min(190, bh * 0.48) : Math.min(120, bh * 0.75, bw * 0.3);
+    const o = { min: 24, maxW: bw - 56 - (tall ? 0 : ps), maxH: bh - 40 - (tall ? ps : 0), weight: 600, tall, ps };
+    return { ...o, size: Math.min(...texts.map((s) => Draw.layout(c.ctx, s, { size: 66, ...o }).size)) };
+  }
+
+  function node(c, it, x, y, bw, bh, o) {
+    const { ctx, th } = c, now = it.k === c.pos, p = progress(c.t, it.start, 0.4), color = now ? th.onAccent : th.text;
+    faded(ctx, progress(p, 0, 0.4), () => {
+      const s = lerp(0.8, 1, ease("outBack", p)), L = Draw.layout(ctx, it.beat.text, o), ps = it.beat.pic ? o.ps : 0;
+      ctx.translate(x + bw / 2, y + bh / 2);
+      ctx.scale(s, s);
+      Draw.box(ctx, -bw / 2, -bh / 2, bw, bh, 26, now ? th.accent : th.box, now ? th.accent : th.muted, 5);
+      const px = o.tall ? 0 : -bw / 2 + 24 + ps / 2, py = o.tall ? -(L.h + ps) / 2 + ps / 2 : 0;
+      if (ps) global.MotionPics.draw(ctx, it.beat.pic, px, py, ps, c.t - it.start, th, { quiet: true, color: now ? th.onAccent : th.accent });
+      Draw.drawText(ctx, L, o.tall ? 0 : ps / 2, -L.h / 2 + (o.tall ? ps / 2 : 0), { align: "center", color });
+    });
+    c.mark(it, x, y, bw, bh);
   }
 
   // ---------- từng loại cảnh ----------
@@ -71,6 +94,7 @@
       });
       const y = F.y + (F.h - L.h) / 2, step = Draw.pace(0.07, b.dur, L.count);
       Draw.drawText(ctx, L, F.x, y, { color: th.text, em: th.accent, word: Draw.rise(c.t - b.start, step, 60) });
+      c.mark(b, F.x, y, L.w, L.h);
       const last = L.lines[L.lines.length - 1];
       const from = b.start + Math.min(0.9, L.count * step) + 0.15;
       Draw.chalk(ctx, F.x, y + L.h + 22, F.x + (last ? last.width : 0), y + L.h + 12,
@@ -81,7 +105,7 @@
       const { ctx, F, th } = c;
       const area = header(c);
       const list = page(c, c.items, c.pos, F.vertical ? 7 : 5);
-      const indent = 92;
+      const pics = list.some((it) => it.beat.pic), indent = pics ? 150 : 92;
       const S = Draw.stack(ctx, list.map((it) => it.beat.text), {
         size: F.vertical ? 76 : 92, min: 30, w: area.w - indent, h: area.h, gap: 0.6, weight: 600
       });
@@ -89,10 +113,12 @@
       list.forEach((it, k) => {
         const L = S.items[k], p = appear(c, it), top = y;
         faded(ctx, p * dim(c, it.k), () => {
-          Draw.chalk(ctx, area.x, top + L.lineH * 0.53, area.x + 52, top + L.lineH * 0.5,
+          if (it.beat.pic) global.MotionPics.draw(ctx, it.beat.pic, area.x + 60, top + L.lineH / 2, Math.min(130, L.lineH + S.gap * 0.7), c.t - it.start, th, { quiet: true });
+          else Draw.chalk(ctx, area.x, top + L.lineH * 0.53, area.x + 52, top + L.lineH * 0.5,
             ease("outCubic", progress(c.t, it.start, 0.3)), th.accent, 10, c.seed + it.k);
           Draw.drawText(ctx, L, area.x + indent + (1 - p) * 40, top, { color: th.text, em: th.accent });
         });
+        c.mark(it, area.x + indent, top, L.w, L.h);
         y += L.h + S.gap;
       });
     },
@@ -114,6 +140,7 @@
       list.forEach((it, k) => {
         const L = S.items[k];
         Draw.drawText(ctx, L, area.x, y, { color: th.text, em: th.accent, word: Draw.rise(c.t - it.start, Draw.pace(0.14, it.dur, L.count), 24) });
+        c.mark(it, area.x, y, L.w, L.h);
         y += L.h + S.gap;
       });
     },
@@ -141,6 +168,7 @@
         const y = area.y + (F.vertical ? ch * k : 0) + (ch - total) / 2;
         const V = Vs[k], label = Ls[k], counts = typeof b.num === "number";
         const p = appear(c, it, 0.3);
+        c.mark(it, cx - V.w / 2, y, V.w, vh);
         const run = ease("outCubic", progress(c.t, it.start, Math.min(1.4, Math.max(0.7, it.dur * 0.6))));
         faded(ctx, p * dim(c, it.k), () => {
           // Số đang chạy xếp bằng đúng cỡ của số cuối, nên không giật cỡ chữ.
@@ -174,6 +202,7 @@
       const each = Math.min((area.h - headH - 60) / Math.max(1, rows.length), F.vertical ? 260 : 200);
       area.y += Math.max(0, area.h - headH - 60 - each * rows.length) * 0.4;
       const p = appear(c, head);
+      c.mark(head, area.x, area.y, area.w, headH);
       faded(ctx, p, () => {
         [th.second, th.accent].forEach((color, i) => {
           Draw.drawText(ctx, H[i], X[i] + (i ? 1 : -1) * (1 - p) * 50, area.y, { color });
@@ -188,6 +217,7 @@
       const size = Math.min(...cells.flat().map((s) => Draw.layout(ctx, s, { size: F.vertical ? 56 : 76, ...small }).size));
       rows.forEach((it, k) => {
         const a = appear(c, it), y = top + each * k;
+        c.mark(it, area.x, y, area.w, each - 24);
         faded(ctx, a * dim(c, it.k), () => {
           cells[k].forEach((s, i) => {
             const L = Draw.layout(ctx, s, { size, ...small });
@@ -204,15 +234,13 @@
       const list = page(c, c.items, c.pos, F.vertical ? 5 : 4, true);
       const n = list.length, link = F.vertical ? 92 : 120;
       const bw = F.vertical ? area.w * 0.86 : Math.min(480, (area.w - link * (n - 1)) / n);
-      const bh = F.vertical ? Math.min(180, (area.h - link * (n - 1)) / n) : Math.min(300, area.h * 0.6);
+      const pics = list.some((it) => it.beat.pic);
+      const bh = F.vertical ? Math.min(180, (area.h - link * (n - 1)) / n) : Math.min(pics ? 380 : 300, area.h * (pics ? 0.7 : 0.6));
       const x0 = F.vertical ? area.x + (area.w - bw) / 2 : area.x + (area.w - bw * n - link * (n - 1)) / 2;
       const y0 = F.vertical ? area.y + (area.h - bh * n - link * (n - 1)) / 2 : area.y + (area.h - bh) * 0.45;
-      const texts = list.map((it) => it.beat.text);
-      const o = { min: 26, maxW: bw - 56, maxH: bh - 40, weight: 600 };
-      const size = Math.min(...texts.map((s) => Draw.layout(ctx, s, { size: 66, ...o }).size));
+      const o = nodeText(c, list.map((it) => it.beat.text), bw, bh, pics);
       list.forEach((it, k) => {
         const x = F.vertical ? x0 : x0 + (bw + link) * k, y = F.vertical ? y0 + (bh + link) * k : y0;
-        const now = it.k === c.pos;
         if (k > 0) {
           // Mũi tên chạy tới trước khi hộp hiện.
           const a = progress(c.t, it.start - 0.2, 0.3);
@@ -226,15 +254,7 @@
             }
           }
         }
-        const p = progress(c.t, it.start, 0.4);
-        faded(ctx, progress(p, 0, 0.4), () => {
-          const s = lerp(0.8, 1, ease("outBack", p));
-          ctx.translate(x + bw / 2, y + bh / 2);
-          ctx.scale(s, s);
-          Draw.box(ctx, -bw / 2, -bh / 2, bw, bh, 26, now ? th.accent : th.box, now ? th.accent : th.muted, 5);
-          const L = Draw.layout(ctx, texts[k], { size, ...o });
-          Draw.drawText(ctx, L, 0, -L.h / 2, { align: "center", color: now ? th.onAccent : th.text });
-        });
+        node(c, it, x, y, bw, bh, o);
       });
     },
 
@@ -242,19 +262,23 @@
       const b = c.items[0];
       // Tên phần đọc trước: hiện to rồi nhường cả khung cho chữ chốt.
       if (c.sc.beats[0].kind === "heading") faded(c.ctx, 1 - progress(c.t, b.start - 0.05, 0.2), () => header(c));
-      global.MotionKinetic.draw(c.ctx, c.F, c.th, b.beat.text, c.t - b.start, b.dur, c.no);
+      const at = global.MotionKinetic.draw(c.ctx, c.F, c.th, b.beat.text, c.t - b.start, b.dur, c.no);
+      if (at) c.mark(b, at.x, at.y, at.w, at.h);
     }
   };
 
   // ---------- cả video ----------
   // Gom mọi thứ cần để vẽ. timing: giờ thật sau khi thu; không có thì dùng giờ ước tính. subs: phụ đề (MotionSubs.cuesOf), null = tắt.
+  // infoOf(lượt thu): kết quả nghe (MotionAlign.analyse), để hình của kho hiện đúng từ; không có thì chia đều theo âm tiết.
   // images: Map tên ảnh → {img, w, h} (MotionAssets), ảnh chưa có thì vẽ khung báo thiếu.
   function buildModel(scenes, o) {
     const opt = o || {};
     let chot = 0;
+    const timing = opt.timing || Core.estimateTiming(scenes);
     return {
       scenes,
-      timing: opt.timing || Core.estimateTiming(scenes),
+      timing,
+      stage: global.MotionStage.plan(scenes, timing, opt.infoOf),
       subs: opt.subs || null,
       images: opt.images || null,
       frame: Draw.frameOf(opt.aspect, !!opt.subs),
@@ -298,7 +322,7 @@
       const sc = model.scenes[i], tm = model.timing.scenes[i];
       const items = [];
       sc.beats.forEach((beat, j) => {
-        if (beat.kind !== "heading") items.push({ beat, start: tm.beats[j].start, dur: tm.beats[j].dur, k: items.length });
+        if (beat.kind !== "heading") items.push({ beat, start: tm.beats[j].start, dur: tm.beats[j].dur, k: items.length, j });
       });
       let pos = 0;
       items.forEach((it, k) => { if (it.start <= t) pos = k; });
@@ -306,7 +330,10 @@
       const out = last ? 0 : progress(t, tm.start + tm.dur, EXIT);
       faded(ctx, 1 - out, () => {
         ctx.translate(0, -40 * out * out);
-        PAINT[sc.type]({ ctx, F, th, sc, tm, t, seed: "canh" + i + "-", no: model.kineticNo[i], items, pos, images: model.images });
+        const c = { ctx, F, th, sc, tm, t, seed: "canh" + i + "-", no: model.kineticNo[i], items, pos, images: model.images, mark() {} };
+        if (!items.length) header(c);
+        else if (model.stage[i]) global.MotionStage.show(c, model.stage[i], PAINT[sc.type]);
+        else PAINT[sc.type](c);
       });
     }
     const cue = model.subs && global.MotionSubs.cueAt(model.subs, t);
@@ -314,5 +341,5 @@
     ctx.restore();
   }
 
-  global.MotionScenes = { PAINT, kit: { header, faded, page, appear }, buildModel, sceneAt, spotAtLine, renderFrame };
+  global.MotionScenes = { PAINT, kit: { header, faded, page, appear, dim, node, nodeText }, buildModel, sceneAt, spotAtLine, renderFrame };
 })(window);

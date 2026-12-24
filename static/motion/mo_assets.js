@@ -45,13 +45,13 @@
   function insertLine(text, cursor, name) {
     const lines = text.split("\n");
     let at = text.slice(0, cursor).split("\n").length;
-    // Con trỏ ở giữa khối code: ra khỏi khối. Ở ảnh hoặc bảng so sánh: xuống dưới các dòng '-' của nó.
+    // Con trỏ ở giữa khối code: ra khỏi khối. Ở cảnh có các dòng '-' riêng (ảnh, bảng so sánh, dòng thời gian…): xuống dưới các dòng '-' của nó.
     let open = false;
     const flip = (s) => { if (open ? s.trim() === "```" : /^```[\w+#.-]*$/.test(s.trim())) open = !open; };
     lines.slice(0, at).forEach(flip);
     while (open && at < lines.length) flip(lines[at++]);
     const scenes = global.MotionCore.parseScript(text).scenes, no = scenes.filter((s) => s.line <= at).length;
-    if (no && ["image", "compare"].includes(scenes[no - 1].type)) {
+    if (no && global.MotionCore.SCENE_TYPES.find((t) => t.id === scenes[no - 1].type).cont) {
       let end = no < scenes.length ? scenes[no].line - 1 : lines.length;
       while (end > at && !lines[end - 1].trim()) end--;
       at = Math.max(at, end);

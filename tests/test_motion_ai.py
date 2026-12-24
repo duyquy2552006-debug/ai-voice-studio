@@ -59,7 +59,7 @@ const bam = (id) => $(id).h.click(), ghi = () => $("moAiNote").textContent;
 """
 
 MONG_DOI: dict[str, Any] = {
-    "du_luat": [10, True, True, True],
+    "du_luat": [14, True, True, True],
     "vong_mau": True,
     "boc_3_dau": [[True, "title,code,kinetic"], [True, "title,code,kinetic"]],
     "khong_boc": True,
@@ -90,7 +90,7 @@ def test_nho_ai() -> None:
     try:
         js, out = tmp / "run.js", tmp / "out.json"
         js.write_text(KICH_BAN, encoding="utf-8")
-        files = [str(ROOT / "static" / "motion" / n) for n in ("mo_core.js", "mo_types.js", "mo_ai.js")]
+        files = [str(ROOT / "static" / "motion" / n) for n in ("mo_core.js", "mo_types.js", "mo_lib.js", "mo_types2.js", "mo_ai.js")]
         env = {**os.environ, "ELECTRON_RUN_AS_NODE": "1", "AVS_CFG": json.dumps({"files": files, "out": str(out)})}
         proc = subprocess.run([runtime, str(js)], env=env, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=20, check=False)

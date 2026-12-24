@@ -89,17 +89,23 @@
     return out;
   }
 
+  // Các từ của nhịp j và giờ từng từ (tính từ đầu nhịp). tm: giờ của cảnh; chưa thu thì coi như đọc đều.
+  function beatWords(beat, tm, j, infoOf) {
+    const words = Core.spokenText(beat).split(/\s+/).filter(Boolean), v = tm.voice, { start, dur } = tm.beats[j];
+    if (!words.length) return { words, at: [] };
+    const a = v ? v.in + start - tm.start : 0;
+    const spans = v ? soundSpans(infoOf ? infoOf(v.take) : null, a, a + dur) : [[0, Math.max(0.3, dur - Core.TIMING_DEFAULTS.beatGap)]];
+    return { words, at: wordTimes(words, spans) };
+  }
+
   /* Phụ đề cả video → [{start, end, text}]. timing: MotionAlign.voiceTiming; infoOf(take) → kết quả analyse của lượt thu (hoặc null). */
   function cuesOf(scenes, timing, infoOf, vertical) {
     const max = vertical ? MAX_CHARS.tall : MAX_CHARS.wide, cues = [];
     scenes.forEach((sc, i) => {
-      const tm = timing.scenes[i], v = tm.voice;
+      const tm = timing.scenes[i];
       sc.beats.forEach((beat, j) => {
-        const words = Core.spokenText(beat).split(/\s+/).filter(Boolean);
+        const { words, at } = beatWords(beat, tm, j, infoOf), { start } = tm.beats[j];
         if (!words.length) return;
-        const { start, dur } = tm.beats[j], a = v ? v.in + start - tm.start : 0;
-        const spans = v ? soundSpans(infoOf(v.take), a, a + dur) : [[0, Math.max(0.3, dur - Core.TIMING_DEFAULTS.beatGap)]];
-        const at = wordTimes(words, spans);
         for (const [x, y] of splitLines(words, max)) {
           cues.push({ start: start + at[x][0], end: start + at[y - 1][1], text: words.slice(x, y).join(" ") });
         }
@@ -125,5 +131,5 @@
     return cues.map((c, i) => (i + 1) + "\n" + stamp(c.start) + " --> " + stamp(c.end) + "\n" + c.text + "\n").join("\n");
   }
 
-  global.MotionSubs = { wordTimes, soundSpans, splitLines, cuesOf, cueAt, toSrt };
+  global.MotionSubs = { wordTimes, beatWords, soundSpans, splitLines, cuesOf, cueAt, toSrt };
 })(window);

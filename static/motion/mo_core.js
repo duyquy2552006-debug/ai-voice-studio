@@ -124,13 +124,13 @@
       id: "kinetic", label: "Chữ chốt", syntax: "**chữ chốt**",
       rule: "Dòng chỉ gồm '**chữ**' là câu chốt ngắn, chữ chuyển động to giữa màn hình.",
       match(line) {
-        const m = /^\*\*([^*]+)\*\*$/.exec(line);
-        return m ? { newScene: true, beats: [{ kind: "kinetic", text: m[1].trim() }] } : null;
+        const m = /^((?:\{[^{}]+\}\s*)*)\*\*([^*]+)\*\*((?:\s*\{[^{}]+\})*)$/.exec(line);   // {tên}: thẻ của kho đồ họa
+        return m ? { newScene: true, beats: [{ kind: "kinetic", text: (m[1] + m[2].trim() + m[3]).trim() }] } : null;
       }
     }
   ];
 
-  // Trùng giới hạn của server (routes/motion_store.py); vượt thì không lưu được nên phải báo ngay khi gõ.
+  // Trùng giới hạn của server (routes/motion_store.py): vượt thì không lưu được.
   const LIMITS = { scenes: 300, beats: 200 };
 
   const TYPE_BY_ID = {};
@@ -138,6 +138,7 @@
 
   // Thêm loại cảnh từ file khác (mo_types.js). check(cảnh) → [{line, msg}]: nhắc riêng của loại đó.
   function addType(t) { SCENE_TYPES.push(t); TYPE_BY_ID[t.id] = t; }
+  const finishers = [];   // việc làm sau khi đọc xong kịch bản (mo_lib.js bóc thẻ hình): fn({title, scenes, warnings})
 
   function matchLine(line) {
     const tagM = /^\[([^\]]+)\]\s*(.*)$/.exec(line);
@@ -210,7 +211,7 @@
       if (/^```[\w+#.-]*$/.test(line)) { fence = { line: lineNo, rows: [] }; return; }
       if (!line) return;
 
-      const cont = scene && TYPE_BY_ID[scene.type] && TYPE_BY_ID[scene.type].cont ? TYPE_BY_ID[scene.type].cont(line) : null;
+      const cont = scene && TYPE_BY_ID[scene.type] && TYPE_BY_ID[scene.type].cont ? TYPE_BY_ID[scene.type].cont(line, scene) : null;
       if (cont) {
         addBeats(cont.beats, lineNo);
         return;
@@ -258,7 +259,9 @@
         warnings.push({ line: s.beats[LIMITS.beats].line, msg: "Cảnh quá " + LIMITS.beats + " nhịp, chưa lưu được: thêm dòng '## Tên phần' để tách cảnh." });
       }
     });
-    return { title, scenes, warnings };
+    const doc = { title, scenes, warnings };
+    finishers.forEach((fn) => fn(doc));
+    return doc;
   }
 
   // ---------- âm tiết & giờ ước tính ----------
@@ -349,22 +352,22 @@
 
   const SAMPLE_SCRIPT = [
     "# 3 mẹo học nhanh gấp đôi",
-    "Chào bạn, hôm nay mình chia sẻ ba mẹo học nhanh mà ai cũng làm được.",
+    "Chào bạn, hôm nay mình chia sẻ ba {bóng đèn} mẹo học nhanh mà ai cũng làm được.",
     "",
     "## Vì sao học mãi không nhớ?",
-    "- Chỉ đọc đi đọc lại",
+    "- {sách} Chỉ đọc đi đọc lại",
     "Phần lớn chúng ta chỉ đọc đi đọc lại, và đó là cách kém hiệu quả nhất.",
-    "- Không tự kiểm tra",
-    "- Học dồn một lúc",
+    "- {câu hỏi} Không tự kiểm tra",
+    "- {đồng hồ} Học dồn một lúc",
     "",
     "[số] 70% | quên sau 24 giờ nếu không ôn",
-    "Theo đường cong quên lãng, sau một ngày bạn quên khoảng bảy mươi phần trăm.",
+    "Theo đường cong quên lãng, sau một ngày {não} bạn quên khoảng {khoanh tròn} bảy mươi phần trăm.",
     "",
     "[so sánh] Học dồn | Học giãn cách",
     "- 1 buổi 5 giờ | 5 buổi, mỗi buổi 1 giờ",
     "- Nhớ 2 ngày | Nhớ nhiều tuần",
     "",
-    "[sơ đồ] Học -> Tự kiểm tra -> Ôn lại",
+    "[vòng lặp] Học -> Tự kiểm tra -> Ôn lại",
     "Vòng lặp đơn giản: học, tự kiểm tra, rồi ôn lại đúng lúc sắp quên.",
     "",
     "> Lặp lại là mẹ của kỹ năng.",
@@ -375,6 +378,7 @@
   global.MotionCore = {
     SCENE_TYPES,
     addType,
+    onParsed: (fn) => finishers.push(fn),
     SAMPLE_SCRIPT,
     LIMITS,
     TIMING_DEFAULTS,
