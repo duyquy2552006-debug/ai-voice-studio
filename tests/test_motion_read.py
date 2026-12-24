@@ -9,6 +9,7 @@ import asyncio
 import base64
 import contextlib
 import io
+import os
 import re
 import shutil
 import sys
@@ -298,6 +299,32 @@ def test_hong_sau_khi_mua_va_bi_huy() -> None:
     print("[OK] FFmpeg hong / bi huy: khong de rac; don luot cu hong van tra ket qua")
 
 
+def test_file_bi_khoa_va_don_tieng_mua_do() -> None:
+    with _sandbox() as (google, pid, tmp):
+        _cai()
+        that, lan = os.replace, {"n": 0}
+
+        def _khoa(a: Any, b: Any) -> None:
+            if str(a).endswith(".tam"):
+                lan["n"] += 1
+                if lan["n"] <= 3 or lan["n"] > 100:
+                    raise PermissionError("dang quet virus")
+            that(a, b)
+
+        with patch.object(motion_read.os, "replace", _khoa), patch.object(common.time, "sleep", lambda _s: None):
+            res = _doc(pid, [["Xin chào"]])
+            assert len(google.calls) == 1 and _files(tmp) == [res["take"]], "khoa mot lat thi van giu duoc tieng"
+            lan["n"] = 100
+            exc = _loi(lambda: _doc(pid, [["Xin chào"]]))
+            assert exc.status_code == 500 and "tốn tiền" in exc.detail and _files(tmp) == [res["take"]]
+        takes = tmp / "motion" / pid / "takes"
+        for i in range(9):
+            (takes / f"mua-{i}.wav").write_bytes(b"x")
+        _doc(pid, [["Xin chào"]])
+        assert len(list(takes.glob("mua-*"))) == motion_voice.KEEP_UNUSED, "khong de tieng mua do chong len mai"
+    print("[OK] file bi khoa mot lat: thu lai, khong mat tieng da mua; tieng mua do cu duoc don")
+
+
 def test_bam_dup() -> None:
     with _sandbox() as (google, pid, tmp):
         _cai()
@@ -345,6 +372,7 @@ if __name__ == "__main__":
     test_doc_that()
     test_loi_google_khong_lo_va_khong_de_rac()
     test_hong_sau_khi_mua_va_bi_huy()
+    test_file_bi_khoa_va_don_tieng_mua_do()
     test_bam_dup()
     test_quet_ma_giong()
     print("ALL TESTS PASSED")

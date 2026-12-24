@@ -160,11 +160,14 @@
     return sc.beats.map((b) => plain(Core.spokenText(b))).join("|");
   }
 
-  // Lời có gì để máy đọc không: chỉ biểu tượng, dấu câu hay thẻ <...> thì máy chủ bỏ qua (routes/motion_read.py).
-  function speaks(text) { return /[\p{L}\p{N}]/u.test(String(text).replace(/<[^<>]*>/g, " ")); }
+  // Lời có gì để máy đọc không: chỉ biểu tượng, dấu câu hay thẻ <laugh> thì máy chủ bỏ qua (routes/motion_read.py).
+  // TAG phải giống vi_text.INLINE_TAG_PATTERN: chỉ thẻ chữ không dấu, còn <Tiếng Việt> vẫn được đọc.
+  const TAG = /<\/?[A-Za-z](?:[A-Za-z0-9 .'’\-]{0,78}[A-Za-z0-9.'’\-])?>/g;
+  function speaks(text) { return /[\p{L}\p{N}]/u.test(String(text).replace(TAG, " ")); }
 
   /* Cắt 1 lượt thu thành đoạn cho từng cảnh → {segments, rate, warn}. Không nghe thấy tiếng thì báo lỗi.
-     machine: tiếng máy đọc, nhịp không có lời thì không có tiếng → bắt đầu cùng lúc với nhịp có lời kế tiếp. */
+     machine: tiếng máy đọc, nhịp không có lời thì không có tiếng → bắt đầu cùng lúc với nhịp có lời kế tiếp
+     trong cảnh; đứng cuối cảnh thì hiện trước khi hết cảnh một lát. */
   function splitTake(pcm, sr, scenes, take, machine) {
     const a = analyse(pcm, sr);
     if (!a) throw new Error("không nghe thấy giọng trong bản thu. Kiểm tra micro rồi thu lại.");
@@ -177,9 +180,17 @@
     }));
     if (!syl.length) throw new Error("chưa có lời nào để đọc.");
     const cut = alignBeats(syl, a), end = Math.min(a.dur, a.end + TAIL), gain = speechGain(a);
-    const starts = new Array(all).fill(end), weak = cut.weak.map((k) => at[k]);
-    for (let i = all - 1, k = at.length - 1; i >= 0; i--) {
-      if (at[k] === i) starts[i] = cut.starts[k--]; else if (i + 1 < all) starts[i] = starts[i + 1];
+    const starts = new Array(all).fill(null), weak = cut.weak.map((k) => at[k]);
+    at.forEach((i, k) => { starts[i] = cut.starts[k]; });
+    for (let s = scenes.length - 1, stop = all, limit = end; s >= 0; s--) {   // cảnh s = nhịp top..stop-1, hết ở giây limit
+      const top = stop - scenes[s].beats.length;
+      let last = stop - 1;
+      while (last >= top && starts[last] === null) last--;   // nhịp có lời cuối cùng của cảnh
+      const tail = stop - 1 - last, from = last >= top ? starts[last] : limit, step = Math.min(0.8, (limit - from) / 2 / Math.max(1, tail));
+      for (let i = last + 1; i < stop; i++) starts[i] = limit - step * (stop - i);
+      for (let i = last - 1; i >= top; i--) if (starts[i] === null) starts[i] = starts[i + 1];
+      if (stop > top) limit = starts[top];
+      stop = top;
     }
     const r3 = (x) => Math.round(x * 1000) / 1000;
     let n = 0;

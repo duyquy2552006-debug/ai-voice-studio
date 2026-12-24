@@ -26,8 +26,8 @@ import vi_text
 
 from routes import motion_store
 from routes.abbr_store import _load_abbreviations
-from routes.common import _CHAT_CONFIG_LOCK, _load_chat_config, _save_chat_config
-from routes.motion_voice import TAKE_RATE, _prune, _takes_dir
+from routes.common import _CHAT_CONFIG_LOCK, _load_chat_config, _retry_locked, _save_chat_config
+from routes.motion_voice import KEEP_UNUSED, TAKE_RATE, _prune, _takes_dir
 
 
 router = APIRouter()
@@ -131,6 +131,20 @@ def _pad(raw: Path, dest: Path) -> float:
     return dsp._wav_duration(dest)
 
 
+def _keep(src: Path, raw: Path) -> None:
+    """Cất tiếng vừa mua. Trình diệt virus/OneDrive hay giữ file mới ghi một lát: thử lại, đừng vứt tiếng đã trả tiền."""
+    part = raw.with_suffix(".tam")
+    try:
+        _retry_locked(lambda: shutil.copyfile(src, part))
+        _retry_locked(lambda: os.replace(part, raw), 10)
+    except OSError:
+        try:
+            part.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
 async def _buy(text: str, api_key: str, voice_id: str, raw: Path) -> None:
     """Đúng 1 lượt gọi Google. Gọi thẳng hàm của lõi vì synthesize_with_dsp luôn tự gọi lại 3 lần (có thể trả tiền 4 lần)."""
     tmp_dir = Path(tempfile.mkdtemp(prefix="avs_doc_"))
@@ -142,12 +156,11 @@ async def _buy(text: str, api_key: str, voice_id: str, raw: Path) -> None:
             )
         except Exception as exc:
             raise _upstream_error(exc) from None
-        part = raw.with_suffix(".tam")
         try:
-            shutil.copyfile(paths[0], part)
-            os.replace(part, raw)
-        finally:
-            part.unlink(missing_ok=True)
+            await run_in_threadpool(_keep, paths[0], raw)
+        except OSError:
+            raise HTTPException(status_code=500, detail="Google đã đọc nhưng không cất được file tiếng (ổ đĩa đầy hoặc file bị khóa). "
+                                "Đọc lại sẽ tốn tiền lần nữa, hãy kiểm tra ổ đĩa trước.") from None
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
@@ -169,14 +182,17 @@ async def _speak(project_id: str, text: str, api_key: str, voice_id: str) -> dic
             raise
         if reused:  # hỏng 2 lần liền: chính file thô có thể hỏng, đừng kẹt mãi ở nó
             raw.unlink(missing_ok=True)
-        keep = "" if reused else " Tiếng đã mua vẫn còn: bấm đọc lại sẽ không mất tiền."
+        keep = "" if reused else " Tiếng đã mua vẫn còn: bấm lại đúng nút vừa bấm, chưa sửa lời, thì không mất tiền."
         raise HTTPException(
             status_code=500, detail="Đã đọc xong nhưng FFmpeg không xử lý được file tiếng. Kiểm tra FFmpeg và ổ đĩa." + keep
         ) from None
-    try:
-        raw.unlink(missing_ok=True)
-    except OSError:
-        pass
+    # Tiếng mua dở của lần khác (đã sửa lời nên không khớp nữa): chỉ giữ vài file mới nhất.
+    old = sorted((p for p in folder.glob("mua-*.wav") if p != raw), key=lambda p: p.stat().st_mtime, reverse=True)
+    for path in [raw, *old[KEEP_UNUSED:]]:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            pass
     return {"take": dest.name, "duration_sec": duration}
 
 

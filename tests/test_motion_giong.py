@@ -200,6 +200,13 @@ const moiChu = () => Object.values(els).flatMap(function all(e) { return [e.valu
   // Nhịp không chữ nằm giữa cảnh: không lấy mất đầu nhịp sau (bắt đầu cùng lúc).
   await duAnMoi(); await go("- một hai ba bốn\n- ❤️\n- năm sáu bảy tám"); await bam("moDocHet");
   { const s = hienTai().segments[0]; r.nhip_khong_chu = [s.beats.length, s.beats[1] === s.beats[2], Math.abs(s.beats[2] - 1.5) < 0.15, s.weak]; }
+  // Nhịp không chữ ở cuối cảnh vẫn kịp hiện trước khi sang cảnh sau (và trước khi hết video).
+  await duAnMoi(); await go("- một hai ba bốn\n- ❤️\n\n**năm sáu bảy tám**"); await bam("moDocHet");
+  { const s = hienTai().segments[0], het = s.out - s.in; r.nhip_cuoi_canh = [doc().flat().length, s.beats.length, s.beats[1] > s.beats[0] + 0.3, het - s.beats[1] >= 0.3]; }
+  await duAnMoi(); await go("- một hai ba bốn\n- ❤️\n- 🎉"); await bam("moDocHet");
+  { const s = hienTai().segments[0], het = s.out - s.in; r.nhip_cuoi_video = [s.beats[0] < s.beats[1], s.beats[1] < s.beats[2], het - s.beats[2] >= 0.2]; }
+  const { speaks } = ctx.window.MotionAlign;
+  r.the_ngoac = ["<Tiếng Việt>", "<laugh>", "<short pause>", "a < b", "</b>", "<3"].map(speaks);
   // Nhiều nhịp ngắn: thẻ nghỉ cũng tính vào độ dài. Máy chủ vẫn báo quá dài thì chẻ đôi, không dừng.
   await duAnMoi(); await go(Array(9).fill(0).map((_, i) => "[sơ đồ] Học" + i + " -> Ôn -> Thi -> Nghỉ -> Chơi").join("\n")); await bam("moDocHet");
   r.nhieu_nhip = [doc().length > 1, doc().every((l) => l.flat().reduce((n, t) => n + t.length + 15, 0) <= 600), doc().flat().length, $("moDocHet").disabled];
@@ -263,6 +270,9 @@ MONG_DOI = {
     "trung_loi": [[["xin chào"], ["tạm biệt"]], True],
     "canh_khong_chu": [[["xin chào bạn"], ["tạm biệt nhé"]], True, False, True, "Đã đọc 2 cảnh. Bấm Phát để nghe."],
     "nhip_khong_chu": [3, True, True, []],
+    "nhip_cuoi_canh": [2, 2, True, True],
+    "nhip_cuoi_video": [True, True, True],
+    "the_ngoac": [True, False, False, True, False, True],
     "nhieu_nhip": [True, True, 9, True],
     "canh_nhieu_nhip": [0, True],
     "che_doi": [[3, 2, 1, 1, 1], 3, "Đã đọc 3 cảnh. Bấm Phát để nghe.", False],
