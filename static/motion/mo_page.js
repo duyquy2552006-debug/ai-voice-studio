@@ -183,10 +183,13 @@
     });
   }
 
-  window.MotionKho.create($, {
+  const scriptHooks = {
     locked: () => $("moScript").readOnly, theme: () => $("moTheme").value, insertBlock: Assets.insertBlock,
+    voiced: () => S.model.timing.scenes.some((s) => s.voice),
     changed: (note, same) => { if (!same) touch(true); setStatus(note); }
-  });
+  };
+  window.MotionKho.create($, scriptHooks);
+  window.MotionSplit.create($, scriptHooks);
   $("moTheme").append(...Object.entries(Draw.THEMES).map(([id, th]) => option(id, th.label)));
   $("moTheme").value = "bang";
   $("moScript").addEventListener("input", () => touch(true));
