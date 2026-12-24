@@ -1,6 +1,6 @@
 # Kho đồ họa chuyển động dùng chung, nói tới đâu ghép tới đó
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/kho-do-hoa, feat/kho-do-hoa-trang · PR: #28 (GĐ1) · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
+Nhánh: feat/kho-do-hoa, feat/kho-do-hoa-trang · PR: #29 · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
 - 2026-12-24: người dùng bảo "lên kế hoạch tự thử và làm luôn", cho bỏ qua luật 5 mục chưa thử · Bước tiếp: GĐ1
