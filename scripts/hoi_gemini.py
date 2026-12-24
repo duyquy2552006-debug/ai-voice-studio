@@ -18,6 +18,7 @@ import argparse
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -86,13 +87,13 @@ def snapshot(root: Path = ROOT) -> dict[str, str]:
     return out
 
 
-def plan_args(path: Path) -> tuple[str, list[str]]:
-    """File trong repo → dùng tên tương đối; ngoài repo (vd ~/.claude/plans) → đường dẫn đầy đủ + --add-dir."""
+def plan_target(path: Path, work: Path = WORK) -> str:
+    """File trong repo → tên tương đối; ngoài repo (vd ~/.claude/plans) → chép 1 bản vào `work`, không mở cả thư mục chứa nó cho Gemini."""
     p = path.resolve()
-    try:
-        return p.relative_to(ROOT).as_posix(), []
-    except ValueError:
-        return str(p), [str(p.parent)]
+    if not p.is_relative_to(ROOT):
+        work.mkdir(parents=True, exist_ok=True)
+        p = Path(shutil.copyfile(p, work / f"ngoai-repo{p.suffix or '.md'}")).resolve()
+    return p.relative_to(ROOT).as_posix() if p.is_relative_to(ROOT) else str(p)
 
 
 def thieu_tra_ngoai(text: str) -> str:
@@ -114,18 +115,19 @@ def git(*args: str, root: Path = ROOT) -> str:
 
 
 def private_paths(root: Path = ROOT) -> list[Path]:
-    """Dữ liệu riêng trong repo (key, giọng, video): Gemini chỉ cần đọc code và tài liệu. Chừa chỗ cất diff.patch."""
-    data = root / "workspace_data"
-    return [p for p in data.iterdir() if p.name != WORK.name] if data.is_dir() else []
+    """Dữ liệu riêng trong repo (key, giọng, video): Gemini chỉ cần đọc code và tài liệu. Chừa chỗ cất diff.patch.
+    Bản sao repo của agent phụ (.claude/worktrees) cũng có workspace_data riêng nên cấm cả."""
+    data, copies = root / "workspace_data", root / ".claude" / "worktrees"
+    return [*(p for p in (data.iterdir() if data.is_dir() else ()) if p.name != WORK.name), *([copies] if copies.is_dir() else [])]
 
 
-def run_agy(mode: str, prompt: str, model: str, timeout: int, add_dirs: list[str] | None = None) -> int:
+def run_agy(mode: str, prompt: str, model: str, timeout: int) -> int:
     """Chạy 1 lượt agy, in câu trả lời; trả 2 nếu Gemini lỡ đổi file, 1 nếu agy lỗi, 0 nếu ổn."""
     agy = find_agy() or sys.exit("Không thấy agy: mở Antigravity và đăng nhập gói Google AI Pro.")
     before = snapshot()
     with tempfile.NamedTemporaryFile("w", suffix=".json", prefix="avs_rao_", encoding="utf-8", delete=False) as f:
-        json.dump(fence(ROOT, *map(Path, add_dirs or []), hide=private_paths()), f, ensure_ascii=False)
-    args = [*build_agy_args(agy, prompt, model, add_dirs), "--settings", f.name]
+        json.dump(fence(ROOT, hide=private_paths()), f, ensure_ascii=False)
+    args = [*build_agy_args(agy, prompt, model), "--settings", f.name]
     tokens, t0 = 0, time.time()
     try:
         r = subprocess.run(args, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
@@ -163,7 +165,6 @@ def main() -> int:
     ap.add_argument("--timeout", type=int, default=600)
     a = ap.parse_args()
 
-    add_dirs: list[str] = []
     if a.review_diff is not None:
         mode = "diff"
         diff = git("diff", f"{a.review_diff}...HEAD")
@@ -183,9 +184,9 @@ def main() -> int:
         if mode == "plan" and (thieu := thieu_tra_ngoai(path.read_text(encoding="utf-8-sig"))):
             sys.exit(f"Chưa gọi Gemini: {thieu}. Tra mạng trước rồi ghi «Tra ngoài: <thấy gì – link>», "
                      "hoặc «Tra ngoài: không cần – sửa lỗi | dọn code | tài liệu».")
-        name, add_dirs = plan_args(path)
+        name = plan_target(path)
         prompt = build_prompt(mode, **({"target": name} if mode == "plan" else {"brief": name}))
-    return run_agy(mode, prompt, a.model, a.timeout, add_dirs)
+    return run_agy(mode, prompt, a.model, a.timeout)
 
 
 if __name__ == "__main__":
