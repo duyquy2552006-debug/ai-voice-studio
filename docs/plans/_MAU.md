@@ -8,6 +8,8 @@ Nhánh: <feat/...> · PR: <#> · Tạo: <YYYY-MM-DD> · Cập nhật: <YYYY-MM-D
 ## Bối cảnh
 <Vì sao làm, vấn đề gì, kết quả mong muốn.>
 
+Tra ngoài: <thấy gì – link tài liệu/công cụ> | không cần – sửa lỗi / dọn code / tài liệu
+
 ## Phạm vi
 - Làm: …
 - KHÔNG làm: …

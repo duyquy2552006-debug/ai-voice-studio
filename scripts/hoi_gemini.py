@@ -1,7 +1,7 @@
 """Nhờ Gemini (gói Google AI Pro, `agy -p`) đọc repo rồi phản biện — chỉ ĐỌC, 0đ, đỡ token Claude.
 
 Chế độ:
-  --review-plan <file>        phản biện kế hoạch / spec
+  --review-plan <file>        phản biện kế hoạch / spec (phải có dòng «Tra ngoài:», không thì dừng)
   --review-diff [base]        soát diff `base...HEAD` (mặc định base = main); CHỈ khi người dùng yêu cầu, /code-review đã soát mọi PR
   --ideas <file đề bài>       nghĩ 2–3 hướng độc lập
 
@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -112,6 +113,17 @@ def plan_args(path: Path) -> tuple[str, list[str]]:
         return str(p), [str(p.parent)]
 
 
+def thieu_tra_ngoai(text: str) -> str:
+    """Vì sao kế hoạch chưa đạt dòng «Tra ngoài» (hàm thuần); "" = đạt. Đạt = có link, hoặc «không cần – <lý do cho phép>»."""
+    m = re.search(r"^[-*\s]*Tra ngoài:[ \t]*(.*)$", text, flags=re.M)
+    if not m:
+        return "thiếu dòng «Tra ngoài:»"
+    value = m.group(1).strip()
+    if re.search(r"https?://\w", value) or re.match(r"không cần\s*[–-]\s*(sửa lỗi|dọn code|tài liệu)", value, flags=re.I):
+        return ""
+    return "dòng «Tra ngoài:» chưa có link"
+
+
 def find_agy() -> str:
     for c in (shutil.which("agy"), Path.home() / ".gemini/bin/agy.exe", Path.home() / ".gemini/bin/agy"):
         if c and Path(c).is_file():
@@ -182,6 +194,9 @@ def main() -> int:
         path = Path(f)
         if not path.is_file():
             sys.exit(f"Không thấy file: {f}")
+        if mode == "plan" and (thieu := thieu_tra_ngoai(path.read_text(encoding="utf-8-sig"))):
+            sys.exit(f"Chưa gọi Gemini: {thieu}. Tra mạng trước rồi ghi «Tra ngoài: <thấy gì – link>», "
+                     "hoặc «Tra ngoài: không cần – sửa lỗi | dọn code | tài liệu».")
         name, add_dirs = plan_args(path)
         prompt = build_prompt(mode, **({"target": name} if mode == "plan" else {"brief": name}))
     return run_agy(mode, prompt, a.model, a.timeout, add_dirs)
