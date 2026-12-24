@@ -38,7 +38,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | [2026-12-24-chore-cong-pr-tu-canh](2026-12-24-chore-cong-pr-tu-canh.md) | Claude | Xong | PR #33 |
 | [2026-12-24-fix-chia-canh-tron-cau](2026-12-24-fix-chia-canh-tron-cau.md) | Claude | Xong | PR #34 |
 | [2026-12-24-feat-doc-bang-giong-cua-toi](2026-12-24-feat-doc-bang-giong-cua-toi.md) | Claude | Xong | PR #37 |
-| [2026-12-24-refactor-mot-giong-doc](2026-12-24-refactor-mot-giong-doc.md) | Claude | Đang làm | mỗi bước 1 nhánh |
+| [2026-12-24-refactor-mot-giong-doc](2026-12-24-refactor-mot-giong-doc.md) | Claude | Đang làm | PR #40 |
 | [2026-12-24-chore-bot-gemini-soat-code](2026-12-24-chore-bot-gemini-soat-code.md) | Claude | Xong | PR #35 |
 
 ## Lộ trình (chưa làm)

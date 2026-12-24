@@ -1,6 +1,6 @@
 # Một nguồn đọc duy nhất: giọng của bạn; gỡ edge-tts và mọi giọng AI khác
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: (mỗi GĐ 1 nhánh) · PR: · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
+Nhánh: (mỗi GĐ 1 nhánh) · PR: #40· Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
 - 2026-12-24: người dùng duyệt cả 4 bước; GĐ1 xong (PR #37); GĐ2 xong (PR #38); GĐ3 xong (PR #39); GĐ4 xong code: gỡ thêm phần «gộp mẫu + quét giọng mẫu» vì chỉ phục vụ Colab/thiết kế giọng, đóng luôn C6b (`app.js` còn ~300 dòng); VS Code: thanh bên còn 3 nút · Bước tiếp: soát, gộp, bạn làm 1 video thật. Nói với người dùng bằng tên việc, không dùng mã.
