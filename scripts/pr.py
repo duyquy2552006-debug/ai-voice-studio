@@ -1,9 +1,12 @@
 """Gộp đoạn cuối mỗi task thành 2 lệnh (chỉ thư viện chuẩn + git/gh). Mỗi bước in 1 dòng.
 
-    python scripts/pr.py mo --title "type(scope): ..." --body-file <file> [--ke-hoach docs/plans/<file>.md]
+    python scripts/pr.py mo --title "type(scope): ..." --body-file <file> [--ke-hoach docs/plans/<file>.md] [--van-lam "lý do"]
     python scripts/pr.py xong [SO_PR]
 
-mo   : cây sạch, không ở main → merge origin/main → kiem_tra.py phải DAT → push → mở PR (hoặc lấy PR đang mở)
+mo   : (title `feat…`) docs/BUOI_THU.md còn > 5 mục `- [ ]` → dừng ngay, trừ khi có --van-lam
+       → cây sạch, không ở main → merge origin/main → kiem_tra.py phải DAT
+       → chạm phòng video (static/motion/, static/video.html, routes/motion*) thì smoke_studio.py --edge
+         phải SMOKE_OK, không dòng BLOCKED → push → mở PR (hoặc lấy PR đang mở)
        → (--ke-hoach) ghi "PR: #N" vào file kế hoạch + dòng docs/plans/README.md (trạng thái giữ nguyên), commit, push
        → in số PR và ngữ cảnh phiên hiện tại (≥ NGUONG_CLEAR → nên /clear trước khi review/merge).
 xong : PR phải OPEN → về nhánh PR (gh pr checkout nếu cần) → push commit local (vd. bản sửa sau review)
@@ -27,6 +30,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PY = sys.executable
 README = ROOT / "docs" / "plans" / "README.md"
+BUOI_THU = ROOT / "docs" / "BUOI_THU.md"
+TOI_DA_CHO_THU = 5
 CORE_FILES = {"dsp.py", "tts_engine.py", "vi_text.py", "tests/test_loi_am_thanh.py"}
 NGUONG_CLEAR = 100_000
 TAIL = 30
@@ -101,7 +106,64 @@ def ghi_pr_ke_hoach(text_ke_hoach: str, text_readme: str, ten: str, so_pr: int, 
     raise ValueError(f"docs/plans/README.md khong co dong cho {stem}")
 
 
+def muc_cho_thu(text: str) -> list[str]:
+    """Tên các mục `- [ ]` trong BUOI_THU.md: chữ đậm đầu dòng, không có thì cả dòng."""
+    ten = []
+    for m in re.finditer(r"^[ \t]*- \[ \][ \t]*(.*)$", text, flags=re.M):
+        dong = m.group(1).strip()
+        dam = re.match(r"\*\*(.+?)\*\*", dong)
+        ten.append(dam.group(1) if dam else dong)
+    return ten
+
+
+def la_feat(title: str) -> bool:
+    return re.match(r"\s*feat(\([^)]*\))?!?:", title) is not None
+
+
+def can_smoke(files: list[str]) -> bool:
+    return any(f == "static/video.html" or f.startswith(("static/motion/", "routes/motion")) for f in files)
+
+
+def smoke_dat(code: int, out: str) -> bool:
+    lines = out.splitlines()
+    return code == 0 and "SMOKE_OK" in lines and not any(ln.startswith("BLOCKED") for ln in lines)
+
+
 # ---------- lệnh ----------
+
+def _canh_buoi_thu(title: str, van_lam: str | None) -> None:
+    """PR `feat` khi còn quá nhiều mục chờ thử → dừng (luật ở đầu docs/BUOI_THU.md)."""
+    if van_lam is not None and not van_lam.strip():
+        raise Dung("- tham so: --van-lam can ly do (khong duoc rong)")
+    if not la_feat(title):
+        return
+    try:
+        muc = muc_cho_thu(_doc(BUOI_THU))
+    except OSError as e:
+        raise Dung(f"- buoi thu: LOI {e}")
+    if len(muc) <= TOI_DA_CHO_THU:
+        return
+    if van_lam is None:
+        lines = [f"- buoi thu: con {len(muc)} muc cho thu (> {TOI_DA_CHO_THU}), khong mo PR feat"]
+        lines += [f"  - {t}" for t in muc]
+        lines.append('  Thu bot roi xoa muc trong docs/BUOI_THU.md, hoac ban dong y thi them --van-lam "ly do"')
+        raise Dung("\n".join(lines))
+    print(f"- buoi thu: con {len(muc)} muc, van lam vi: {van_lam.strip()}")
+
+
+def _smoke_phong_video() -> None:
+    """Chạy sau kiem_tra, không song song: cả hai dùng chung workspace_data."""
+    files = _must(["git", "-c", "core.quotepath=false", "diff", "--name-only", "--no-renames",
+                   "origin/main...HEAD"], "git diff", chi_stdout=True).splitlines()
+    if not can_smoke(files):
+        print("- smoke: bo qua")
+        return
+    code, out = _run([PY, "scripts/smoke_studio.py", "--edge"], 900)
+    if not smoke_dat(code, out):
+        xau = [ln for ln in out.splitlines() if ln.startswith(("FAIL", "BLOCKED", "SMOKE_"))]
+        raise Dung("\n".join([f"- smoke --edge: KHONG DAT (ma {code})", *xau, "...", _tail(out)]))
+    print("- smoke --edge: SMOKE_OK")
+
 
 def _branch_sach() -> str:
     branch = _must(["git", "branch", "--show-current"], "nhanh")
@@ -169,6 +231,7 @@ def cmd_mo(a: argparse.Namespace) -> int:
     for f in filter(None, (a.body_file, a.ke_hoach)):
         if not (ROOT / f).is_file():
             raise Dung(f"- tham so: khong thay file {f}")
+    _canh_buoi_thu(a.title, a.van_lam)
     branch = _branch_sach()
     print(f"- nhanh: {branch} (sach)")
     _must(["git", "fetch", "origin"], "fetch", 120)
@@ -188,6 +251,7 @@ def cmd_mo(a: argparse.Namespace) -> int:
     if code != 0 or first.strip() != "KIEM_TRA: DAT":
         raise Dung(f"- kiem_tra: {first or 'LOI'}\n{_tail(out)}")
     print("- kiem_tra: KIEM_TRA: DAT")
+    _smoke_phong_video()
 
     _must(["git", "push", "-u", "origin", "HEAD"], "push", 180)
     num = _so_pr_hien_tai()
@@ -287,6 +351,7 @@ def main(argv: list[str]) -> int:
     p_mo.add_argument("--title", required=True)
     p_mo.add_argument("--body-file", required=True)
     p_mo.add_argument("--ke-hoach")
+    p_mo.add_argument("--van-lam", help="lý do vẫn mở PR feat khi còn quá nhiều mục chờ thử")
     p_xong = sub.add_parser("xong")
     p_xong.add_argument("so_pr", nargs="?", type=int)
     a = ap.parse_args(argv)
