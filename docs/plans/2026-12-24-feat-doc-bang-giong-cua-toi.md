@@ -1,6 +1,6 @@
 # Phòng video: đọc bằng giọng của chính bạn
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/doc-bang-giong-cua-toi · PR: · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
+Nhánh: feat/doc-bang-giong-cua-toi · PR: #37· Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
 - 2026-12-24: người dùng duyệt («clear rồi làm»), chưa có code.
