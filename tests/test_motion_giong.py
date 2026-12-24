@@ -36,7 +36,8 @@ const els = {}, $ = (id) => (els[id] = els[id] || node());
 const db = {}, goi = [], tieng = {}, hong = {};
 let cauHinh = { has_paid_key: false, has_my_voice: false }, giu = null, soTieng = 0;   // đếm lại từ 1 ở mỗi dự án mới
 const SR = 8000;
-function giong(lines, cam) {   // mỗi nhịp 1 tiếng dài theo số âm tiết, cách nhau 0,5 giây
+function giong(lines, cam) {   // mỗi nhịp 1 tiếng dài theo số âm tiết, cách nhau 0,5 giây; nhịp không có chữ thì bỏ như máy chủ thật
+  lines = lines.filter((t) => /[\p{L}\p{N}]/u.test(t));
   const a = [], them = (giay, co) => { for (let i = 0; i < giay * SR; i++) a.push(co ? 0.3 * Math.sin(i * 0.3) : 0); };
   them(0.3);
   lines.forEach((t) => { them(Math.max(0.4, ctx.window.MotionCore.countSyllables(t) / 4), !cam); them(0.5); });
@@ -56,6 +57,7 @@ async function fetchFake(url, o) {
     const { scenes } = JSON.parse(o.body), n = goi.filter((g) => g[1] === "read").length + 1;
     goi.push(["POST", "read", scenes]);
     if (giu) await giu;
+    if (hong.dai && scenes.length > hong.dai) return res(413, { detail: "Lời quá dài cho 1 lượt đọc." });
     if (hong.read === n) return res(502, { detail: "Google đang bận, thử lại sau." });
     const take = "may" + (++soTieng) + ".wav";
     tieng[take] = giong(scenes.flat(), hong.cam === n);
@@ -192,6 +194,20 @@ const moiChu = () => Object.values(els).flatMap(function all(e) { return [e.valu
   await duAnMoi(); await go("**xin chào**\n**tạm biệt**\n**xin chào**"); await bam("moDocHet");
   r.trung_loi = [doc().flat(), $("moDocHet").disabled];
 
+  // Cảnh chỉ có biểu tượng/dấu câu: không gửi đi, không làm kẹt cảnh sau, không có nút 🔊.
+  await duAnMoi(); await go("**❤️**\n**xin chào bạn**\n**???**\n**tạm biệt nhé**"); await bam("moDocHet");
+  r.canh_khong_chu = [doc().flat(), $("moDocHet").disabled, !!nut(0, "mo-doc"), !!nut(1, "mo-doc"), status()];
+  // Nhịp không chữ nằm giữa cảnh: không lấy mất đầu nhịp sau (bắt đầu cùng lúc).
+  await duAnMoi(); await go("- một hai ba bốn\n- ❤️\n- năm sáu bảy tám"); await bam("moDocHet");
+  { const s = hienTai().segments[0]; r.nhip_khong_chu = [s.beats.length, s.beats[1] === s.beats[2], Math.abs(s.beats[2] - 1.5) < 0.15, s.weak]; }
+  // Nhiều nhịp ngắn: thẻ nghỉ cũng tính vào độ dài. Máy chủ vẫn báo quá dài thì chẻ đôi, không dừng.
+  await duAnMoi(); await go(Array(9).fill(0).map((_, i) => "[sơ đồ] Học" + i + " -> Ôn -> Thi -> Nghỉ -> Chơi").join("\n")); await bam("moDocHet");
+  r.nhieu_nhip = [doc().length > 1, doc().every((l) => l.flat().reduce((n, t) => n + t.length + 15, 0) <= 600), doc().flat().length, $("moDocHet").disabled];
+  await duAnMoi(); await go("- " + Array(60).fill("a").join("\n- ")); await bam("moDocHet");
+  r.canh_nhieu_nhip = [doc().length, status().includes("cảnh 1 dài quá")];
+  await duAnMoi(); await go("**một con mèo**\n**hai con chó**\n**ba con gà**"); hong.dai = 1; await bam("moDocHet");
+  r.che_doi = [doc().map((l) => l.length), taiLen().length, status(), $("moScript").readOnly];
+
   // Đang đọc: khóa nút, ô kịch bản, đóng trang thì hỏi; bấm đúp chỉ 1 lần gọi.
   await duAnMoi(); await go("- mèo con ngủ trưa\n**chó con chạy**");
   let mo; giu = new Promise((f) => { mo = f; });
@@ -245,6 +261,11 @@ MONG_DOI = {
     "thu_lai_luu": [0, 1, True],
     "hoan_tac_1_lan": True,
     "trung_loi": [[["xin chào"], ["tạm biệt"]], True],
+    "canh_khong_chu": [[["xin chào bạn"], ["tạm biệt nhé"]], True, False, True, "Đã đọc 2 cảnh. Bấm Phát để nghe."],
+    "nhip_khong_chu": [3, True, True, []],
+    "nhieu_nhip": [True, True, 9, True],
+    "canh_nhieu_nhip": [0, True],
+    "che_doi": [[3, 2, 1, 1, 1], 3, "Đã đọc 3 cảnh. Bấm Phát để nghe.", False],
     "dang_doc": [1, [True] * 9, [True, True], True, 1, "Đang đọc lô 1/1…"],
     "ve_lai_van_khoa": [True, True],
     "doc_xong_mo_khoa": [False, False, False, False, 1],

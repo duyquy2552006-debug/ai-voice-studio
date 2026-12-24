@@ -1,12 +1,16 @@
 """Phòng video đọc bằng giọng của chính người dùng: cấu hình (key trả phí + mã giọng) và đọc 1 lô cảnh.
 
-1 lần gọi /read = đúng 1 lượt gọi Google (tốn tiền), nên mọi thứ được chặn TRƯỚC khi gọi lõi.
+1 lần gọi /read = nhiều nhất 1 lượt gọi Google (tốn tiền), nên mọi thứ được chặn TRƯỚC khi gọi lõi.
 Key và mã giọng không bao giờ được trả ra, ghi log hay chép từ chữ báo lỗi của Google.
 """
 
 from __future__ import annotations
 
+import hashlib
+import os
 import re
+import shutil
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -108,7 +112,7 @@ def _upstream_error(exc: Exception) -> HTTPException:
             detail = "Google báo lỗi khi đọc"
         detail = f"{detail} (mã {code})."
     elif message.startswith("Lỗi kết nối Gemini TTS"):
-        detail = "Không kết nối được tới Google. Kiểm tra mạng rồi thử lại."
+        detail = "Không nhận được trả lời từ Google (mất mạng hoặc quá giờ). Kiểm tra mạng rồi thử lại."
     else:
         detail = "Không lấy được tiếng từ Google. Thử lại sau."
     return HTTPException(status_code=status, detail=detail)
@@ -124,35 +128,52 @@ def _pad(raw: Path, dest: Path) -> float:
     return dsp._wav_duration(dest)
 
 
-async def _speak(project_id: str, text: str, api_key: str, voice_id: str) -> dict[str, Any]:
-    folder = _takes_dir(project_id)
-    stem = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
-    raw, dest = folder / f"{stem}.may.wav", folder / f"{stem}.wav"  # .may.wav không khớp TAKE_RE
-    done = False
+async def _buy(text: str, api_key: str, voice_id: str, raw: Path) -> None:
+    """Đúng 1 lượt gọi Google. Gọi thẳng hàm của lõi vì synthesize_with_dsp luôn tự gọi lại 3 lần (có thể trả tiền 4 lần)."""
+    tmp_dir = Path(tempfile.mkdtemp(prefix="avs_doc_"))
     try:
-        folder.mkdir(parents=True, exist_ok=True)
         try:
-            await tts_engine.synthesize_with_dsp(
-                text=text, gender="male", voice_id=voice_id, dsp_params=None, outputs_dir=folder,
-                engine="gemini", api_key=api_key, tts_model="lite", region="central",
-                normalize_text=False, apply_dsp=False, output_filename=raw.name,
+            paths = await tts_engine._synthesize_gemini_chunks(
+                chunks=[text], chosen_voice=voice_id, api_key=api_key, tts_model="lite",
+                effective_style=tts_engine._build_gemini_tts_style("central", ""), tmp_dir=tmp_dir, max_retries=0,
             )
         except Exception as exc:
             raise _upstream_error(exc) from None
+        part = raw.with_suffix(".tam")
         try:
-            duration = await run_in_threadpool(_pad, raw, dest)
-        except Exception:
-            raise HTTPException(
-                status_code=500, detail="Đã đọc xong nhưng FFmpeg không xử lý được file tiếng. Kiểm tra FFmpeg và ổ đĩa."
-            ) from None
-        done = True
-    finally:  # cả khi bị hủy giữa chừng
-        leftovers = [raw, *folder.glob(f".{raw.name}.*")] + ([] if done else [dest])
-        for path in leftovers:
-            try:
-                path.unlink(missing_ok=True)
-            except OSError:
-                pass
+            shutil.copyfile(paths[0], part)
+            os.replace(part, raw)
+        finally:
+            part.unlink(missing_ok=True)
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+async def _speak(project_id: str, text: str, api_key: str, voice_id: str) -> dict[str, Any]:
+    folder = _takes_dir(project_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    dest = folder / f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}.wav"
+    # Tiếng thô vừa mua đặt tên theo lời + giọng: bước sau hỏng thì lần bấm lại dùng luôn, không mua nữa.
+    raw = folder / f"mua-{hashlib.sha256(f'{voice_id}|{text}'.encode()).hexdigest()[:24]}.wav"
+    reused = raw.is_file()
+    if not reused:
+        await _buy(text, api_key, voice_id, raw)
+    try:
+        duration = await run_in_threadpool(_pad, raw, dest)
+    except BaseException as exc:  # cả khi bị hủy giữa chừng
+        dest.unlink(missing_ok=True)
+        if not isinstance(exc, Exception):
+            raise
+        if reused:  # hỏng 2 lần liền: chính file thô có thể hỏng, đừng kẹt mãi ở nó
+            raw.unlink(missing_ok=True)
+        keep = "" if reused else " Tiếng đã mua vẫn còn: bấm đọc lại sẽ không mất tiền."
+        raise HTTPException(
+            status_code=500, detail="Đã đọc xong nhưng FFmpeg không xử lý được file tiếng. Kiểm tra FFmpeg và ổ đĩa." + keep
+        ) from None
+    try:
+        raw.unlink(missing_ok=True)
+    except OSError:
+        pass
     return {"take": dest.name, "duration_sec": duration}
 
 
@@ -171,17 +192,19 @@ async def read_scenes(project_id: str, req: ReadRequest) -> dict[str, Any]:
     chunks = vi_text.split_vietnamese_chunks(text, max_chars=tts_engine.GEMINI_CHUNK_MAX_CHARS, pack_paragraphs=True)
     if len(text) > MAX_CHARS or len(chunks) != 1:
         raise HTTPException(
-            status_code=400,
-            detail=f"Lời quá dài cho 1 lượt đọc (tối đa {MAX_CHARS} ký tự, tính cả số và chữ viết tắt đọc ra). "
-            "Bấm «✂ Tự chia cảnh» rồi đọc lại.",
+            status_code=413,  # trang gặp mã này thì chẻ đôi lô rồi gửi lại
+            detail=f"Lời quá dài cho 1 lượt đọc (tối đa {MAX_CHARS} ký tự, tính cả số, chữ viết tắt đọc ra và chỗ nghỉ). "
+            "Bấm «✂ Tự chia cảnh» hoặc tách cảnh đó thành 2 rồi đọc lại.",
         )
+    if not dsp.resolve_media_bin("ffmpeg"):  # thiếu thì mua xong cũng không dùng được
+        raise HTTPException(status_code=400, detail="Máy chưa có FFmpeg nên chưa đọc được. Mở lại chay_voice_studio.bat để cài.")
     if project_id in _BUSY:
         raise HTTPException(status_code=409, detail="Dự án này đang được đọc. Đợi lượt trước xong.")
     _BUSY.add(project_id)  # không có await giữa kiểm và thêm
     try:
-        result = await _speak(project_id, text, api_key, voice_id)
+        result = await _speak(project_id, chunks[0], api_key, voice_id)
         try:
-            await run_in_threadpool(_prune, project_id)
+            await run_in_threadpool(_prune, project_id, True)
         except Exception:
             pass  # tiếng đã mua và đã lưu: dọn lượt cũ hỏng thì để lần sau
         return result

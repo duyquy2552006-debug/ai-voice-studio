@@ -63,7 +63,7 @@
       const note = voiceNote(v, pace[i]), foot = el("div", "mo-scene-voice" + (note.startsWith("⚠") ? " warn" : ""));
       foot.append(el("span", "", note), on.keep(button(v ? "Thu lại" : "🎙 Thu cảnh này", "Chỉ thu cảnh này", () => on.record(i, 1), "mo-thu")));
       if (i > 0 && i < n - 1) foot.append(on.keep(button("Thu từ đây", "Thu một mạch từ cảnh này tới hết video", () => on.record(i, n - i), "mo-thu")));
-      if (sc.beats.some((b) => Core.spokenText(b))) foot.append(on.keep(button("🔊", "Đọc cảnh này bằng giọng của bạn (≈ " + on.price(sc) + ")", () => on.read(i), "mo-doc")));
+      if (sc.beats.some((b) => Align.speaks(Core.spokenText(b)))) foot.append(on.keep(button("🔊", "Đọc cảnh này bằng giọng của bạn (≈ " + on.price(sc) + ")", () => on.read(i), "mo-doc")));
       box.append(foot);
       return box;
     });

@@ -163,12 +163,15 @@ def test_chan_truoc_khi_goi() -> None:
 
         dai = [["chữ " * 100], ["chữ " * 100]]
         exc = _loi(lambda: _doc(pid, dai))
-        assert exc.status_code == 400 and "✂ Tự chia cảnh" in exc.detail
+        assert exc.status_code == 413 and "✂ Tự chia cảnh" in exc.detail
         so = [["987.654.321 đồng và 123.456.789 đồng. " * 6]]  # thô < 250, đọc ra > 750 ký tự
         assert len(so[0][0]) < 250 and "✂ Tự chia cảnh" in _loi(lambda: _doc(pid, so)).detail
         abbr_store._save_abbreviations({"XYZ": "rất dài " * 14})
         assert "✂ Tự chia cảnh" in _loi(lambda: _doc(pid, [["XYZ " * 8]])).detail
 
+        with patch.object(dsp, "resolve_media_bin", lambda _name: None):
+            exc = _loi(lambda: _doc(pid, mot))
+        assert exc.status_code == 400 and "FFmpeg" in exc.detail, "thieu FFmpeg thi khong duoc mua"
         assert google.calls == [] and _files(tmp) == [], "khong goi Google, khong de rac"
     print("[OK] thieu key/ma, sai dang, rong, qua dai (ca sau chuan hoa): 400 va khong goi Google")
 
@@ -226,12 +229,14 @@ def test_loi_google_khong_lo_va_khong_de_rac() -> None:
         _cai()
         for reply, status, chu in cases:
             google.reply = reply
+            google.calls.clear()
             out, err = io.StringIO(), io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 exc = _loi(lambda: _doc(pid, [["Xin chào"]]))
             assert exc.status_code == status and chu in exc.detail, (status, chu, exc.status_code, exc.detail)
             seen = exc.detail + out.getvalue() + err.getvalue()
             assert MA[:10] not in seen and KEY[:10] not in seen, seen
+            assert len(google.calls) == 1, "loi thi khong tu goi lai (moi luot co the mat tien)"
             assert exc.__suppress_context__ and _files(tmp) == [] and not motion_read._BUSY
     print("[OK] loi Google/mang: cau chung + ma HTTP, khong lo key/ma, khong de file rac")
 
@@ -246,7 +251,17 @@ def test_hong_sau_khi_mua_va_bi_huy() -> None:
 
         with patch.object(dsp, "_run_subprocess", _hong):
             exc = _loi(lambda: _doc(pid, [["Xin chào"]]))
-        assert exc.status_code == 500 and "FFmpeg" in exc.detail and _files(tmp) == []
+        assert exc.status_code == 500 and "không mất tiền" in exc.detail and len(google.calls) == 1
+        assert [f[:4] for f in _files(tmp)] == ["mua-"], "giu tieng da mua, bo file do dang"
+        res = _doc(pid, [["Xin chào"]])
+        assert len(google.calls) == 1 and _files(tmp) == [res["take"]], "bam lai dung tieng da mua"
+        assert _doc(pid, [["Xin chào"]])["take"] != res["take"] and len(google.calls) == 2, "xong roi bam nua = doc lai"
+        with patch.object(dsp, "_run_subprocess", _hong):
+            assert "không mất tiền" in _loi(lambda: _doc(pid, [["Khác"]])).detail
+            assert "không mất tiền" not in _loi(lambda: _doc(pid, [["Khác"]])).detail and len(google.calls) == 3
+        assert not [f for f in _files(tmp) if f.startswith("mua-")], "file tho hong 2 lan thi bo"
+        for f in tmp.glob("motion/*/takes/*"):
+            f.unlink()
 
         def _huy(cmd: list[str]) -> Any:
             Path(cmd[-1]).write_bytes(b"dang do")
@@ -259,18 +274,25 @@ def test_hong_sau_khi_mua_va_bi_huy() -> None:
                 pass
             else:
                 raise AssertionError("phai huy")
-        assert _files(tmp) == [] and not motion_read._BUSY
+        assert [f[:4] for f in _files(tmp)] == ["mua-"] and not motion_read._BUSY
 
-        def _prune_hong(_pid: str) -> None:
+        def _prune_hong(_pid: str, _keep: bool = False) -> None:
             raise OSError("o dia")
 
         with patch.object(motion_read, "_prune", _prune_hong):
             res = _doc(pid, [["Xin chào"]])
         assert _files(tmp) == [res["take"]], "don luot cu hong khong duoc mat ket qua"
 
+        takes = tmp / "motion" / pid / "takes"
+        thu = [f"20200101-00000{i}-aaaaaa" for i in range(3)]  # bản tự thu cũ, không cảnh nào còn dùng
+        for name in thu:
+            (takes / f"{name}.wav").write_bytes(b"x")
+            (takes / f"{name}.goc.webm").write_bytes(b"x")
         for _ in range(motion_voice.KEEP_UNUSED + 2):
             _doc(pid, [["Xin chào"]])
-        assert len(_files(tmp)) == motion_voice.KEEP_UNUSED, "co goi _prune"
+        left = _files(tmp)
+        assert len([f for f in left if f[:15] not in {n[:15] for n in thu}]) == motion_voice.KEEP_UNUSED, "co goi _prune"
+        assert all(f"{n}.wav" in left and f"{n}.goc.webm" in left for n in thu), "may doc khong duoc day ban tu thu di"
     print("[OK] FFmpeg hong / bi huy: khong de rac; don luot cu hong van tra ket qua")
 
 

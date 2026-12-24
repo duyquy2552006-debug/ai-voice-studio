@@ -67,7 +67,7 @@
       render();
       let warn = "";
       if (!S.segments.some((s) => s.take === take)) {   // lần trước hỏng lúc lưu thì đã ghép rồi
-        const cut = Align.splitTake(sound.getChannelData(0), sound.sampleRate, scenes, take);
+        const cut = Align.splitTake(sound.getChannelData(0), sound.sampleRate, scenes, take, bought);
         remember(true);
         S.segments = Align.putSegments(S.parsed.scenes, S.segments, from, cut.segments);
         if (!bought && cut.syllables >= 30 && !cut.warn) Api.keepRate(cut.rate);

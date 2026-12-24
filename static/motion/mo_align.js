@@ -160,25 +160,37 @@
     return sc.beats.map((b) => plain(Core.spokenText(b))).join("|");
   }
 
-  /* Cắt 1 lượt thu thành đoạn cho từng cảnh → {segments, rate, warn}. Không nghe thấy tiếng thì báo lỗi. */
-  function splitTake(pcm, sr, scenes, take) {
+  // Lời có gì để máy đọc không: chỉ biểu tượng, dấu câu hay thẻ <...> thì máy chủ bỏ qua (routes/motion_read.py).
+  function speaks(text) { return /[\p{L}\p{N}]/u.test(String(text).replace(/<[^<>]*>/g, " ")); }
+
+  /* Cắt 1 lượt thu thành đoạn cho từng cảnh → {segments, rate, warn}. Không nghe thấy tiếng thì báo lỗi.
+     machine: tiếng máy đọc, nhịp không có lời thì không có tiếng → bắt đầu cùng lúc với nhịp có lời kế tiếp. */
+  function splitTake(pcm, sr, scenes, take, machine) {
     const a = analyse(pcm, sr);
     if (!a) throw new Error("không nghe thấy giọng trong bản thu. Kiểm tra micro rồi thu lại.");
-    const syl = [];
-    scenes.forEach((sc) => sc.beats.forEach((b) => syl.push(Math.max(1, Core.countSyllables(Core.spokenText(b))))));
+    const syl = [], at = [];   // at: nhịp thứ mấy của cả lượt (tính cả nhịp không lời)
+    let all = 0;
+    scenes.forEach((sc) => sc.beats.forEach((b) => {
+      const text = Core.spokenText(b);
+      if (!machine || speaks(text)) { syl.push(Math.max(1, Core.countSyllables(text))); at.push(all); }
+      all++;
+    }));
     if (!syl.length) throw new Error("chưa có lời nào để đọc.");
-    const { starts, weak } = alignBeats(syl, a);
-    const end = Math.min(a.dur, a.end + TAIL), gain = speechGain(a);
+    const cut = alignBeats(syl, a), end = Math.min(a.dur, a.end + TAIL), gain = speechGain(a);
+    const starts = new Array(all).fill(end), weak = cut.weak.map((k) => at[k]);
+    for (let i = all - 1, k = at.length - 1; i >= 0; i--) {
+      if (at[k] === i) starts[i] = cut.starts[k--]; else if (i + 1 < all) starts[i] = starts[i + 1];
+    }
     const r3 = (x) => Math.round(x * 1000) / 1000;
     let n = 0;
     const segments = scenes.map((sc) => {
-      const at = n;
+      const top = n;
       n += sc.beats.length;
-      const from = r3(starts[at]), to = r3(n < starts.length ? starts[n] : end);
+      const from = r3(starts[top]), to = r3(n < starts.length ? starts[n] : end);
       return {
         take, in: from, out: Math.max(from, to), gain, key: sceneKey(sc),
-        beats: starts.slice(at, n).map((t) => r3(t - from)),
-        weak: weak.filter((k) => k >= at && k < n).map((k) => k - at)
+        beats: starts.slice(top, n).map((t) => r3(t - from)),
+        weak: weak.filter((k) => k >= top && k < n).map((k) => k - top)
       };
     });
     const D = Core.TIMING_DEFAULTS, total = syl.reduce((x, y) => x + y, 0);
@@ -302,6 +314,6 @@
   }
 
   global.MotionAlign = {
-    LEAD, analyse, peaks, speechGain, alignBeats, sceneKey, splitTake, matchSegments, putSegments, voiceTiming, oddPace, audioParts, encodeWav
+    LEAD, analyse, peaks, speechGain, alignBeats, sceneKey, splitTake, speaks, matchSegments, putSegments, voiceTiming, oddPace, audioParts, encodeWav
   };
 })(window);

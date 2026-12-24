@@ -7,10 +7,14 @@
   const CONFIG = "/api/motion/voice-config";
   // Giá đọc (đồng cho 1 phút tiếng), dòng mới nhất đứng đầu. Ngày đổi giá tính theo giờ máy.
   const GIA = [{ tu: new Date(2027, 0, 1), dong: 470 }, { tu: new Date(0), dong: 230 }];
-  const LOT = 320, MAX = 750;   // ký tự: 1 lần gọi gộp nhiều cảnh / 1 cảnh dài nhất máy chủ nhận
+  // Ký tự. LOT: lời của 1 lần gọi gộp nhiều cảnh. MAX: máy chủ nhận nhiều nhất, tính cả PAUSE cho thẻ nghỉ giữa 2 nhịp.
+  // SAFE: lô gộp chừa chỗ cho số và chữ viết tắt đọc ra dài hơn; vẫn quá thì máy chủ báo 413 (chưa mua) và lô được chẻ đôi.
+  const LOT = 320, MAX = 750, PAUSE = 15, SAFE = 600;
 
   const words = (sc) => sc.beats.map((b) => Core.spokenText(b));
-  const length = (sc) => words(sc).join("").length;
+  const spoken = (sc) => words(sc).filter(Align.speaks);
+  const length = (sc) => spoken(sc).join("").length;   // 0 = cảnh không có gì để đọc
+  const sent = (sc) => length(sc) + PAUSE * (spoken(sc).length - 1);
   const vnd = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ".") + "đ";
 
   // Giá ước tính (làm tròn lên hàng chục đồng), theo tốc độ đọc mặc định: tốc độ của bạn không phải của máy.
@@ -21,13 +25,13 @@
     return Math.ceil(dong / 10 - 1e-9) * 10;
   }
 
-  // Cảnh liền nhau (số thứ tự trong at) gộp thành lô tối đa LOT ký tự → [{from, count, len}]. Cảnh dài hơn đứng riêng.
+  // Cảnh liền nhau (số thứ tự trong at) gộp thành lô tối đa LOT ký tự → [{from, count, len, sent}]. Cảnh dài hơn đứng riêng.
   function batches(scenes, at) {
     const out = [];
     at.forEach((i) => {
-      const len = length(scenes[i]), last = out[out.length - 1];
-      if (last && last.from + last.count === i && last.len + len <= LOT) { last.count++; last.len += len; }
-      else out.push({ from: i, count: 1, len });
+      const len = length(scenes[i]), all = sent(scenes[i]) + PAUSE, last = out[out.length - 1];
+      if (last && last.from + last.count === i && last.len + len <= LOT && last.sent + all <= SAFE) { last.count++; last.len += len; last.sent += all; }
+      else out.push({ from: i, count: 1, len, sent: all });
     });
     return out;
   }
@@ -138,15 +142,15 @@
       const scenes = S.parsed.scenes, at = one === undefined ? need() : [one].filter((i) => scenes[i] && length(scenes[i]));
       if (!at.length) return;
       // Kiểm hết trước khi mua lô đầu.
-      const long = at.find((i) => length(scenes[i]) > MAX);
-      if (long !== undefined) throw new Error("cảnh " + (long + 1) + " dài quá " + MAX + " ký tự. Bấm «✂ Tự chia cảnh» rồi đọc lại.");
+      const long = at.find((i) => sent(scenes[i]) > MAX);
+      if (long !== undefined) throw new Error("cảnh " + (long + 1) + " dài quá " + MAX + " ký tự (tính cả chỗ nghỉ). Bấm «✂ Tự chia cảnh» hoặc tách cảnh đó thành 2 rồi đọc lại.");
       if (!take.okToReplace()) return;
       await saveNow();   // cần mã dự án
 
       const list = batches(scenes, at);
       let done = 0, warn = "";
-      for (const [k, lot] of list.entries()) {
-        const part = scenes.slice(lot.from, lot.from + lot.count);
+      for (let k = 0; k < list.length; k++) {
+        const lot = list[k], part = scenes.slice(lot.from, lot.from + lot.count);
         let bought = false;
         try {
           setStatus("Đang đọc lô " + (k + 1) + "/" + list.length + "…");
@@ -156,7 +160,12 @@
           S.pending = { take: got.take, from: lot.from, scenes: part };
           warn = (await take.useTake(S.pending)) || warn;
         } catch (err) {
-          throw new Error(err.message
+          if (err.status === 413 && lot.count > 1) {   // máy chủ chặn trước khi mua: chẻ đôi, gửi lại
+            const half = Math.ceil(lot.count / 2);
+            list.splice(k--, 1, { from: lot.from, count: half }, { from: lot.from + half, count: lot.count - half });
+            continue;
+          }
+          throw new Error((err.status === 413 ? "cảnh " + (lot.from + 1) + ": " : "") + err.message
             + (done ? " · Đã đọc và lưu được " + done + "/" + at.length + " cảnh." : "")
             + (bought ? " · Tiếng đã mua vẫn còn: bấm «Thử lại, không tốn tiền»." : ""));
         }
