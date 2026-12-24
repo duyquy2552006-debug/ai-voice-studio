@@ -57,6 +57,23 @@
     #moTlScroll { overflow-x: auto; scrollbar-color: var(--border) transparent; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--input-bg); }
     #moTlWide { position: relative; height: 96px; }
     #moTlCanvas { display: block; position: sticky; left: 0; height: 96px; cursor: text; }
+    #moKho { width: min(1060px, 94vw); height: 86vh; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--text); }
+    #moKho::backdrop { background: rgba(0, 0, 0, 0.55); }
+    .mo-kho-khung { display: flex; flex-direction: column; height: 100%; }
+    .mo-kho-dau { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+    .mo-kho-dau h2 { margin: 0; font-size: 16px; white-space: nowrap; }
+    #moKhoFind { flex: 1 1 auto; min-width: 0; background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; font: inherit; }
+    #moKhoList { flex: 1 1 auto; overflow-y: auto; padding: 4px 16px 16px; }
+    #moKhoNote:empty { display: none; }
+    #moKhoNote { margin: 12px 16px 0; }
+    .mo-kho-nhom h3 { margin: 16px 0 8px; font-size: 14px; }
+    .mo-kho-luoi { display: flex; flex-wrap: wrap; gap: 8px; }
+    .mo-kho-o { display: grid; justify-items: center; gap: 4px; padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: none; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+    .mo-kho-o:hover, .mo-kho-o:focus-visible { border-color: var(--primary); background: var(--primary-soft); }
+    .mo-kho-o canvas { display: block; border-radius: 6px; }
+    .mo-kho-o span { max-width: 100%; }
+    .mo-kho-o[hidden], .mo-kho-nhom[hidden] { display: none; }
+    .mo-nut { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
     #moTlHead { position: absolute; top: 0; left: 0; width: 2px; height: 100%; background: var(--danger); pointer-events: none; }
     @media (max-width: 900px) { .mo-grid { grid-template-columns: minmax(0, 1fr); } #moScript { min-height: 40vh; } }
   </style>
@@ -94,9 +111,13 @@
       <section class="card">
         <div class="card-header">
           <h2 class="card-title">Kịch bản</h2>
-          <button id="moAddPic" class="btn btn-sm" type="button" title="Ảnh png, jpg, webp: chèn vào chỗ con trỏ">🖼 Thêm ảnh</button>
-          <input id="moPic" type="file" accept="image/png,image/jpeg,image/webp" hidden />
-          <button id="moSample" class="btn btn-sm" type="button">Dùng kịch bản mẫu</button>
+          <div class="mo-nut">
+            <button id="moKhoOpen" class="btn btn-primary btn-sm" type="button" title="Hình, hiệu ứng, mẫu cảnh làm sẵn: bấm là chèn vào chỗ con trỏ">🎨 Kho đồ họa</button>
+            <button id="moAuto" class="btn btn-sm" type="button" title="Máy tìm từ khớp với kho rồi ghép hình cho các cảnh chưa có hình">✨ Tự ghép hình</button>
+            <button id="moAddPic" class="btn btn-sm" type="button" title="Ảnh png, jpg, webp: chèn vào chỗ con trỏ">🖼 Thêm ảnh</button>
+            <input id="moPic" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+            <button id="moSample" class="btn btn-sm" type="button">Kịch bản mẫu</button>
+          </div>
         </div>
         <textarea id="moScript" maxlength="100000" spellcheck="false" aria-label="Kịch bản"></textarea>
         <details class="mo-help">
@@ -113,6 +134,7 @@
           <summary>Cách viết từng loại cảnh</summary>
           <ul id="moSyntax"></ul>
           <p>Dòng không có ký hiệu là lời bạn sẽ đọc cho dòng ngay phía trên.</p>
+          <p>Thẻ <code>{tiền}</code> đặt trước từ nào thì hình hiện khi đọc tới từ đó. <code>{tiền +0,3}</code> là trễ thêm 0,3 giây.</p>
         </details>
       </section>
 
@@ -126,7 +148,7 @@
         </div>
         <div id="moTimeline" class="mo-tl" hidden>
           <div class="mo-tl-bar">
-            <span class="mo-say">Kéo vạch để sửa chỗ hình đổi. Vạch vàng: máy chưa chắc, nghe thử rồi kéo, đúng rồi thì bấm vào nó.</span>
+            <span class="mo-say">Kéo vạch để sửa chỗ hình đổi, kéo nhãn để dời hình của kho. Vạch vàng: máy chưa chắc, nghe thử rồi kéo, đúng rồi thì bấm vào nó.</span>
             <span class="mo-time">
               <button id="moZoomOut" class="btn btn-sm" type="button" aria-label="Thu nhỏ dòng thời gian">−</button>
               <button id="moZoomIn" class="btn btn-sm" type="button" aria-label="Phóng to dòng thời gian">+</button>
@@ -179,6 +201,17 @@
       </div>
     </div>
   </div>
+  <dialog id="moKho" aria-label="Kho đồ họa">
+    <div class="mo-kho-khung">
+      <div class="mo-kho-dau">
+        <h2>🎨 Kho đồ họa</h2>
+        <input id="moKhoFind" type="search" placeholder="Tìm: tiền, học, ngủ, vòng lặp…" aria-label="Tìm trong kho" />
+        <button id="moKhoClose" class="btn btn-sm" type="button">Đóng</button>
+      </div>
+      <p id="moKhoNote" class="mo-say" role="status"></p>
+      <div id="moKhoList"></div>
+    </div>
+  </dialog>
   <script src="motion/mo_core.js"></script>
   <script src="motion/mo_types.js"></script>
   <script src="motion/mo_lib.js"></script>
@@ -203,6 +236,7 @@
   <script src="motion/mo_export_ui.js"></script>
   <script src="motion/mo_timeline.js"></script>
   <script src="motion/mo_ai.js"></script>
+  <script src="motion/mo_kho.js"></script>
   <script src="motion/mo_page.js"></script>
 </body>
 </html>

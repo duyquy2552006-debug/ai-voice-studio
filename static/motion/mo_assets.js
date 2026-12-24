@@ -41,8 +41,8 @@
     return [...new Set(scenes.flatMap((s) => s.beats.filter((b) => b.kind === "image").map((b) => b.file)))];
   }
 
-  // Chèn dòng [ảnh] sau dòng con trỏ đang đứng và lời đọc của nó. → {text, cursor}
-  function insertLine(text, cursor, name) {
+  // Chèn 1 cảnh (1 hoặc nhiều dòng) sau dòng con trỏ đang đứng và lời đọc của nó. → {text, cursor}
+  function insertBlock(text, cursor, block) {
     const lines = text.split("\n");
     let at = text.slice(0, cursor).split("\n").length;
     // Con trỏ ở giữa khối code: ra khỏi khối. Ở cảnh có các dòng '-' riêng (ảnh, bảng so sánh, dòng thời gian…): xuống dưới các dòng '-' của nó.
@@ -57,10 +57,12 @@
       at = Math.max(at, end);
     }
     while (at < lines.length && lines[at - 1].trim() && /^[^\s#>`|[*•-]/.test(lines[at].trim())) at++;
-    const blank = !lines[at - 1].trim(), line = "[ảnh] " + name + " | ";
-    lines.splice(blank ? at - 1 : at, blank ? 1 : 0, line);
+    const blank = !lines[at - 1].trim();
+    lines.splice(blank ? at - 1 : at, blank ? 1 : 0, block);
     return { text: lines.join("\n"), cursor: lines.slice(0, blank ? at : at + 1).join("\n").length };
   }
+
+  function insertLine(text, cursor, name) { return insertBlock(text, cursor, "[ảnh] " + name + " | "); }
 
   function insertInto(box, name) {
     const put = insertLine(box.value, box.selectionStart, name);
@@ -68,5 +70,5 @@
     box.selectionStart = box.selectionEnd = put.cursor;
   }
 
-  global.MotionAssets = { create, namesOf, insertLine, insertInto };
+  global.MotionAssets = { create, namesOf, insertBlock, insertLine, insertInto };
 })(window);

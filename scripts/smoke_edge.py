@@ -118,6 +118,41 @@ def moc(e: Edge) -> tuple[bool, str]:
     return ok, f"sóng âm {dau['song']} điểm ảnh, kéo 24 px ({24 / dau['pps']:.2f}s) → nhịp 1 ngắn đi {doi:.1f}s, hoàn tác {'đúng' if lai['giay'] == dau['giay'] else 'SAI'}"
 
 
+def kho(e: Edge) -> tuple[bool, str]:
+    """Mở kho đồ họa: mọi ô đều có hình; tìm rồi bấm chèn; tự ghép; kéo nhãn hình trên sóng âm; Ctrl+Z trả lại kịch bản cũ."""
+    chu = 'document.getElementById("moScript").value'
+    goc = e.js(chu)
+    e.js('document.getElementById("moKhoOpen").click()')
+    # Cuộn hết danh sách để ô nào cũng được vẽ, rồi đếm ô trống (chỉ có đúng 1 màu).
+    trong = e.js("""(async () => { const l = document.getElementById("moKhoList"), o = [...l.querySelectorAll(".mo-kho-o")];
+      for (let y = 0; y < l.scrollHeight; y += l.clientHeight * 0.8) { l.scrollTop = y; await new Promise((r) => setTimeout(r, 900)); }
+      const mot = (b) => { const c = b.querySelector("canvas"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, m = new Set(); for (let i = 0; i < d.length; i += 4) m.add(d[i] >> 4); return m.size < 3; };
+      return [o.length, o.filter(mot).map((b) => b.textContent)]; })()""")
+    e.js("""(() => { const s = document.getElementById("moScript"), f = document.getElementById("moKhoFind");
+      s.selectionStart = s.selectionEnd = s.value.indexOf("kém hiệu quả"); f.value = "tien"; f.dispatchEvent(new Event("input"));
+      [...document.querySelectorAll(".mo-kho-o:not([hidden])")].find((b) => b.textContent === "tiền").click(); })()""")
+    chen = "cách {tiền} kém hiệu quả" in e.js(chu) and not e.js('document.getElementById("moKho").open')
+    nhan = """(() => { const m = MotionCore.parseScript(document.getElementById("moScript").value).scenes[1]; return m.beats.flatMap((b) => b.cues || []).find((c) => c.pic === "circle-dollar-sign"); })()"""
+    # Nhãn màu xanh (accent) ngay dưới số cảnh: tìm chỗ bắt đầu, kéo sang phải 60 điểm ảnh.
+    e.cho('!document.getElementById("moTimeline").hidden', 5)
+    e.js("new Promise((r) => setTimeout(r, 400))")
+    keo = e.js("""(() => { const c = document.getElementById("moTlCanvas"), k = devicePixelRatio, d = c.getContext("2d").getImageData(0, Math.round(22 * k), c.width, 1).data;
+      const a = getComputedStyle(c).getPropertyValue("--accent").trim(), m = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
+      let x = -1; for (let i = 0; i < c.width && x < 0; i++) if (m.every((v, j) => Math.abs(v - d[i * 4 + j]) < 8)) x = i / k;
+      if (x < 0) return false; const r = c.getBoundingClientRect(); c.setPointerCapture = () => {};
+      for (const [t, dx] of [["pointerdown", 4], ["pointermove", 30], ["pointermove", 64], ["pointerup", 64]]) c.dispatchEvent(new PointerEvent(t, { clientX: r.left + x + dx, clientY: r.top + 24, pointerId: 1, bubbles: true }));
+      return true; })()""")
+    tre = (e.js(nhan) or {}).get("delay")
+    e.js("document.getElementById('moScript').focus(); for (let i = 0; i < 9; i++) document.execCommand('undo'); null")
+    ve_cu = e.js(chu) == goc
+    e.js("""(() => { const s = document.getElementById("moScript"); s.value = "- Đọc sách mỗi ngày\\nlời"; s.dispatchEvent(new Event("input")); document.getElementById("moAuto").click(); })()""")
+    ghep = e.js(chu)
+    e.js(f"(() => {{ const s = document.getElementById('moScript'); s.value = {json.dumps(goc)}; s.dispatchEvent(new Event('input')); }})()")
+    e.cho('document.querySelectorAll(".mo-scene").length === 7', 5)
+    ok = trong[0] > 120 and not trong[1] and chen and keo and (tre or 0) > 0 and ve_cu and ghep.startswith("- {sách} Đọc sách")
+    return ok, f"{trong[0]} ô, trống {trong[1]}, chèn {chen}, kéo nhãn → trễ {tre}, Ctrl+Z {ve_cu}, tự ghép {ghep.splitlines()[0]!r}"
+
+
 def anh(e: Edge) -> tuple[bool, str]:
     """Chọn 1 ảnh màu tím qua nút «Thêm ảnh» → kịch bản có dòng [ảnh], khung xem trước vẽ đúng màu ảnh."""
     e.js("""(async () => { const c = new OffscreenCanvas(800, 600), x = c.getContext("2d"); x.fillStyle = "#c020c0"; x.fillRect(0, 0, 800, 600);
@@ -185,5 +220,6 @@ def chay(base: str, http: Http, pid: str) -> Iterator[tuple[str, tuple[bool, str
             yield "edge-hinh", hinh(e)
             yield "edge-thu", thu(e, http, pid, wav)
             yield "edge-moc", moc(e)
+            yield "edge-kho", kho(e)
             yield "edge-anh", anh(e)
             yield "edge-xuat", xuat(e, http)

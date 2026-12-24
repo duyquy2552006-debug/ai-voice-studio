@@ -121,6 +121,13 @@ r.tu_ghep = L.autoPlace("# Tiền bạc\nchào\n- Đọc sách mỗi ngày\n- Ha
 r.ghep_lai_khong_them = L.autoPlace(r.tu_ghep.text).added;
 r.khong_nham_dau = L.autoPlace("- a\ntiến độ tiên tiến, tiền đề, đồng hồ cát chảy").text;
 r.ghep_khong_doi_loi = JSON.stringify(parse(M.SAMPLE_SCRIPT.replace(/\{[^}]+\}\s*/g, "")).scenes.map(A.sceneKey)) === JSON.stringify(parse(L.autoPlace(M.SAMPLE_SCRIPT.replace(/\{[^}]+\}\s*/g, "")).text).scenes.map(A.sceneKey));
+const Kho = ctx.window.MotionKho, chen = (s, name) => { const at = s.indexOf("^"), x = Kho.insertTag(s.replace("^", ""), at, name || "tiền"); return x.text.slice(0, x.cursor) + "^" + x.text.slice(x.cursor); };
+r.chen_the = ["mua sá^ch hay", "mua ^sách", "mua^ sách", "mua sách^", "^- ý", "- ^", "", "[số] ^75% | a", "**Ch^ốt**", "a {não} b^c", "a {n^ão} b", "x\n^\ny"].map((s) => chen(s.includes("^") ? s : s + "^"));
+r.chen_mau = ctx.window.MotionAssets.insertBlock("- a\nlời\n[dòng thời gian]\n- 1 | b\n- 2 | c\n\n**d**", 24, "[số] 1\nlời").text;
+r.mau_canh_dung = Object.entries(Kho.SCENES).filter(([id, src]) => { const d = parse(src); return d.warnings.length || d.scenes.length !== 1 || d.scenes[0].type !== id; }).map((x) => x[0]);
+r.ghi = (() => { const o = { value: "abc" }; Kho.write(o, "abXc", 3); return [o.value, o.selectionStart]; })();
+r.nhan_keo = (() => { const x = S.buildModel(parse("- {sách} a\nmột hai {tiền +0,5} ba bốn năm sáu {khoanh tròn} bảy").scenes, {}); const t = x.timing, T = ctx.window.MotionTimeline;
+  return T.cuesOf(t, x.stage).map((c) => [c.name, Math.round((c.t - c.cue.early) * 10) / 10, c.lo <= c.t && c.t <= c.hi, c.cue.n]); })();
 r.mau_sach = parse(M.SAMPLE_SCRIPT).warnings;
 fs.writeFileSync(cfg.out, JSON.stringify(r));
 """
@@ -154,6 +161,10 @@ MONG_DOI: dict[str, Any] = {
     "hai_the_sat": [True, True], "chi_co_hinh": ["não", ""],
     "ghep_lai_khong_them": 0,
     "khong_nham_dau": "- a\ntiến độ tiên tiến, tiền đề, {đồng hồ cát} đồng hồ cát chảy",
+    "chen_the": ["mua {tiền} ^sách hay", "mua {tiền} ^sách", "mua {tiền} ^sách", "mua sách {tiền}^", "- {tiền} ^ý", "- {tiền}^", "{tiền}^",
+                 "[số] {tiền} ^75% | a", "**{tiền} ^Chốt**", "a {não} {tiền} ^bc", "a {tiền} ^{não} b", "x\n{tiền}^\ny"],
+    "chen_mau": "- a\nlời\n[dòng thời gian]\n- 1 | b\n- 2 | c\n[số] 1\nlời\n\n**d**", "mau_canh_dung": [], "ghi": ["abXc", 3],
+    "nhan_keo": [["tiền", 0.5, True, 1], ["khoanh tròn", 0, True, 2]],
     "ghep_khong_doi_loi": True, "mau_sach": [],
 }
 TU_GHEP = """# Tiền bạc
@@ -181,7 +192,7 @@ def test_kho_do_hoa() -> None:
     try:
         js, out = tmp / "run.js", tmp / "out.json"
         js.write_text(KICH_BAN, encoding="utf-8")
-        cfg = {"fake": str(ROOT / "tests" / "fake_canvas.js"), "files": [str(MOTION_JS / m) for m in [*MODULES, "mo_align.js"]],
+        cfg = {"fake": str(ROOT / "tests" / "fake_canvas.js"), "files": [str(MOTION_JS / m) for m in [*MODULES, "mo_align.js", "mo_timeline.js", "mo_assets.js", "mo_list.js", "mo_kho.js"]],
                "out": str(out), "cu": "# A\n- b\nlời\n[số] 5% | c\n**d**"}
         env = {**os.environ, "ELECTRON_RUN_AS_NODE": "1", "AVS_CFG": json.dumps(cfg)}
         proc = subprocess.run([runtime, str(js)], env=env, capture_output=True, text=True,

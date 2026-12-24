@@ -25,8 +25,8 @@
           const word = tm.beats[j].start + (at.length ? at[Math.min(c.at, at.length - 1)][0] : 0);
           // Hiệu ứng nhấn cần nội dung hiện ra rồi mới khoanh được.
           const early = c.fx ? Math.max(word, tm.beats[j].start + 0.5) : word - EARLY;
-          const start = Math.max(tm.start, Math.min(end - 0.3, early + c.delay));
-          all.push({ ...c, j, word, start, end: c.fx && (c.fx === "to" || c.fx === "ten" || b.kind === "heading") ? Math.max(start + 0.8, next ? next.start - 0.1 : end) : Infinity });
+          const start = Math.max(tm.start, Math.min(end - 0.3, early + c.delay));   // early: giờ khi chưa cộng độ trễ, để kéo trên dòng thời gian
+          all.push({ ...c, j, word, early, start, end: c.fx && (c.fx === "to" || c.fx === "ten" || b.kind === "heading") ? Math.max(start + 0.8, next ? next.start - 0.1 : end) : Infinity });
         }
       });
       const pics = all.filter((c) => c.pic).sort((a, b) => a.start - b.start);
