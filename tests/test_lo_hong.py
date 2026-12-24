@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from contextlib import contextmanager
@@ -16,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from routes import chat, common, motion, motion_store  # noqa: E402
+from test_studio_e2e import _find_js_runtime  # noqa: E402
 
 
 @contextmanager
@@ -89,10 +93,63 @@ def test_du_an_hong_duoc_dem() -> None:
     print("[OK] du an hong duoc dem")
 
 
+JS_MAY_CHU_TAT = r"""
+const fs=require('fs'),vm=require('vm');
+const [api,voice,app,out]=process.argv.slice(2);
+let tra;
+const ctx={window:{},fetch:()=>tra()};
+ctx.window.fetch=ctx.fetch;
+ctx.window.AudioContext=function(){};
+vm.createContext(ctx);
+for(const f of [api,voice]) vm.runInContext(fs.readFileSync(f,'utf8'),ctx);
+const src=fs.readFileSync(app,'utf8');
+vm.runInContext(src.match(/^  function fetchServer[\s\S]*?^  }/m)[0]+"\n"+src.match(/^  async function apiJson[\s\S]*?^  }/m)[0],ctx);
+const loi=(p)=>p.then(()=>null,(e)=>[e.name,e.message,e.status===undefined?null:e.status]);
+(async()=>{
+  const r={}, goi=()=>ctx.window.MotionApi.call('GET','');
+  tra=()=>Promise.reject(new TypeError('Failed to fetch'));
+  r.call=await loi(goi());
+  r.voice=await loi(ctx.window.MotionVoice.create(()=>'/x').setParts([{take:'t.wav'}]));
+  r.app=await loi(ctx.apiJson('/x'));
+  r.upload=await loi(ctx.fetchServer('/api/upload'));
+  tra=()=>Promise.reject(Object.assign(new Error('huy'),{name:'AbortError'}));
+  r.huy=[await loi(goi()),await loi(ctx.fetchServer('/x'))];
+  tra=async()=>({ok:false,status:409,json:async()=>({detail:'vua luu o cua so khac'})});
+  r.http=[await loi(goi()),await loi(ctx.apiJson('/x'))];
+  fs.writeFileSync(out,JSON.stringify(r));
+})();
+"""
+
+
+def test_may_chu_tat() -> None:
+    runtime = _find_js_runtime()
+    if not runtime:
+        print("[BO QUA] khong co V8 (Code.exe/node)")
+        return
+    static = ROOT / "static"
+    with _tam() as tmp:
+        script, out = tmp / "run.js", tmp / "out.json"
+        script.write_text(JS_MAY_CHU_TAT, encoding="utf-8")
+        files = [static / "motion" / "mo_api.js", static / "motion" / "mo_voice.js", static / "app.js", out]
+        proc = subprocess.run([runtime, str(script), *map(str, files)], env={**os.environ, "ELECTRON_RUN_AS_NODE": "1"},
+                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20, check=False)
+        assert proc.returncode == 0 and out.exists(), proc.stderr
+        r = json.loads(out.read_text(encoding="utf-8"))
+    cau = "Không nối được máy chủ. Mở lại chay_voice_studio.bat rồi thử lại."
+    for ten in ("call", "voice", "app", "upload"):
+        assert r[ten] == ["Error", cau, None], (ten, r[ten])
+    assert r["huy"] == [["AbortError", "huy", None]] * 2, r["huy"]
+    assert r["http"] == [["Error", "vua luu o cua so khac", 409], ["Error", "vua luu o cua so khac", None]], r["http"]
+    app = (static / "app.js").read_text(encoding="utf-8")
+    assert len(re.findall(r"(?<![\w.])fetch\(", app)) == 1, "app.js: moi request phai di qua fetchServer"
+    print("[OK] may chu tat bao cau tieng Viet, loi HTTP giu nguyen")
+
+
 def main() -> None:
     test_cau_hinh_hong_giu_ban_cu()
     test_cau_hinh_ghi_dut_va_bi_khoa()
     test_du_an_hong_duoc_dem()
+    test_may_chu_tat()
     print("ALL TESTS PASSED")
 
 
