@@ -291,6 +291,11 @@ def test_hoi_gemini() -> None:
     mau = (hoi_gemini.ROOT / "docs/plans/_MAU.md").read_text(encoding="utf-8")
     for hong in ("# A\nkhông có dòng nào", "Tra ngoài:\nhttps://example.com", "Tra ngoài: không cần", "Tra ngoài: không cần – việc gấp", mau):
         assert hoi_gemini.thieu_tra_ngoai(hong), hong[:60]
+    # chốt «Kiếm tiền»: kế hoạch nào cũng phải xét mục tiêu của app
+    for dat in ("# A\r\nKiếm tiền: thêm kiểu hình nên video bớt giống nhau\r\n", "- Kiếm tiền: không liên quan – sửa test"):
+        assert hoi_gemini.thieu_kiem_tien(dat) == "", dat
+    for hong in ("# A", "Kiếm tiền:", "Kiếm tiền: không liên quan", "Kiếm tiền: không liên quan –", mau):
+        assert hoi_gemini.thieu_kiem_tien(hong), hong[:60]
     # đếm token + nhật ký mỗi lượt
     assert hoi_gemini.count_tokens('log\n{"status": "SUCCESS", "usage": {"total_tokens": 205496}}') == 205496
     for hong in ("", "không phải json", '{"status": "ERROR"}', '{"usage": null}', '{hỏng'):

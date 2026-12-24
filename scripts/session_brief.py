@@ -57,6 +57,12 @@ def main() -> int:
     tree = f"bẩn ({len(dirty.splitlines())} file)" if dirty else "sạch"
     out = [f"[session] nhánh {branch} · +{ahead} commit so với main · cây {tree}"]
 
+    try:
+        goal = re.search(r"^## Mục tiêu\s*\n\**(.+?)\**(?: \(|$)", (ROOT / "docs" / "PRODUCT.md").read_text(encoding="utf-8"), re.M)
+    except OSError:
+        goal = None
+    if goal:
+        out.append(f"[mục tiêu app] {goal.group(1)} Luật: docs/KIEM_TIEN.md")
     active = []
     for f in sorted(PLANS.glob("20*.md")) if PLANS.is_dir() else []:
         try:

@@ -57,6 +57,7 @@
 - **Artifact không commit:** `*.vsix`, `vscode-voice-studio/studio_root.json` (do `build_vsix.py` sinh, chứa đường dẫn máy).
 - **Báo cáo cuối task (tiếng Việt):** đã đổi gì (link file) · lệnh kiểm chứng đã chạy + output thật · việc còn lại/rủi ro.
 - **Video kiến thức (v3.0):** spec dài ở `docs/specs/video_kien_thuc.md` (kế hoạch `docs/plans/` vẫn ≤ 60 dòng, trỏ tới spec).
+- **Mục tiêu app:** video dài + ngắn kiếm được tiền (YouTube, TikTok, Facebook…), không bị tắt kiếm tiền. Mọi ý tưởng/kế hoạch đọc `docs/KIEM_TIEN.md` và có dòng `Kiếm tiền:`.
 - **Thước đo & lịch thử:** `docs/PRODUCT.md` (⭐ Hình/Giọng, phút/video, 0đ) · `docs/BUOI_THU.md` (quá 5 mục chưa thử → không làm tính năng mới) · `docs/DECISIONS.md` (quyết định đã chốt, không làm ngược khi chưa hỏi).
 - **File code mới ≤ 400 dòng** (tách trước khi vượt). Lên kế hoạch theo skill `len-ke-hoach`; nhờ Gemini nghĩ hướng + phản biện kế hoạch (chỉ đọc) bằng `scripts/hoi_gemini.py`. **Không tự gọi `--review-diff`** (trùng `/code-review`), chỉ chạy khi người dùng yêu cầu.
 - **Agent phụ:** `lam-gd` (code 1 GĐ trong worktree), `soat-loi` (soát diff rủi ro cao, chỉ đọc); cổng chung vẫn `/kiem-tra`.
