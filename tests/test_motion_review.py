@@ -242,6 +242,8 @@ def test_rao() -> None:
         assert {"write_file(*)", "command(*)", "read_url(*)", "mcp(*)", f"read_file({(g / 'xem').as_posix()})", f"read_file({(g / 'bimat.txt').as_posix()})"} <= set(cam)
         duong = [Path(c[10:-1]) for c in cam if c.startswith("read_file(")]
         nha = g / "nghe"
+        hai = agy_cli.fence(nha, g / "xem", g / "nghe" / "con", hide=[nha / "tieng.mp3"])["permissions"]["deny"]   # thêm chỗ được đọc + giấu 1 file bên trong
+        assert f"read_file({(g / 'xem').as_posix()})" not in hai and {f"read_file({(g / 'bimat.txt').as_posix()})", f"read_file({(nha / 'tieng.mp3').as_posix()})"} <= set(hai)
         assert not [p for p in duong if p == nha or p in nha.parents or nha in p.parents], "không được tự cấm thư mục của mình"
         assert not [p for p in duong if agy_cli._leads_to(p, nha)]
         assert any(ROOT == p or p in ROOT.parents for p in duong), "phải cấm đọc repo (có file key)"

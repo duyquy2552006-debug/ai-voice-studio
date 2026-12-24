@@ -235,11 +235,13 @@ def test_hoi_gemini() -> None:
     assert args[:3] == ["agy", "-p", p1] and "--disable-slash-commands" in args and "--model" not in args, args
     args = hoi_gemini.build_agy_args("agy", p3, model="m1", add_dirs=["D:/ngoai"])
     assert args[args.index("--model") + 1] == "m1" and args[args.index("--add-dir") + 1] == "D:/ngoai", args
-    # file trong repo → đường dẫn tương đối; ngoài repo → đường dẫn đủ + add-dir
-    name, dirs = hoi_gemini.plan_args(hoi_gemini.ROOT / "docs" / "plans" / "_MAU.md")
-    assert name == "docs/plans/_MAU.md" and dirs == [], (name, dirs)
-    name, dirs = hoi_gemini.plan_args(Path(tempfile.gettempdir()) / "ke_hoach.md")
-    assert dirs and Path(name).name == "ke_hoach.md", (name, dirs)
+    # file trong repo → đường dẫn tương đối; ngoài repo → chép riêng file đó vào chỗ tạm
+    assert hoi_gemini.plan_target(hoi_gemini.ROOT / "docs" / "plans" / "_MAU.md") == "docs/plans/_MAU.md"
+    with tempfile.TemporaryDirectory() as td:   # file ngoài repo: chỉ chép đúng file đó
+        ngoai = Path(td) / "ke_hoach.md"
+        ngoai.write_text("# Kế hoạch", encoding="utf-8")
+        ban = Path(hoi_gemini.plan_target(ngoai, Path(td) / "cho"))
+        assert ban.read_text(encoding="utf-8") == "# Kế hoạch" and ban.parent.name == "cho" and [p.name for p in ban.parent.iterdir()] == ["ngoai-repo.md"]
     # phát hiện file đổi trên repo git thật ở thư mục tạm
     repo = Path(tempfile.mkdtemp(prefix="avs_hg_"))
     try:
@@ -275,6 +277,11 @@ def test_hoi_gemini() -> None:
                        capture_output=True, env={**os.environ, "PYTHONIOENCODING": "cp1258"}, check=False)
     assert r.returncode == 0, r.stderr[-300:]
     # đọc câu trả lời JSON của agy
+    with tempfile.TemporaryDirectory() as td:
+        for ten in ("uploads", ".hoi_gemini", "motion"):
+            (Path(td) / "workspace_data" / ten).mkdir(parents=True)
+        (Path(td) / ".claude" / "worktrees" / "a").mkdir(parents=True)
+        assert sorted(p.name for p in hoi_gemini.private_paths(Path(td))) == ["motion", "uploads", "worktrees"] and hoi_gemini.private_paths(Path(td) / "x") == []
     assert hoi_gemini.parse_answer('log\n{"status": "SUCCESS", "response": "ổn"}') == ("ổn", True)
     assert hoi_gemini.parse_answer('{"status": "ERROR", "error": "hết hạn mức"}') == ("Gemini lỗi: hết hạn mức", False)
     assert hoi_gemini.parse_answer("không phải json") == ("không phải json", False)

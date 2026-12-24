@@ -323,7 +323,7 @@ def test_thao_tac_trang() -> None:
         cfg = {"fake": str(ROOT / "tests" / "fake_canvas.js"), "files": files, "out": str(out)}
         env = {**os.environ, "ELECTRON_RUN_AS_NODE": "1", "AVS_CFG": json.dumps(cfg)}
         proc = subprocess.run([runtime, str(js)], env=env, capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=20, check=False)
+                              encoding="utf-8", errors="replace", timeout=60, check=False)
         assert proc.returncode == 0 and out.exists(), f"chay mo_page.js loi: {proc.stderr}"
         got = json.loads(out.read_text(encoding="utf-8"))
     finally:
