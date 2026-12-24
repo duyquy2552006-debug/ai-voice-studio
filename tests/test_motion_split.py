@@ -26,6 +26,8 @@ W = "\n".join([P1, P2, P1, P2])
 LIET_KE = ("Trước hết, hãy đi ngủ và thức dậy vào một giờ cố định, kể cả cuối tuần. "
            "Thứ hai, cất điện thoại ra xa giường ít nhất ba mươi phút trước khi ngủ, vì tin nhắn khiến đầu óc khó lắng xuống. "
            "Thứ ba, thay vì học dồn một đêm, hãy chia bài thành nhiều buổi ngắn rồi ngủ một giấc giữa các buổi.")
+CAU_2_Y = " ".join(["từ"] * 14) + " này, " + " ".join(["nghiên"] * 10) + "."         # 2 ý, 117 chữ cái
+CAU_3_Y = " ".join(["từ"] * 14) + ", " + " ".join(["nghiên"] * 11) + ", " + " ".join(["cứu"] * 14) + "."   # nhiều ý, dài hơn 1 chữ chốt
 MAU = "@mau"   # thay bằng Core.SAMPLE_SCRIPT ở phía JS
 
 # tên ca → (kịch bản, số cảnh ít nhất sau khi chia, số chỗ máy phải chừa lại + cảnh báo)
@@ -60,6 +62,9 @@ CA: dict[str, tuple[str, int, int]] = {
     "emoji dau cau": (W.replace(". ", ". 👉 ").replace("\n", " ✅\n✨\n"), 6, 0),
     "liet ke": ("Vậy nên làm gì? " + LIET_KE + " Chúc bạn thành công.", 2, 0),
     "gach co san phia duoi": ("# T\n" + W + "\n- một\n- hai\n- ba\n- bốn", 8, 0),
+    "liet ke moi buoc 1 doan": ("Vậy nên làm gì?\n\n" + LIET_KE.replace(". ", ".\n\n"), 2, 0),
+    "cau dai roi toi gach co san": ("# T\nCâu đầu. Câu hai.\n" + CAU_3_Y + " " + CAU_3_Y + "\n- một\n- hai", 4, 0),
+    "cau 2 y rieng doan": ("# T\nCâu đầu.\n" + " ".join([" ".join(["chữ"] * 12) + "."] * 4) + "\n\n" + CAU_2_Y + "\n\n" + CAU_2_Y, 3, 0),
     "rong": ("", 0, 0),
     "mau": (MAU, 7, 0),
 }
@@ -81,7 +86,7 @@ for (const [ten, goc] of Object.entries(cfg.ca)) {
     dai: Math.max(0, ...beats(b).filter((x) => x.line && r.made).map((x) => x.text.length)) };
 }
 const cau = (s) => X.sentences(s).map((x) => x.join(" / "));
-fs.writeFileSync(cfg.out, JSON.stringify({ ca, cau: cfg.cau.map(cau), mau: X.split(cfg.mau).text, liet_ke: X.split(cfg.ca["liet ke"]).text, dong_dau: beats(C.parseScript(cfg.dong_dau)).map((x) => [x.text, x.say]) }));
+fs.writeFileSync(cfg.out, JSON.stringify({ ca, cau: cfg.cau.map(cau), mau: X.split(cfg.mau).text, liet_ke: ["liet ke", "liet ke moi buoc 1 doan"].map((k) => X.split(cfg.ca[k]).text), co_san: X.split(cfg.ca["cau dai roi toi gach co san"]).text, hai_y: X.split(cfg.ca["cau 2 y rieng doan"]).text, dong_dau: beats(C.parseScript(cfg.dong_dau)).map((x) => [x.text, x.say]) }));
 """
 
 CAU = [
@@ -154,8 +159,12 @@ def test_cat_cau(r: dict[str, Any]) -> None:
     bad = [f"{c!r}: {got} != {want}" for (c, want), got in zip(CAU, r["cau"]) if got != want]
     assert not bad, "\n".join(bad)
     assert r["mau"] == RA_MAU, "bai mau chia ra khac:\n" + r["mau"]
-    muc = [d for d in r["liet_ke"].splitlines() if d.startswith("- ")]
-    assert [m[2:].split(",")[0] for m in muc] == ["Trước hết", "Thứ hai", "Thứ ba"], "chuoi liet ke phai chung 1 canh:\n" + r["liet_ke"]
+    for bai in r["liet_ke"]:
+        muc = [d for d in bai.splitlines() if d.startswith("- ")]
+        assert [m[2:].split(",")[0] for m in muc] == ["Trước hết", "Thứ hai", "Thứ ba"], "chuoi liet ke phai chung 1 canh:\n" + bai
+    truoc = r["co_san"].split("\n- một")[0].rstrip().splitlines()[-1]
+    assert truoc.startswith("**"), "gach co san bi nhap voi cau vua chia:\n" + r["co_san"]
+    assert "**" + CAU_2_Y + "**" in r["hai_y"] and "này,**" not in r["hai_y"], "cau 2 y bi cat sang 2 canh:\n" + r["hai_y"]
     assert r["dong_dau"] == [["dòng một", "dòng một dòng hai dòng ba"]], f"dong dau mat khoi loi doc: {r['dong_dau']}"
     print("[OK] cat cau dung cho so, viet tat, nam, dau ngoac; dong dau con trong loi doc")
 

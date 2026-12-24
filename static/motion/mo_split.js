@@ -97,48 +97,37 @@
     return found;
   }
 
-  // Câu trong chuỗi liệt kê (từ 2 câu «Trước hết… Thứ hai…» liền nhau): mỗi câu 1 gạch, giữ nguyên câu cho thấy đủ các bước.
-  function units(sents) {
-    const text = sents.map((ideas) => ideas.join(" ")), step = text.map((t) => STEP.test(bareText(t)));
-    return sents.map((ideas, i) => {
-      const run = step[i] && (step[i - 1] || step[i + 1]);
-      return { ideas: run && bareText(text[i]).length <= ITEM ? [text[i]] : ideas, run, more: run && !!step[i - 1] };
+  // Các đoạn → các ý nối nhau. run: thuộc chuỗi liệt kê (từ 2 câu «Trước hết… Thứ hai…» liền nhau, kể cả mỗi câu 1 đoạn), giữ nguyên câu cho thấy đủ các bước.
+  function units(paras) {
+    const sents = paras.flatMap((p, para) => p.map((ideas) => ({ ideas, para, text: ideas.join(" ") })));
+    const step = sents.map((x) => STEP.test(bareText(x.text)));
+    return sents.flatMap(({ ideas, para, text }, i) => {
+      const run = step[i] && !!(step[i - 1] || step[i + 1]), all = run && bareText(text).length <= ITEM ? [text] : ideas;
+      return all.map((idea, k) => ({ idea, para, run, more: run && !k && !!step[i - 1], mid: k > 0,   // more: nối tiếp bước trước; mid: đang giữa câu
+        whole: !k && all.length > 1 ? { text, n: all.length } : null, ask: k === all.length - 1 && /\?["”’')\]]*$/.test(bareText(text)) }));
     });
   }
 
-  // Câu quá dài → chữ chốt, rồi gạch đầu dòng, xen kẽ; không để lại 1 gạch lẻ loi.
-  function chop(ideas) {
-    const out = [];
-    for (let k = 0; k < ideas.length;) {
-      out.push({ big: ideas[k++] });
-      if (ideas.length - k > 1) { out.push({ list: ideas.slice(k, k + GROUP) }); k += GROUP; }
-    }
-    return out;
-  }
-
-  /* Chọn cách gom rẻ nhất: ít cảnh, không cắt câu sang cảnh khác, không có cảnh chỉ 1 gạch, hạn chế 2 chữ chốt liền nhau. Bài mở đầu bằng chữ chốt.
+  /* Chọn cách gom rẻ nhất: ít cảnh, cảnh mới mở ở đầu câu, không xé chuỗi liệt kê, không có cảnh chỉ 1 gạch, hạn chế 2 chữ chốt liền nhau.
      2 danh sách gạch không đứng liền nhau được (sẽ nhập làm một). paras: các đoạn, mỗi đoạn là các câu; open: đứng đầu được bằng gạch; shut: ngay sau đó là gạch có sẵn nên phải kết bằng chữ chốt.
      → [{big: chữ chốt} | {list: các gạch}]. */
   function arrange(paras, open, shut) {
-    const all = paras.flatMap((sents) => units(sents).map((u, i, l) => ({ ...u, left: l.length - i })));   // left: số câu còn lại của đoạn
-    let best = [{ big: { cost: 0, out: [] } }];
-    if (!open) best = [{ list: best[0].big }];
+    const all = units(paras), best = [{ [open ? "big" : "list"]: { cost: 0, out: [] } }];
     const add = (i, kind, cost, out) => { const at = best[i] = best[i] || {}; if (!at[kind] || cost < at[kind].cost) at[kind] = { cost, out }; };
     all.forEach((u, i) => {
-      for (const [last, { cost, out }] of Object.entries(best[i])) {
-        const whole = u.ideas.join(" "), n = u.ideas.length, cut = u.more && last === "list" ? 3 : 0;   // cut: xé đôi chuỗi liệt kê
-        if (n === 1 || bareText(whole).length <= LONG) add(i + 1, "big", cost + (n > 1 ? 1.6 : 1) + (last === "big" ? 0.6 : 0) + (u.run ? 1.5 : 0) + cut, [...out, { big: whole }]);
-        if (n > 1) { const parts = chop(u.ideas); add(i + 1, parts[parts.length - 1].big ? "big" : "list", cost + parts.length + (n === 2 ? 3 : 1), [...out, ...parts]); }
+      for (const [last, had] of Object.entries(best[i] || {})) {
+        const from = had.cost + (i && u.mid ? 4 : 0) + (i && u.more ? 3 : 0), out = had.out;
+        const big = from + (last === "big" ? 0.6 : 0) + (u.run ? 1.5 : 0);
+        add(i + 1, "big", big + 1, [...out, { big: u.idea }]);
+        if (u.whole && (u.whole.n === 2 || bareText(u.whole.text).length <= LONG)) {
+          add(i + u.whole.n, "big", big + (bareText(u.whole.text).length <= LONG ? 1.6 : 3), [...out, { big: u.whole.text }]);
+        }
         if (last === "list") continue;
-        const list = [];
-        let asks = 0;
-        for (let k = 0; k < u.left; k++) {
-          list.push(...all[i + k].ideas);
-          const steps = all.slice(i, i + k + 1).filter((x) => x.run).length, run = steps === k + 1;
-          if (list.length > GROUP + (run ? 1 : 0)) break;
-          const torn = (k + 1 < u.left && all[i + k + 1].more ? 3 : 0) + (steps && !run ? 1.5 : 0);   // xé đôi chuỗi, hoặc trộn câu khác vào các bước
-          if (/\?["”’')\]]*$/.test(bareText(all[i + k].ideas.join(" ")))) asks++;   // câu hỏi hợp làm chữ chốt hơn
-          if (list.length > 1) add(i + k + 1, "list", cost + 1 + torn + 2 * asks, [...out, { list: list.slice() }]);
+        for (let n = 1, asks = 0; n <= GROUP + 1 && i + n <= all.length; n++) {
+          const list = all.slice(i, i + n), end = list[n - 1], steps = list.filter((x) => x.run).length;
+          if ((n > 1 && end.para !== list[n - 2].para && !end.more) || (n > GROUP && steps < n)) break;   // không gom qua đoạn khác, trừ các bước
+          if (end.ask) asks++;   // câu hỏi hợp làm chữ chốt hơn
+          if (n > 1) add(i + n, "list", from + 1 + (steps && steps < n ? 1.5 : 0) + 2 * asks, [...out, { list: list.map((x) => x.idea) }]);
         }
       }
     });
