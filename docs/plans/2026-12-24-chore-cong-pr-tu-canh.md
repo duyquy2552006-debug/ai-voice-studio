@@ -1,6 +1,6 @@
 # Máy tự canh trong `pr.py mo` (L2, đợt 2)
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: chore/cong-pr-tu-canh-2 · PR:  · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
+Nhánh: chore/cong-pr-tu-canh-2 · PR:  #33· Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
 - 2026-12-24: xong cổng trong `pr.py`, `BUOI_THU.md` đổi sang ô `- [ ]`, test trong `test_scripts.py` · Bước tiếp: mở PR, `/code-review`, merge.
