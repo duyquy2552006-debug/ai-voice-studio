@@ -1,6 +1,6 @@
 # Tự chia cảnh: mỗi câu trọn một cảnh
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: fix/chia-canh-tron-cau · PR: · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
+Nhánh: fix/chia-canh-tron-cau · PR: #34· Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
 - 2026-12-24: sửa xong 3 lỗi, test chia cảnh cập nhật · Bước tiếp: mở PR, review, làm lại video mẫu để so.
