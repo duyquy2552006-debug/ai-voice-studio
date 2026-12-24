@@ -1,0 +1,181 @@
+/* MotionGiong — máy đọc bằng giọng của chính bạn (Google tính tiền thật, chỉ chạy khi bấm 🔊): ô cài key + mã giọng,
+   ước giá, chia lô, đọc từng lô. Trạng thái dùng chung S do mo_page.js giữ; nạp tiếng/chia nhịp/lưu: mo_take.js. */
+(function (global) {
+  "use strict";
+
+  const { MotionCore: Core, MotionAlign: Align, MotionApi: Api } = global;
+  const CONFIG = "/api/motion/voice-config";
+  // Giá đọc (đồng cho 1 phút tiếng), dòng mới nhất đứng đầu. Ngày đổi giá tính theo giờ máy.
+  const GIA = [{ tu: new Date(2027, 0, 1), dong: 470 }, { tu: new Date(0), dong: 230 }];
+  const LOT = 320, MAX = 750;   // ký tự: 1 lần gọi gộp nhiều cảnh / 1 cảnh dài nhất máy chủ nhận
+
+  const words = (sc) => sc.beats.map((b) => Core.spokenText(b));
+  const length = (sc) => words(sc).join("").length;
+  const vnd = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ".") + "đ";
+
+  // Giá ước tính (làm tròn lên hàng chục đồng), theo tốc độ đọc mặc định: tốc độ của bạn không phải của máy.
+  function cost(scenes, now) {
+    if (!scenes.length) return 0;
+    const when = now || new Date();
+    const dong = Core.estimateTiming(scenes).total / 60 * GIA.find((g) => when >= g.tu).dong;
+    return Math.ceil(dong / 10 - 1e-9) * 10;
+  }
+
+  // Cảnh liền nhau (số thứ tự trong at) gộp thành lô tối đa LOT ký tự → [{from, count, len}]. Cảnh dài hơn đứng riêng.
+  function batches(scenes, at) {
+    const out = [];
+    at.forEach((i) => {
+      const len = length(scenes[i]), last = out[out.length - 1];
+      if (last && last.from + last.count === i && last.len + len <= LOT) { last.count++; last.len += len; }
+      else out.push({ from: i, count: 1, len });
+    });
+    return out;
+  }
+
+  async function config(body) {
+    const res = await global.fetch(CONFIG, body
+      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+      : { method: "GET" }).catch(Api.offline);
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 404) throw new Error("máy chủ đang chạy bản cũ. Tắt đi rồi mở lại chay_voice_studio.bat.");
+    // detail dạng danh sách (422) chép lại cả dữ liệu gửi đi: không hiện ra.
+    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "máy chủ báo lỗi " + res.status);
+    return data;
+  }
+
+  // page: của mo_page.js; project: MotionProject; take: MotionTake
+  function create(page, project, take) {
+    const { $, S, setStatus, syncButtons, render } = page;
+    const { exclusive, saveNow } = project;
+    const dlg = $("moGiong"), key = $("moGiongKey"), voiceId = $("moGiongMa");
+    let buttons = [];   // nút thu và đọc của danh sách cảnh đang hiện
+
+    // Cảnh chưa có giọng hoặc lời đã sửa. Cảnh trùng lời chỉ mua 1 lần: các cảnh sau dùng chung.
+    function need() {
+      const scenes = S.parsed.scenes, match = Align.matchSegments(scenes, S.segments), seen = new Set();
+      return scenes.map((sc, i) => i).filter((i) => {
+        const m = match[i], k = Align.sceneKey(scenes[i]);
+        if (!length(scenes[i]) || (m && !m.stale) || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+    }
+
+    function sync() {
+      const at = need(), label = "🔊 Đọc bằng giọng của tôi";
+      $("moDocHet").textContent = at.length ? label + " (≈ " + vnd(cost(at.map((i) => S.parsed.scenes[i]))) + ")" : label;
+      $("moDocHet").disabled = S.busy || S.exporting || !at.length;
+      $("moGiongOpen").disabled = S.reading;
+      buttons.forEach((b) => { b.disabled = S.reading || (S.exporting && b.className.includes("mo-doc")); });
+    }
+
+    // Phần MotionList.rows cần cho 1 lần vẽ lại danh sách cảnh.
+    function listHooks() {
+      buttons = [];
+      return { read, price: (sc) => vnd(cost([sc])), keep: (b) => { buttons.push(b); return b; } };
+    }
+
+    // ---------- ô cài ----------
+    function wipe() { key.value = voiceId.value = ""; }
+
+    function show(cfg) {
+      const has = (x) => (x ? "đã có" : "chưa có");
+      $("moGiongNote").textContent = "Key trả phí: " + has(cfg.has_paid_key) + " · Mã giọng: " + has(cfg.has_my_voice);
+    }
+
+    function openBox(cfg) {
+      wipe();
+      show(cfg);
+      dlg.showModal();
+    }
+
+    let saving = false;
+    async function save() {
+      const body = {};
+      if (key.value.trim()) body.gemini_paid_key = key.value.trim();
+      if (voiceId.value.trim()) body.my_voice_id = voiceId.value.trim();
+      if (saving) return;
+      if (!Object.keys(body).length) { $("moGiongNote").textContent = "Chưa nhập gì. Ô để trống thì giữ nguyên cái đã lưu."; return; }
+      saving = true;
+      try {
+        const cfg = await config(body);
+        wipe();
+        show(cfg);
+        setStatus("Đã lưu cài giọng.");
+      } catch (err) {
+        $("moGiongNote").textContent = "Lỗi: " + err.message;
+      } finally {
+        saving = false;
+      }
+    }
+
+    // ---------- đọc ----------
+    // one: số thứ tự cảnh cần đọc (lại); không đưa thì đọc mọi cảnh đang thiếu.
+    function read(one) {
+      if (S.exporting) { setStatus("Đang xuất video, đợi xong rồi đọc."); return null; }
+      return exclusive(async () => {
+        S.reading = true;
+        $("moScript").readOnly = true;   // lời gửi đi và lời để chia nhịp phải là một
+        syncButtons();
+        try {
+          await run(one);
+        } finally {
+          S.reading = false;
+          $("moScript").readOnly = false;
+          syncButtons();
+        }
+      });
+    }
+
+    async function run(one) {
+      const cfg = await config();
+      if (!cfg.has_paid_key || !cfg.has_my_voice) {
+        openBox(cfg);
+        setStatus("Cài key trả phí và mã giọng trước đã.");
+        return;
+      }
+      render();   // chữ vừa gõ chưa kịp vẽ lại
+      const scenes = S.parsed.scenes, at = one === undefined ? need() : [one].filter((i) => scenes[i] && length(scenes[i]));
+      if (!at.length) return;
+      // Kiểm hết trước khi mua lô đầu.
+      const long = at.find((i) => length(scenes[i]) > MAX);
+      if (long !== undefined) throw new Error("cảnh " + (long + 1) + " dài quá " + MAX + " ký tự. Bấm «✂ Tự chia cảnh» rồi đọc lại.");
+      if (!take.okToReplace()) return;
+      await saveNow();   // cần mã dự án
+
+      const list = batches(scenes, at);
+      let done = 0, warn = "";
+      for (const [k, lot] of list.entries()) {
+        const part = scenes.slice(lot.from, lot.from + lot.count);
+        let bought = false;
+        try {
+          setStatus("Đang đọc lô " + (k + 1) + "/" + list.length + "…");
+          const got = await Api.call("POST", "/" + S.current.id + "/read", { scenes: part.map(words) });
+          bought = true;
+          S.history = [];   // máy chủ vừa dọn lượt thừa, như khi gửi bản thu
+          S.pending = { take: got.take, from: lot.from, scenes: part };
+          warn = (await take.useTake(S.pending)) || warn;
+        } catch (err) {
+          throw new Error(err.message
+            + (done ? " · Đã đọc và lưu được " + done + "/" + at.length + " cảnh." : "")
+            + (bought ? " · Tiếng đã mua vẫn còn: bấm «Thử lại, không tốn tiền»." : ""));
+        }
+        done += lot.count;
+      }
+      setStatus(warn ? "⚠ " + warn : "Đã đọc " + done + " cảnh. Bấm Phát để nghe.");
+    }
+
+    $("moDocHet").addEventListener("click", () => read());
+    $("moGiongOpen").addEventListener("click", () => {
+      if (S.reading) return null;
+      return config().then(openBox, (err) => setStatus("Lỗi: " + err.message));
+    });
+    $("moGiongSave").addEventListener("click", save);
+    $("moGiongClose").addEventListener("click", () => { wipe(); dlg.close(); });
+    dlg.addEventListener("close", wipe);   // đóng bằng phím Esc cũng không để key nằm lại
+
+    return { sync, listHooks };
+  }
+
+  global.MotionGiong = { create, cost, batches };
+})(window);

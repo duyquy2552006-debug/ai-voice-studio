@@ -67,7 +67,7 @@ def thu(e: Edge, http: Http, pid: str, wav: Path) -> tuple[bool, str]:
     syl: list[int] = e.js('MotionCore.parseScript(document.getElementById("moScript").value).scenes[1].beats.map((b) => MotionCore.countSyllables(MotionCore.spokenText(b)))')
     giay = [s / 4 for s in syl]
     giong_gia(wav, giay)
-    e.js('document.querySelectorAll(".mo-scene-voice button")[1].click()')
+    e.js('document.querySelectorAll(".mo-scene")[1].querySelector(".mo-thu").click()')
     if not e.cho('!document.getElementById("moRec").hidden && document.getElementById("moRecCount").textContent === "" && !document.getElementById("moRecStop").disabled', 15):
         return False, f"không thu được: {e.js(status)}"
     nhac = e.js('document.getElementById("moRecNow").textContent')
@@ -229,12 +229,33 @@ def xuat(e: Edge, http: Http) -> tuple[bool, str]:
     return ok, f"{v['codec_name']} {v['width']}x{v['height']} {v['r_frame_rate']}, {dai:.2f}/{total:.2f}s, {lufs:.1f} LUFS, màu lệch {lech}, màu ảnh {tim}, phụ đề {len(cau)} câu, {e.js(status)}"
 
 
+def giong(e: Edge) -> tuple[bool, str]:
+    """Chưa cài key/mã → bấm «🔊» mở ô cài, không gọi /read. fetch bị thay: máy đã cài key thật cũng không gọi Google."""
+    e.js("""(() => { window.__fetch = window.fetch; window.__doc = [];
+      window.fetch = async (u, o) => {
+        if (String(u).endsWith("/voice-config")) return new Response(JSON.stringify({ has_paid_key: false, has_my_voice: false }), { status: 200 });
+        if (String(u).endsWith("/read")) { window.__doc.push(u); throw new TypeError("smoke chặn /read"); }
+        return window.__fetch(u, o);
+      }; })()""")
+    try:
+        e.js('document.querySelector(".mo-scene .mo-doc").click()')
+        mo = e.cho('document.getElementById("moGiong").open', 5)
+        kieu = e.js('[...document.querySelectorAll("#moGiong input")].map((i) => i.type + ":" + i.value.length).join()')
+        goi = e.js("window.__doc.length")
+    finally:
+        e.js('window.fetch = window.__fetch; document.getElementById("moGiongClose").click(); null')
+    dong = e.cho('!document.getElementById("moGiong").open', 5)
+    ok = mo and dong and goi == 0 and kieu == "password:0,password:0"
+    return ok, f"ô cài mở {mo}, đóng {dong}, ô nhập {kieu}, gọi /read {goi} lần"
+
+
 def chay(base: str, http: Http, pid: str) -> Iterator[tuple[str, tuple[bool, str]]]:
     """Trả từng bước ngay khi xong: bước sau treo thì vẫn còn kết quả bước trước."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         wav = Path(td) / "micro.wav"
         with mo_trang(base, wav) as e:
             yield "edge-hinh", hinh(e)
+            yield "edge-giong", giong(e)
             yield "edge-thu", thu(e, http, pid, wav)
             yield "edge-moc", moc(e)
             yield "edge-kho", kho(e)
