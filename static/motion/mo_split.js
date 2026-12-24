@@ -7,7 +7,10 @@
   const Subs = global.MotionSubs;
   const SLOW = 15;    // giây hình được đứng yên
   const MAX = 80;     // chữ cái tối đa của 1 ý (không tính thẻ {tên})
-  const GROUP = 4;    // số ý tối đa của 1 nhóm: 1 chữ chốt + các gạch đầu dòng
+  const GROUP = 4;    // số gạch đầu dòng tối đa của 1 cảnh
+  const LONG = 110;   // câu tới chừng này chữ cái vẫn để nguyên làm 1 chữ chốt được
+  const ITEM = 130;   // 1 mục của chuỗi liệt kê
+  const STEP = /^(?:trước hết|trước tiên|đầu tiên|thứ (?:nhất|hai|ba|tư|năm|sáu|bảy)|(?:một|hai|ba|bốn|năm) là|tiếp theo|cuối cùng|\d+[.)])(?=[\s,:]|$)/i;
   const TAGS = /\{[^{}]*\}\s*/g;
   const STOP = /[.!?…]["”’')\]]*$/;
   const SHORT = /^[("“‘'[]*(?:(?:TP|Tp|ThS|Th|S|TS|PGS|GS|BS|KS|ST|Q|P|Mr|Mrs|Dr|vs)\.)+$/;   // viết tắt (cả PGS.TS.), chưa hết câu
@@ -72,7 +75,7 @@
     return !!m && Core.SCENE_TYPES.some((t) => t.tag === key && t.match(line, m[2]));
   }
 
-  // Chỗ hình đứng yên quá lâu: {line, sec, can, bare, table, from, to}. Lời nằm ở lines[from..to); can = chia được mà không vỡ cảnh.
+  // Chỗ hình đứng yên quá lâu: {line, sec, can, bare, type, from, to}. Lời nằm ở lines[from..to); can = chia được mà không vỡ cảnh.
   function spots(doc, lines) {
     const all = doc.scenes.flatMap((sc) => sc.beats.map((b, j) => ({ b, type: sc.type, last: j === sc.beats.length - 1 })));
     const found = [];
@@ -89,21 +92,68 @@
       const sec = still(voice || (b.kind === "code" ? "" : prev && prev.b.line === b.line ? Core.spokenText(b) : own));
       if (sec <= SLOW) return;
       const table = !!Core.SCENE_TYPES.find((t) => t.id === type).cont;   // chèn vào giữa bảng/ảnh là vỡ bảng
-      found.push({ line: b.line, sec, bare, from, to, table, can: !!voice && !(table && !last) && !said.some((s) => /^\s*```/.test(s)) });
+      found.push({ line: b.line, sec, bare, from, to, type, can: !!voice && !(table && !last) && !said.some((s) => /^\s*```/.test(s)) });
     });
     return found;
   }
 
-  // Các ý của 1 nhóm → ý đầu là chữ chốt, còn lại gạch đầu dòng. Còn dấu * trong ý thì không bọc ** được:
-  // dùng gạch đầu dòng, ngay sau bảng thì dùng «> » vì mọi dòng «- » ở đó là hàng của bảng.
-  function block(ideas, afterTable) {
-    const [top, ...rest] = ideas;
-    return ["", top.includes("*") ? (afterTable ? "> " : "- ") + top : "**" + top + "**", ...rest.map((s) => "- " + s)];
+  // Câu trong chuỗi liệt kê (từ 2 câu «Trước hết… Thứ hai…» liền nhau): mỗi câu 1 gạch, giữ nguyên câu cho thấy đủ các bước.
+  function units(sents) {
+    const text = sents.map((ideas) => ideas.join(" ")), step = text.map((t) => STEP.test(bareText(t)));
+    return sents.map((ideas, i) => {
+      const run = step[i] && (step[i - 1] || step[i + 1]);
+      return { ideas: run && bareText(text[i]).length <= ITEM ? [text[i]] : ideas, run, more: run && !!step[i - 1] };
+    });
   }
 
-  function rewrite(lines, { from, to, bare, table }) {
+  // Câu quá dài → chữ chốt, rồi gạch đầu dòng, xen kẽ; không để lại 1 gạch lẻ loi.
+  function chop(ideas) {
+    const out = [];
+    for (let k = 0; k < ideas.length;) {
+      out.push({ big: ideas[k++] });
+      if (ideas.length - k > 1) { out.push({ list: ideas.slice(k, k + GROUP) }); k += GROUP; }
+    }
+    return out;
+  }
+
+  /* Chọn cách gom rẻ nhất: ít cảnh, không cắt câu sang cảnh khác, không có cảnh chỉ 1 gạch, hạn chế 2 chữ chốt liền nhau. Bài mở đầu bằng chữ chốt.
+     2 danh sách gạch không đứng liền nhau được (sẽ nhập làm một). paras: các đoạn, mỗi đoạn là các câu; open: đứng đầu được bằng gạch; shut: ngay sau đó là gạch có sẵn nên phải kết bằng chữ chốt.
+     → [{big: chữ chốt} | {list: các gạch}]. */
+  function arrange(paras, open, shut) {
+    const all = paras.flatMap((sents) => units(sents).map((u, i, l) => ({ ...u, left: l.length - i })));   // left: số câu còn lại của đoạn
+    let best = [{ big: { cost: 0, out: [] } }];
+    if (!open) best = [{ list: best[0].big }];
+    const add = (i, kind, cost, out) => { const at = best[i] = best[i] || {}; if (!at[kind] || cost < at[kind].cost) at[kind] = { cost, out }; };
+    all.forEach((u, i) => {
+      for (const [last, { cost, out }] of Object.entries(best[i])) {
+        const whole = u.ideas.join(" "), n = u.ideas.length, cut = u.more && last === "list" ? 3 : 0;   // cut: xé đôi chuỗi liệt kê
+        if (n === 1 || bareText(whole).length <= LONG) add(i + 1, "big", cost + (n > 1 ? 1.6 : 1) + (last === "big" ? 0.6 : 0) + (u.run ? 1.5 : 0) + cut, [...out, { big: whole }]);
+        if (n > 1) { const parts = chop(u.ideas); add(i + 1, parts[parts.length - 1].big ? "big" : "list", cost + parts.length + (n === 2 ? 3 : 1), [...out, ...parts]); }
+        if (last === "list") continue;
+        const list = [];
+        let asks = 0;
+        for (let k = 0; k < u.left; k++) {
+          list.push(...all[i + k].ideas);
+          const steps = all.slice(i, i + k + 1).filter((x) => x.run).length, run = steps === k + 1;
+          if (list.length > GROUP + (run ? 1 : 0)) break;
+          const torn = (k + 1 < u.left && all[i + k + 1].more ? 3 : 0) + (steps && !run ? 1.5 : 0);   // xé đôi chuỗi, hoặc trộn câu khác vào các bước
+          if (/\?["”’')\]]*$/.test(bareText(all[i + k].ideas.join(" ")))) asks++;   // câu hỏi hợp làm chữ chốt hơn
+          if (list.length > 1) add(i + k + 1, "list", cost + 1 + torn + 2 * asks, [...out, { list: list.slice() }]);
+        }
+      }
+    });
+    const end = best[all.length];
+    return (shut && end.big ? [end.big] : Object.values(end)).sort((x, y) => x.cost - y.cost)[0].out;
+  }
+
+  // Còn dấu * trong ý thì không bọc ** được: viết thành «> » (vẫn mở cảnh mới, kể cả ngay sau bảng).
+  function write({ big, list }) {
+    return ["", ...(list ? list.map((x) => "- " + x) : [big.includes("*") ? "> " + big : "**" + big + "**"])];
+  }
+
+  function rewrite(lines, { from, to, bare, type }) {
     const paras = [[]], body = [];
-    let first = !bare, blocks = 0;   // first: câu đầu ở lại làm lời của dòng phía trên
+    let first = !bare;   // first: câu đầu ở lại làm lời của dòng phía trên
     const clean = lines.slice(from, to).map((s) => s.replace(/\*\*/g, "").replace(/\s*\|\s*/g, ", ").trim());
     for (const line of clean.join("\n").split(/\n{2,}/).flatMap((p, i) => [...(i ? [""] : []), ...glue(p.split("\n"), " ")])) {
       if (!line) { paras.push([]); continue; }
@@ -116,15 +166,7 @@
       }
       paras[paras.length - 1].push(...list);
     }
-    for (const para of paras) {
-      let group = [];
-      const flush = () => { for (let k = 0; k < group.length; k += GROUP) body.push(...block(group.slice(k, k + GROUP), table && !blocks++)); group = []; };
-      for (const ideas of para) {   // nhóm mới luôn mở ở đầu câu, trừ câu dài hơn cả 1 nhóm
-        if (group.length + ideas.length > GROUP) flush();
-        group.push(...ideas);
-      }
-      flush();
-    }
+    body.push(...arrange(paras, !bare && (type === "title" || type === "kinetic"), /^\s*[-*•]\s/.test(lines[to] || "")).flatMap(write));
     if (body[0] === "") body.shift();
     if (to < lines.length) body.push("");
     return body;

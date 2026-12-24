@@ -23,38 +23,43 @@ P1 = ("Mỗi ngày chúng ta tiêu tiền mà không để ý, và cuối tháng
 P2 = ("1. Hãy ghi lại mọi khoản chi. Chỉ cần 3.5 phút mỗi tối. Sau một tháng bạn sẽ thấy rõ mình tốn bao nhiêu cho "
       "{cà phê} trà sữa, cà phê và những món đồ không cần thiết.")
 W = "\n".join([P1, P2, P1, P2])
+LIET_KE = ("Trước hết, hãy đi ngủ và thức dậy vào một giờ cố định, kể cả cuối tuần. "
+           "Thứ hai, cất điện thoại ra xa giường ít nhất ba mươi phút trước khi ngủ, vì tin nhắn khiến đầu óc khó lắng xuống. "
+           "Thứ ba, thay vì học dồn một đêm, hãy chia bài thành nhiều buổi ngắn rồi ngủ một giấc giữa các buổi.")
 MAU = "@mau"   # thay bằng Core.SAMPLE_SCRIPT ở phía JS
 
 # tên ca → (kịch bản, số cảnh ít nhất sau khi chia, số chỗ máy phải chừa lại + cảnh báo)
 CA: dict[str, tuple[str, int, int]] = {
-    "nhieu dong": (W, 8, 0),
-    "cach dong": ("\n\n".join([P1, P2, P1, P2]), 8, 0),
-    "mot dong dai": (W.replace("\n", " "), 8, 0),
-    "co # ten": ("# Tiết kiệm\n" + W, 9, 0),
-    "co ## phan": ("# T\nchào\n## Phần 1\n" + W + "\n## Phần 2\n- ý\n" + W, 18, 0),
+    "nhieu dong": (W, 6, 0),
+    "cach dong": ("\n\n".join([P1, P2, P1, P2]), 6, 0),
+    "mot dong dai": (W.replace("\n", " "), 6, 0),
+    "co # ten": ("# Tiết kiệm\n" + W, 7, 0),
+    "co ## phan": ("# T\nchào\n## Phần 1\n" + W + "\n## Phần 2\n- ý\n" + W, 14, 0),
     "giua bang": ("[so sánh] A | B\n- a | b\n" + W + "\n- c | d\nngắn", 1, 1),
-    "cuoi bang": ("[so sánh] A | B\n- a | b\n" + W, 9, 0),
+    "cuoi bang": ("[so sánh] A | B\n- a | b\n" + W, 7, 0),
     "dau bang": ("[so sánh] A | B\n" + W + "\n- a | b", 1, 1),
     "giua anh": ("[ảnh] a.png | x\n" + W + "\n- phải trên | nút", 1, 1),
-    "loi dan": ("[dòng thời gian]\nlời dẫn\n- 1945 | a\n" + W, 9, 0),
-    "sau code": ("- a\n```\n# x\n```\n" + W, 9, 0),
-    "code giua bai": ("# a\n```js\nlet a = 1\n```\n" + W + "\n**Hết**", 10, 0),
-    "dau * trong cau": ("Đây là **từ nhấn** nội tuyến. Lấy 2 * 3 bằng 6 nhé bạn. " + W, 8, 0),
+    "loi dan": ("[dòng thời gian]\nlời dẫn\n- 1945 | a\n" + W, 7, 0),
+    "sau code": ("- a\n```\n# x\n```\n" + W, 7, 0),
+    "code giua bai": ("# a\n```js\nlet a = 1\n```\n" + W + "\n**Hết**", 8, 0),
+    "dau * trong cau": ("Đây là **từ nhấn** nội tuyến. Lấy 2 * 3 bằng 6 nhé bạn. " + W, 6, 0),
     "the hinh trong cau dai": ("Bạn hãy nhớ rằng thời gian trôi qua rất nhanh như chiếc {đồng hồ cát} trên bàn và {khoanh tròn +0,5} "
-                               "mỗi phút đều quý giá với tất cả chúng ta. " + W, 8, 0),
-    "the hinh dau bai": ("{tiền} Tiền bạc là gì\n" + W, 8, 0),
+                               "mỗi phút đều quý giá với tất cả chúng ta. " + W, 6, 0),
+    "the hinh dau bai": ("{tiền} Tiền bạc là gì\n" + W, 6, 0),
     "khong dau cau": (" ".join(["chữ"] * 120), 2, 0),
     "khong dau cau rat dai": (" ".join(["chữ"] * 1500), 15, 0),
-    "CRLF": (W.replace("\n", "\r\n"), 8, 0),
+    "CRLF": (W.replace("\n", "\r\n"), 6, 0),
     "gach dau dong qua dai": ("- " + " ".join(["chữ"] * 90) + "\n- ngắn", 1, 1),
     "khoi code rong": ("- a\n```\n```\n" + W, 1, 1),
-    "bang de trong sau loi dai": ("# Lịch sử\n" + W + "\n[dòng thời gian]\nlời dẫn ngắn\n- 1945 | Độc lập\n- 1975 | Thống nhất", 10, 0),
+    "bang de trong sau loi dai": ("# Lịch sử\n" + W + "\n[dòng thời gian]\nlời dẫn ngắn\n- 1945 | Độc lập\n- 1975 | Thống nhất", 8, 0),
     "the hinh sau dau cham": (P1 + " {tiền}\n" + P1 + " {sách}\n\n{não}\n" + P1, 6, 0),
-    "dong dau chi co the": ("{tiền}\nHôm nay ta nói về {não} trí nhớ.\n" + W, 8, 0),
-    "dau * ngay sau bang": ("[so sánh] A | B\n- a | b\nCâu dẫn. Lấy 2 * 3 bằng 6. " + W, 9, 0),
+    "dong dau chi co the": ("{tiền}\nHôm nay ta nói về {não} trí nhớ.\n" + W, 6, 0),
+    "dau * ngay sau bang": ("[so sánh] A | B\n- a | b\nCâu dẫn. Lấy 2 * 3 bằng 6. " + W, 7, 0),
     "nhieu muc tren 1 dong": ("[dòng thời gian] " + " -> ".join(f"18{i}0 | " + " ".join(["chữ"] * 9) for i in range(6)), 1, 0),
-    "ky hieu thieu noi dung": ("- a\n[số]\n" + W + "\n[biểu đồ] Doanh thu tăng mạnh\n" + W, 16, 0),
-    "emoji dau cau": (W.replace(". ", ". 👉 ").replace("\n", " ✅\n✨\n"), 8, 0),
+    "ky hieu thieu noi dung": ("- a\n[số]\n" + W + "\n[biểu đồ] Doanh thu tăng mạnh\n" + W, 12, 0),
+    "emoji dau cau": (W.replace(". ", ". 👉 ").replace("\n", " ✅\n✨\n"), 6, 0),
+    "liet ke": ("Vậy nên làm gì? " + LIET_KE + " Chúc bạn thành công.", 2, 0),
+    "gach co san phia duoi": ("# T\n" + W + "\n- một\n- hai\n- ba\n- bốn", 8, 0),
     "rong": ("", 0, 0),
     "mau": (MAU, 7, 0),
 }
@@ -72,11 +77,11 @@ for (const [ten, goc] of Object.entries(cfg.ca)) {
   const kb = goc === "@mau" ? C.SAMPLE_SCRIPT : goc, a = C.parseScript(kb), r = X.split(kb), b = C.parseScript(r.text), r2 = X.split(r.text);
   ca[ten] = { bang: [a, b].map((d) => d.scenes.filter((s) => ["compare", "timeline", "image"].includes(s.type)).map((s) => s.beats.length).join()), giu_loi: say(a) === say(b), bam_lai: r2.text === r.text && !r2.made, doi: r.text !== kb, made: r.made, left: r.left,
     truoc: cham(a), sau: cham(b), canh: b.scenes.length, khac: b.warnings.length - cham(b).length - (a.warnings.length - cham(a).length), hinh: [hinh(a), hinh(b)],
-    vo_the: beats(b).some((x) => /[{}]/.test(x.text + x.say)), gach: Math.max(0, ...b.scenes.filter((s) => s.type === "bullets").map((s) => s.beats.length)),
+    vo_the: beats(b).some((x) => /[{}]/.test(x.text + x.say)), le: [a, b].map((d) => d.scenes.filter((s) => s.type === "bullets" && s.beats.filter((x) => x.kind === "bullet").length === 1).length), gach: Math.max(0, ...b.scenes.filter((s) => s.type === "bullets").map((s) => s.beats.filter((x) => x.kind === "bullet").length)),
     dai: Math.max(0, ...beats(b).filter((x) => x.line && r.made).map((x) => x.text.length)) };
 }
 const cau = (s) => X.sentences(s).map((x) => x.join(" / "));
-fs.writeFileSync(cfg.out, JSON.stringify({ ca, cau: cfg.cau.map(cau), mau: X.split(cfg.mau).text, dong_dau: beats(C.parseScript(cfg.dong_dau)).map((x) => [x.text, x.say]) }));
+fs.writeFileSync(cfg.out, JSON.stringify({ ca, cau: cfg.cau.map(cau), mau: X.split(cfg.mau).text, liet_ke: X.split(cfg.ca["liet ke"]).text, dong_dau: beats(C.parseScript(cfg.dong_dau)).map((x) => [x.text, x.say]) }));
 """
 
 CAU = [
@@ -92,16 +97,15 @@ BAI_MAU = "# Tiết kiệm\nCâu mở đầu ngắn. " + P1 + "\n" + P2
 RA_MAU = """# Tiết kiệm
 Câu mở đầu ngắn.
 
-**Mỗi ngày chúng ta tiêu tiền mà không để ý, và cuối tháng thì ví trống rỗng.**
+- Mỗi ngày chúng ta tiêu tiền mà không để ý, và cuối tháng thì ví trống rỗng.
 - Bạn có bao giờ tự hỏi tiền đi đâu không?
 - Theo TS. Nam, 70% người trẻ không ghi chép chi tiêu.
 
-**Đó là lý do đầu tiên khiến ta không tiết kiệm được đồng nào**
-- dù lương có tăng đều mỗi năm đi chăng nữa.
+**Đó là lý do đầu tiên khiến ta không tiết kiệm được đồng nào dù lương có tăng đều mỗi năm đi chăng nữa.**
+
 - 1. Hãy ghi lại mọi khoản chi.
 - Chỉ cần 3.5 phút mỗi tối.
-
-**Sau một tháng bạn sẽ thấy rõ mình tốn bao nhiêu cho {cà phê} trà sữa,**
+- Sau một tháng bạn sẽ thấy rõ mình tốn bao nhiêu cho {cà phê} trà sữa,
 - cà phê và những món đồ không cần thiết."""
 
 
@@ -137,6 +141,7 @@ def test_bai_tho(r: dict[str, Any]) -> None:
             "khong them canh bao la": c["khac"] <= 0,
             "the hinh con du, khong vo": c["hinh"][0] == c["hinh"][1] and not c["vo_the"],
             "khong qua 4 gach lien nhau": c["gach"] <= 4,
+            "khong them canh chi co 1 gach": c["le"][1] <= c["le"][0],
             "bang giu nguyen so hang": c["bang"][0] == c["bang"][1],
         }
         loi += [f"{ten}: sai «{k}» {c}" for k, ok in dung.items() if not ok]
@@ -149,6 +154,8 @@ def test_cat_cau(r: dict[str, Any]) -> None:
     bad = [f"{c!r}: {got} != {want}" for (c, want), got in zip(CAU, r["cau"]) if got != want]
     assert not bad, "\n".join(bad)
     assert r["mau"] == RA_MAU, "bai mau chia ra khac:\n" + r["mau"]
+    muc = [d for d in r["liet_ke"].splitlines() if d.startswith("- ")]
+    assert [m[2:].split(",")[0] for m in muc] == ["Trước hết", "Thứ hai", "Thứ ba"], "chuoi liet ke phai chung 1 canh:\n" + r["liet_ke"]
     assert r["dong_dau"] == [["dòng một", "dòng một dòng hai dòng ba"]], f"dong dau mat khoi loi doc: {r['dong_dau']}"
     print("[OK] cat cau dung cho so, viet tat, nam, dau ngoac; dong dau con trong loi doc")
 

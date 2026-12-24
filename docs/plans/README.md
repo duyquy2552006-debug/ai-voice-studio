@@ -36,6 +36,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | [2026-12-24-feat-tu-chia-canh](2026-12-24-feat-tu-chia-canh.md) | Claude | Xong | PR #31 |
 | [2026-12-24-fix-lo-hong-c15](2026-12-24-fix-lo-hong-c15.md) | Claude | Xong | PR #32 |
 | [2026-12-24-chore-cong-pr-tu-canh](2026-12-24-chore-cong-pr-tu-canh.md) | Claude | Xong | PR #33 |
+| [2026-12-24-fix-chia-canh-tron-cau](2026-12-24-fix-chia-canh-tron-cau.md) | Claude | Đang làm | `fix/chia-canh-tron-cau` |
 
 ## Lộ trình (chưa làm)
 Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhánh + một PR. Trạng thái kiểm kê theo code `main` ngày 2026-11-27.
@@ -50,5 +51,6 @@ Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhán
 | C12 | P3 | Claude | 5 lỗi nhỏ còn lại sau review PR #12: `polish-batch` với id `""`/`..` → 500 thay vì 404 (dùng `is_file()`); kiểm lại file trong vòng lặp batch (cleanup chạy giữa chừng); `_as_bool` chưa nhận `khong`/`tat`/`co`/`bat`; `test_polish_batch_loi_khong_de_rac`/`test_chat_bao_loi_gemini` ghi vào `workspace_data` thật; lost-update khi 2 request cùng đọc-sửa-ghi profiles | Không ảnh hưởng chất lượng giọng, chỉ độ bền ở ca hiếm |
 | C13 | P2 | Gemini | `vi_text.normalize_vietnamese_for_tts`: áp `abbreviations` **của người dùng** trước bước đọc số/đơn vị/giờ (mặc định `DEFAULT_VI_ABBREVIATIONS` giữ vị trí cũ), khóa dài nhất trước, vẫn khóa thẻ cảm xúc. Mong đợi: `norm("Màn hình 4K", abbreviations={"4K": "bốn ca"}) == "Màn hình bốn ca"`; `norm("Mạng 5G nhanh", abbreviations={"5G": "năm gờ"}) == "Mạng năm gờ nhanh"`; `norm("Mở cửa 24/7", abbreviations={"24/7": "hai bốn trên bảy"}) == "Mở cửa hai bốn trên bảy"`; không có `abbreviations` thì kết quả giữ nguyên (test lõi hiện có vẫn xanh) | G4 (PR #13): từ điển riêng đã chạy, nhưng khóa có chữ số bị bước đọc số xử lý trước nên không có hiệu lực; UI tạm cảnh báo |
 | C14 | P2 | Gemini | `dsp.py` đọc chữ FFmpeg/FFprobe theo bảng mã máy: `_run_subprocess`, dòng `text=True` ở dò khả năng và pass 1 loudnorm. Mong đợi: thêm `encoding="utf-8", errors="replace"`. Test: file m4a có `title=Lời đường ờ ở đời Ấ` dài 2 giây → `probe_audio_info(...)["duration_sec"] == 2.0`; file không phải âm thanh, tên có dấu → `RuntimeError`, không phải `AttributeError` | Tái hiện 24/12 trên máy cp1258: độ dài ra 0.0 |
+| C16 | P2 | Gemini | `tts_engine.py`, `_synthesize_edge_chunks`: edge-tts của Microsoft hay hỏng ngẫu nhiên (`NoAudioReceived`), hỏng 1 đoạn là bỏ cả bài. Mong đợi: mỗi đoạn tự thử lại tối đa 4 lần, nghỉ tăng dần, mỗi lần tạo `Communicate` mới. Test: đoạn hỏng 2 lần rồi được → vẫn ra tiếng, đúng thứ tự; hỏng hết → `RuntimeError` tiếng Việt như cũ; đoạn đã được thì không đọc lại | Làm thử video 24/12: 17 lần hỏng khi đọc 13 câu, gọi lại thì được |
 
 Đã xong ngoài kế hoạch: C3 phía engine và C5 (model `gemini-3.8-flash-lite-tts`) trong PR #3.

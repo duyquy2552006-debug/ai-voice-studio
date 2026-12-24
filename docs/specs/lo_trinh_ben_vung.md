@@ -56,6 +56,7 @@ Hoàn tác: mỗi giai đoạn revert đúng 1 PR; không giai đoạn nào đ�
 - Không thấy đường cho người ngoài vào app: chặn Host/Origin lạ, `/media` có sandbox, key không trả ra web, tên file đều lọc.
 - C14 (Gemini): FFmpeg trả chữ tiếng Việt mà `dsp.py` đọc theo bảng mã máy (cp1258) → độ dài ra 0 giây.
 - C15 (Claude): cấu hình chat hỏng rồi lưu lại là mất key · dự án hỏng biến mất im lặng · máy chủ tắt thì trang báo «Failed to fetch» · `/api/upload` âm thanh không có trần dung lượng.
+- C16 (Gemini): giọng đọc miễn phí edge-tts hỏng 1 đoạn là bỏ cả bài, cần tự thử lại.
 
 ## Chia PR thế nào
 - 1 PR = 1 việc bạn thử được hoặc hoàn tác được riêng. Sửa nhỏ cùng khu vực thì gom 1 PR; tài liệu đi kèm tính năng, không mở PR riêng.
