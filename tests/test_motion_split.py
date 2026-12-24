@@ -67,6 +67,9 @@ CA: dict[str, tuple[str, int, int]] = {
     "het chuoi nay toi chuoi kia": ("Bạn nên ngủ đủ mỗi ngày để đầu óc tỉnh táo. Thứ nhất, hãy tắt đèn sớm hơn thường lệ. Cuối cùng, hãy ngủ đủ giấc mỗi đêm.\n\n"
                                     "Đầu tiên, hãy lập bảng chi tiêu cho cả tháng. Thứ hai, ghi lại mỗi tối trước khi đi ngủ nhé bạn. Tháng sau nhìn lại, bạn sẽ thấy rõ tiền của mình đã đi đâu và nên bớt khoản nào trước.", 3, 0),
     "nhieu cau dai lien nhau": (" ".join(f"{a}mot {TU}, {a}hai {TU}, {a}ba {TU}." for a in "abcd"), 4, 0),
+    "2 chuoi cung doan": ("Bạn nên ngủ đủ mỗi ngày để đầu óc tỉnh táo. Thứ nhất, hãy tắt đèn sớm hơn thường lệ. Thứ hai, hãy ngủ đủ giấc mỗi đêm. "
+                          "Đầu tiên, hãy lập bảng chi tiêu cho cả tháng. Thứ hai, ghi lại mỗi tối trước khi đi ngủ nhé bạn. Tháng sau nhìn lại, bạn sẽ thấy rõ tiền của mình đã đi đâu và nên bớt khoản nào trước tiên.", 3, 0),
+    "buoc nhieu con so": ("# T\nCâu mở đầu. " + " ".join(f"Thứ {k}, năm 2021 là 12.500.000 đồng, năm 2022 là 18.700.000 đồng, năm 2023 là 25.300.000 đồng." for k in ("nhất", "hai")), 2, 0),
     "cau nhieu con so": ("# T\nCâu đầu.\n" + "\n\n".join(["Chi phí năm 2021 là 12.500.000 đồng, năm 2022 là 18.700.000 đồng, năm 2023 là 25.300.000 đồng, "
                                                         "năm 2024 là 31.900.000 đồng."] * 3), 4, 0),
     "cau dai roi toi gach co san": ("# T\nCâu đầu. Câu hai.\n" + CAU_3_Y + " " + CAU_3_Y + "\n- một\n- hai", 4, 0),
@@ -92,7 +95,7 @@ for (const [ten, goc] of Object.entries(cfg.ca)) {
     dai: Math.max(0, ...beats(b).filter((x) => x.line && r.made).map((x) => x.text.length)) };
 }
 const cau = (s) => X.sentences(s).map((x) => x.join(" / "));
-fs.writeFileSync(cfg.out, JSON.stringify({ ca, cau: cfg.cau.map(cau), mau: X.split(cfg.mau).text, liet_ke: ["liet ke", "liet ke moi buoc 1 doan"].map((k) => X.split(cfg.ca[k]).text), co_san: X.split(cfg.ca["cau dai roi toi gach co san"]).text, hai_chuoi: X.split(cfg.ca["het chuoi nay toi chuoi kia"]).text, dai: X.split(cfg.ca["nhieu cau dai lien nhau"]).text, hai_y: X.split(cfg.ca["cau 2 y rieng doan"]).text, dong_dau: beats(C.parseScript(cfg.dong_dau)).map((x) => [x.text, x.say]) }));
+fs.writeFileSync(cfg.out, JSON.stringify({ ca, cau: cfg.cau.map(cau), mau: X.split(cfg.mau).text, liet_ke: ["liet ke", "liet ke moi buoc 1 doan"].map((k) => X.split(cfg.ca[k]).text), co_san: X.split(cfg.ca["cau dai roi toi gach co san"]).text, hai_chuoi: ["het chuoi nay toi chuoi kia", "2 chuoi cung doan"].map((k) => X.split(cfg.ca[k]).text).join("\n\n"), dai: X.split(cfg.ca["nhieu cau dai lien nhau"]).text, hai_y: X.split(cfg.ca["cau 2 y rieng doan"]).text, dong_dau: beats(C.parseScript(cfg.dong_dau)).map((x) => [x.text, x.say]) }));
 """
 
 CAU = [
@@ -168,7 +171,7 @@ def test_cat_cau(r: dict[str, Any]) -> None:
     for bai in r["liet_ke"]:
         muc = [d for d in bai.splitlines() if d.startswith("- ")]
         assert [m[2:].split(",")[0] for m in muc] == ["Trước hết", "Thứ hai", "Thứ ba"], "chuoi liet ke phai chung 1 canh:\n" + bai
-    assert not any("Cuối cùng" in k and "Đầu tiên" in k for k in r["hai_chuoi"].split("\n\n")), "2 chuoi bi tron vao 1 canh:\n" + r["hai_chuoi"]
+    assert not any(("Cuối cùng" in k or "Thứ nhất" in k) and "Đầu tiên" in k for k in r["hai_chuoi"].split("\n\n")), "2 chuoi bi tron vao 1 canh:\n" + r["hai_chuoi"]
     for k in r["dai"].split("\n\n"):
         co = [sum(f"{a}{so} " in k for so in ("mot", "hai", "ba")) for a in "abcd"]
         assert sum(n > 0 for n in co) == 1 or all(n in (0, 3) for n in co), "khuc cau bi cat nam chung voi cau khac:\n" + r["dai"]

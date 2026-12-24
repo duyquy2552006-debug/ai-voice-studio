@@ -20,7 +20,9 @@ Làm thử video 56 giây từ bài thô (24/12) thấy 3 lỗi hình, người 
 - [x] Chuỗi liệt kê ở chung 1 cảnh; câu hỏi mở chuỗi đứng riêng làm chữ chốt.
 - [x] Chữ chốt không có lời riêng cũng được ghép hình.
 - [x] Ca test mới + cập nhật mẫu.
-- [ ] Làm lại video mẫu, so trước/sau.
+- [x] Sửa theo review: không nhập nhầm gạch có sẵn, không trộn hai chuỗi bước, các bước mỗi bước 1 đoạn vẫn chung cảnh.
+- [x] Làm lại video mẫu: 9 cảnh (trước 12), 8 hình (trước 6), lời giống từng chữ.
+- Để nguyên: bước đầu đọc ngay trên cảnh tựa thì không có trong danh sách; nhiều câu liền nhau có dấu `*` chung 1 cảnh trích dẫn.
 
 ## File ảnh hưởng
 - `static/motion/mo_split.js`, `static/motion/mo_lib.js`, `tests/test_motion_split.py`, `docs/plans/README.md`, `docs/specs/lo_trinh_ben_vung.md`

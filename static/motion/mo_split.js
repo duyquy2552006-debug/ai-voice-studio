@@ -104,8 +104,8 @@
     const step = sents.map((x) => STEP.test(bareText(x.text)));
     const next = sents.map((x, i) => step[i] && !!step[i - 1] && !HEAD.test(bareText(x.text)));   // nối tiếp bước ngay trước
     return sents.flatMap(({ ideas, para, text }, i) => {
-      const run = next[i] || !!next[i + 1], all = run && bareText(text).length <= ITEM ? [text] : ideas;
-      return all.map((idea, k) => ({ idea, para, run, more: next[i] && !k, mid: k > 0, end: k === all.length - 1,   // more: nối tiếp bước trước; mid: đang giữa câu; end: hết câu
+      const run = next[i] || !!next[i + 1], all = run && bareText(text).length <= ITEM && still(text) <= SLOW ? [text] : ideas;
+      return all.map((idea, k) => ({ idea, para, run, more: next[i] && !k, anew: run && !next[i] && !k && !!step[i - 1], mid: k > 0, end: k === all.length - 1,   // more: nối tiếp bước trước; anew: mở chuỗi mới ngay sau chuỗi khác; mid: đang giữa câu; end: hết câu
         whole: !k && all.length > 1 ? { text, n: all.length } : null, ask: k === all.length - 1 && /\?["”’')\]]*$/.test(bareText(text)) }));
     });
   }
@@ -121,13 +121,13 @@
         const from = had.cost + (i && u.mid ? 4 : 0) + (i && u.more ? 3 : 0), out = had.out;
         const big = from + (last === "big" ? 0.6 : 0) + (u.run ? 1.5 : 0);
         add(i + 1, "big", big + 1 + (u.mid ? 1.2 : 0), [...out, { big: u.idea }]);
-        if (u.whole && (bareText(u.whole.text).length <= LONG || (u.whole.n === 2 && still(u.whole.text) <= SLOW))) {
+        if (u.whole && still(u.whole.text) <= SLOW && (u.whole.n === 2 || bareText(u.whole.text).length <= LONG)) {
           add(i + u.whole.n, "big", big + (bareText(u.whole.text).length <= LONG ? 1.6 : 3), [...out, { big: u.whole.text }]);
         }
         if (last === "list") continue;
         for (let n = 1, asks = 0; n <= GROUP + 1 && i + n <= all.length; n++) {
           const list = all.slice(i, i + n), end = list[n - 1], steps = list.filter((x) => x.run).length;
-          if ((n > 1 && end.para !== list[n - 2].para && !end.more) || (n > GROUP && steps < n)) break;   // không gom qua đoạn khác, trừ các bước
+          if ((n > 1 && end.anew) || (n > 1 && end.para !== list[n - 2].para && !end.more) || (n > GROUP && steps < n)) break;   // không gom qua đoạn khác, trừ các bước; chuỗi mới thì cảnh mới
           if (end.ask) asks++;   // câu hỏi hợp làm chữ chốt hơn
           if (list.some((x, k) => k && !x.mid) && (u.mid || !end.end)) continue;   // khúc của câu bị cắt không nằm chung với câu khác
           if (n > 1) add(i + n, "list", from + 1 + (steps && steps < n ? 1.5 : 0) + 2 * asks, [...out, { list: list.map((x) => x.idea) }]);
@@ -138,7 +138,7 @@
     return (shut && end.big ? [end.big] : Object.values(end)).sort((x, y) => x.cost - y.cost)[0].out;
   }
 
-  // Còn dấu * trong ý thì không bọc ** được: viết thành «> » (vẫn mở cảnh mới, kể cả ngay sau bảng).
+  // Còn dấu * trong ý thì không bọc ** được: viết thành «> » (đứng ngay sau bảng cũng không bị coi là hàng của bảng).
   function write({ big, list }) {
     return ["", ...(list ? list.map((x) => "- " + x) : [big.includes("*") ? "> " + big : "**" + big + "**"])];
   }
