@@ -64,10 +64,16 @@ def test_so_loi() -> None:
     thua = review_text.compare(cues, "\n".join(DUNG) + " Cảm ơn nhé")
     assert [d["want"] for d in thua] == [""] and thua[0]["got"] == "cảm ơn nhé", thua
     # Sai số thật thì không được gộp mất: 20 khác 2, 12 khác 20.
-    for noi, nghe in (("có 20 người", "có hai người"), ("có 12 người", "có hai mươi người"), ("có 25 người", "có hai mươi người")):
+    for noi, nghe in (("Sau 20 năm bạn có tiền", "sau hai mươi lăm bạn có tiền"), ("dài 10 năm", "dài mười lăm"), ("sau 20 năm", "sau hai năm"), ("có 20 người", "có hai người"), ("có 12 người", "có hai mươi người"), ("có 25 người", "có hai mươi người")):
         assert review_text.compare([(0, 1, noi)], nghe), noi
-    for noi, nghe in (("hoà thuận, kỹ lưỡng", "hòa thuận kĩ lưỡng"), ("24 người", "hai mươi tư người"), ("<breath> Chào bạn", "chào bạn"), ("21 con", "hai mốt con")):
+    for noi, nghe in (("hoà thuận, kỹ lưỡng", "hòa thuận kĩ lưỡng"), ("24 người", "hai mươi tư người"), ("<breath> Chào bạn", "chào bạn"), ("21 con", "hai mốt con"), ("25 con", "hai lăm con"), ("uống 5-10 cốc", "uống năm đến mười cốc"), ("35 con", "ba mươi nhăm con")):
         assert review_text.compare([(0, 1, noi)], nghe) == [], noi
+    # Số và đơn vị rơi vào 2 câu phụ đề liền nhau: đổi cùng nhau như lúc máy đọc.
+    cat = [(0, 2, "Mỗi túi gạo nặng đúng 5"), (2, 4, "kg, giá 30"), (4, 6, "nghìn. Uống từ 5 -"), (6, 8, "10 kg")]
+    dung = "mỗi túi gạo nặng đúng năm ki lô gam giá ba mươi nghìn uống từ năm đến mười ki lô gam"
+    assert review_text.compare(cat, dung) == [], review_text.compare(cat, dung)
+    sai = review_text.compare(cat, dung.replace("đến mười", "đến chín"))
+    assert len(sai) == 1 and sai[0]["want"] == "mười" and 5.5 <= sai[0]["sec"] <= 7.5, sai
     assert review_text.compare([(0, 1, "Dùng GPU nhé")], "dùng gi pi iu nhé", {"GPU": "gi pi iu"}) == [], "theo từ điển riêng"
     assert len(review_text.compare([(0, 9, "một hai ba " * 200)], "bốn năm sáu " * 200)) <= review_text.MAX_DIFFS
     print("[OK] so loi: dung thi im, 3 loi co y bat du 3, so khac nhau khong bi gop")
@@ -162,6 +168,35 @@ def test_duong_dan() -> None:
                 got = _chay(td, pid, video.name, nghe=nghe, xem=xem, cho_xem=30)
                 assert "chưa xong" in got["errors"]["view"] and got["voice"] and time.time() - t0 < 15, got
 
+            got = motion_review.last_export(pid)   # mở lại dự án: thấy video và lần chấm gần nhất
+            assert got["video"]["name"] == video.name and got["video"]["url"].endswith("/exports/bai-1.mp4") and got["review"]["voice"] and got["changed"] is False, got
+            du_an = motion_store.load_project(pid)
+            with patch.object(motion_store, "_now", lambda: "2099-01-01T00:00:00"):
+                motion_store.save_project(pid, motion_store.ProjectIn(title="Thử", script="# Khác", rev=du_an["rev"]))
+            assert motion_review.last_export(pid)["changed"] is True
+            video.with_suffix(".cham.json").write_text("hỏng", encoding="utf-8")
+            assert motion_review.last_export(pid)["review"] is None
+            trong = motion_store.create_project(motion_store.ProjectIn())["id"]
+            assert motion_review.last_export(trong) == {"video": None, "review": None, "changed": False}
+
+            srt_tot = video.with_suffix(".srt").read_bytes()
+            video.with_suffix(".srt").write_text(SRT, encoding="utf-16")   # Notepad lưu lại kiểu khác
+            got = _chay(td, pid, video.name, nghe=nghe, xem=xem)
+            assert ".srt" in got["errors"]["voice"] and got["view"], got
+            video.with_suffix(".srt").write_bytes(srt_tot)
+            with patch.object(motion_review.tempfile, "mkdtemp", side_effect=OSError("đầy đĩa")):
+                try:
+                    _chay(td, pid, video.name, nghe=nghe, xem=xem)
+                    raise AssertionError("phải báo lỗi")
+                except OSError:
+                    pass
+            assert _chay(td, pid, video.name, nghe=nghe, xem=xem)["voice"], "đầy đĩa 1 lần không được kẹt khóa"
+            with patch.object(motion_review, "MAX_SECONDS", 1):
+                assert "dài quá" in _loi(400, lambda: _chay(td, pid, video.name, nghe=nghe, xem=xem))
+            (exports / "hong.mp4").write_bytes(b"rac")
+            _loi(400, lambda: _chay(td, pid, "hong.mp4", nghe=nghe, xem=xem))
+            (exports / "hong.mp4").unlink()
+
             for ten in ("bai-1.srt", "khong-co.mp4", "../project.json", "BAI.mp4", "a/b.mp4"):
                 _loi(404, lambda: _chay(td, pid, ten, nghe=nghe, xem=xem))
             with patch.object(agy_cli, "find_agy", lambda: None):
@@ -179,6 +214,24 @@ def test_duong_dan() -> None:
     print("[OK] duong dan: 2 thu muc rieng, hong 1 luot, het gio, bam dup, ten la, don sach")
 
 
+def test_rao() -> None:
+    """Rào quyền của agy: cấm mọi thứ cạnh đường đi tới thư mục, không cấm chính nó hay lối tắt trỏ về nó."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        g = Path(tmp).resolve()
+        for ten in ("nghe", "xem"):
+            (g / ten).mkdir()
+        (g / "bimat.txt").write_text("x", encoding="utf-8")
+        (g / "nghe" / "tieng.mp3").write_bytes(b"x")
+        cam = agy_cli.fence(g / "nghe")["permissions"]["deny"]
+        assert {"write_file(*)", "command(*)", "read_url(*)", "mcp(*)", f"read_file({(g / 'xem').as_posix()})", f"read_file({(g / 'bimat.txt').as_posix()})"} <= set(cam)
+        duong = [Path(c[10:-1]) for c in cam if c.startswith("read_file(")]
+        nha = g / "nghe"
+        assert not [p for p in duong if p == nha or p in nha.parents or nha in p.parents], "không được tự cấm thư mục của mình"
+        assert not [p for p in duong if agy_cli._leads_to(p, nha)]
+        assert any(ROOT == p or p in ROOT.parents for p in duong), "phải cấm đọc repo (có file key)"
+    print(f"[OK] rao quyen: {len(cam)} luat cam")
+
+
 KICH_BAN = r"""
 const fs = require("fs"), vm = require("vm");
 function node(tag) {
@@ -192,25 +245,34 @@ const els = {}, $ = (id) => (els[id] = els[id] || node(id));
 const ctx = { document: { createElement: node }, console }; ctx.window = ctx; vm.createContext(ctx);
 for (const f of JSON.parse(process.env.AVS_FILES)) vm.runInContext(fs.readFileSync(f, "utf8"), ctx, { filename: f });
 const kq = {}, goi = [], nhay = [];
-let tra = null, doi = false;
-ctx.MotionApi = { call: async (m, u, b) => { goi.push([m, u, b]); return tra(); } };
-const r = ctx.MotionReview.create($, { seek: (t, id) => nhay.push([t, id]), changed: () => doi });
+let tra = null, dau = "a", mo = "d1", cuoi = null;
+const xong = [], bao = [];
+ctx.MotionApi = { call: async (m, u, b) => { if (m === "GET") return cuoi(); goi.push([m, u, b]); return tra(); } };
+const r = ctx.MotionReview.create($, { seek: (t) => nhay.push(t), mark: () => dau, script: () => "# Bài", isOpen: (id) => id === mo, done: (v) => xong.push(v.name), setStatus: (s) => bao.push(s) });
 const nut = $("moReview"), o = $("moReviewOut");
 const tim = (n, t) => (n.tag === t ? [n] : []).concat(...(n.kids || []).filter((k) => typeof k !== "string").map((k) => tim(k, t)));
 (async () => {
   await nut.fire("click"); kq.chuaCo = goi.length;
-  r.offer({ id: "d1", name: "a.mp4", script: "# Bài" });
+  r.offer({ id: "d1", name: "a.mp4", ...r.now() });
   tra = () => ({ errors: {}, voice: { diffs: [{ sec: 31, want: "phẩy tám", got: "vịu", before: "hai mươi" }, { sec: 33, want: "tiêu trước", got: "", before: "" }, { sec: 40, want: "", got: "ờ", before: "" }] },
     view: { scores: { minh_hoa: 2, de_doc: 4 }, issues: [{ sec: 9, heavy: true, what: "<script>x</script>", fix: "sửa" }, { sec: null, heavy: false, what: "nhàm", fix: "" }] } });
   const p = nut.fire("click"); kq.khoa = nut.disabled; await p;
   kq.goi = goi[0].slice(0, 2).concat(goi[0][2].name, goi[0][2].script); kq.rules = goi[0][2].rules.includes("Biểu đồ cột");
   kq.chu = o.textContent; kq.the = tim(o, "script").length; kq.mo = nut.disabled;
   tim(o, "button").forEach((b) => b.fire("click")); kq.nhay = nhay;
-  doi = true; tra = () => ({ errors: { view: "quá 120 giây" }, voice: { diffs: [] }, view: null });
+  kq.chuaLech = !bao.some((s) => s.includes("lệch"));
+  dau = "b"; tim(o, "button")[0].fire("click"); kq.lech = bao[bao.length - 1];   // thu lại giọng sau khi chấm: bấm giây phải báo
+  tra = () => ({ errors: { view: "quá 120 giây" }, voice: { diffs: [] }, view: null });
   await nut.fire("click"); kq.hong1 = o.textContent;
   tra = () => { throw new Error("Đang chấm"); }; await nut.fire("click"); kq.loi = o.textContent; kq.moLai = nut.disabled;
   let tha; tra = () => new Promise((ok) => { tha = ok; });   // xuất video khác trong lúc chờ
-  const cho = nut.fire("click"); r.offer({ id: "d2", name: "b.mp4", script: "" }); tha({ errors: {}, voice: { diffs: [] }, view: null }); await cho; kq.cu = o.textContent;
+  const cho = nut.fire("click"); r.offer({ id: "d2", name: "b.mp4", ...r.now() });
+  await nut.fire("click"); kq.hai = o.textContent;
+  r.offer({ id: "d2", name: "b.mp4", ...r.now() }); tha({ errors: {}, voice: { diffs: [] }, view: null }); await cho; kq.cu = [o.textContent, bao[bao.length - 1]];
+  // Mở lại dự án: hiện video và lần chấm đã cất; sang dự án khác giữa chừng thì bỏ.
+  cuoi = () => ({ video: { name: "a.mp4" }, changed: true, review: { errors: { view: "x" }, voice: { diffs: [] }, view: null } });
+  await r.reopen("d1"); kq.moLaiDuAn = [xong.join(), o.textContent.includes("Không thấy chỗ nào"), o.textContent.includes("số giây có thể lệch"), nut.disabled];
+  mo = "d9"; await r.reopen("d1"); mo = "d1"; cuoi = () => ({ video: null }); await r.reopen("d1"); cuoi = () => { throw new Error("mất mạng"); }; await r.reopen("d1").catch(() => { kq.vang = true; }); kq.xong = xong.length;
   console.log(JSON.stringify(kq));
 })();
 """
@@ -235,9 +297,11 @@ def test_trang() -> None:
     assert k["goi"] == ["POST", "/d1/review", "a.mp4", "# Bài"] and k["rules"], k
     for chu in ("sau «hai mươi»: phải là «phẩy tám», nghe thành «vịu»", "không nghe thấy «tiêu trước»", "thừa «ờ»", "Minh họa 2/5 · Dễ đọc 4/5", "<script>x</script> → sửa"):
         assert chu in k["chu"], (chu, k["chu"])
-    assert k["the"] == 0 and k["nhay"] == [[31, "d1"], [33, "d1"], [40, "d1"], [9, "d1"]], k
+    assert k["the"] == 0 and k["nhay"][:4] == [31, 33, 40, 9], k
+    assert k["chuaLech"] and "có thể lệch" in k["lech"], k
     assert "số giây có thể lệch" in k["hong1"] and "Không thấy chỗ nào" in k["hong1"] and "quá 120 giây" in k["hong1"], k
-    assert k["loi"] == "Lỗi: Đang chấm" and k["cu"] == "", k
+    assert k["loi"] == "Lỗi: Đang chấm" and "video khác" in k["hai"] and k["cu"][0] == "" and "video trước" in k["cu"][1], k
+    assert k["moLaiDuAn"] == ["a.mp4", True, True, False] and k["xong"] == 1 and "vang" not in k, k
     print("[OK] trang: khoa nut, hien loi, nhay giay, chu cua AI khong thanh the, xuat video khac thi bo ket qua cu")
 
 
@@ -246,5 +310,6 @@ if __name__ == "__main__":
     test_so_loi()
     test_doc_json()
     test_duong_dan()
+    test_rao()
     test_trang()
     print("ALL TESTS PASSED")

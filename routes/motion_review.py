@@ -6,12 +6,14 @@ hết bắt được chữ đọc sai), lượt xem có video + kịch bản. Kh
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
 import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +31,8 @@ from routes.motion_export import NAME_RE, _exports_dir
 
 router = APIRouter()
 MODEL = "gemini-4-neon-low"  # đo 25/12/2026: 18–34 giây, bắt đủ 3 lỗi đọc cố ý như bản high (90–170 giây)
-TIMEOUT = 120
+TIMEOUT = 120  # cộng thêm theo độ dài: video 5 phút đo được 49–63 giây
+MAX_SECONDS, MAX_BYTES = 15 * 60, 45_000_000  # quá 64 MB mã hóa thì agy bỏ video, chỉ còn đoán theo kịch bản
 _LOCK = threading.Lock()  # 1 lượt chấm mỗi lúc: bấm đúp không tốn hạn mức 2 lần
 
 HEAR = (
@@ -63,17 +66,19 @@ def _stop(proc: subprocess.Popen[bytes]) -> None:
     proc.wait()
 
 
-def _ask(agy: str, prompt: str, folder: Path) -> dict[str, Any]:
+def _ask(agy: str, prompt: str, folder: Path, seconds: float = 0) -> dict[str, Any]:
     """1 lượt agy trong `folder` → JSON. Lỗi → RuntimeError với câu đọc được."""
-    log = folder.with_suffix(".out")  # ghi ra file, không dùng ống: ống có thể treo sau khi hết giờ
+    log, rules = folder.with_suffix(".out"), folder.with_suffix(".quyen.json")  # ghi ra file, không dùng ống: ống có thể treo sau khi hết giờ
+    limit = TIMEOUT + seconds * 0.6
     try:
+        rules.write_text(json.dumps(agy_cli.fence(folder), ensure_ascii=False), encoding="utf-8")
         with log.open("wb") as out:
-            proc = subprocess.Popen(agy_cli.build_agy_args(agy, prompt, MODEL), cwd=folder, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
+            proc = subprocess.Popen([*agy_cli.build_agy_args(agy, prompt, MODEL), "--settings", str(rules)], cwd=folder, stdin=subprocess.DEVNULL, stdout=out, stderr=out)
             try:
-                proc.wait(TIMEOUT)
+                proc.wait(limit)
             except subprocess.TimeoutExpired:
                 _stop(proc)
-                raise RuntimeError(f"quá {TIMEOUT} giây chưa xong") from None
+                raise RuntimeError(f"quá {limit:.0f} giây chưa xong") from None
         text, ok = agy_cli.parse_answer(log.read_text(encoding="utf-8", errors="replace"))
     except OSError as exc:
         raise RuntimeError("không chạy được Antigravity") from exc
@@ -85,30 +90,75 @@ def _ask(agy: str, prompt: str, folder: Path) -> dict[str, Any]:
         raise RuntimeError("AI trả lời không đúng mẫu") from None
 
 
-def _hear(agy: str, video: Path, folder: Path) -> dict[str, Any]:
+def _hear(agy: str, video: Path, folder: Path, seconds: float) -> dict[str, Any]:
     srt = video.with_suffix(".srt")
-    cues = review_text.parse_srt(srt.read_text(encoding="utf-8")) if srt.is_file() else []
+    try:
+        cues = review_text.parse_srt(srt.read_text(encoding="utf-8")) if srt.is_file() else []
+    except ValueError:
+        raise RuntimeError("file phụ đề .srt đã bị lưu lại kiểu chữ khác, hãy xuất lại video") from None
     if not cues:
         raise RuntimeError("video này không có phụ đề nên không có gì để so")
-    folder.mkdir()
     dsp._run_subprocess(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(video),
                          "-vn", "-ac", "1", "-b:a", "64k", str(folder / "tieng.mp3")])
-    heard = review_text.heard_text(_ask(agy, HEAR, folder))
+    heard = review_text.heard_text(_ask(agy, HEAR, folder, seconds))
     if not heard:
         raise RuntimeError("AI không nghe thấy lời nào")
     return {"diffs": review_text.compare(cues, heard, _load_abbreviations(for_tts=True)), "heard": heard}
 
 
-def _view(agy: str, video: Path, folder: Path, req: ReviewRequest) -> dict[str, Any]:
-    folder.mkdir()
-    shutil.copyfile(video, folder / "video.mp4")
+def _view(agy: str, video: Path, folder: Path, seconds: float, req: ReviewRequest) -> dict[str, Any]:
+    small = folder / "video.mp4"  # AI chỉ xem 1 khung/giây: bản 720p nhẹ gấp nhiều lần, gửi nhanh và không chạm trần dung lượng
+    dsp._run_subprocess(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(video),
+                         "-vf", "scale='if(gt(iw,ih),-2,720)':'if(gt(iw,ih),720,-2)',fps=10", "-c:v", "libx264", "-preset", "veryfast",
+                         "-crf", "28", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ac", "1", "-b:a", "64k", str(small)])
+    if small.stat().st_size > MAX_BYTES:
+        raise RuntimeError("video quá nặng để gửi cho AI")
     (folder / "kichban.txt").write_text(req.script, encoding="utf-8")
     (folder / "cuphap.txt").write_text(req.rules, encoding="utf-8")
-    seconds = float(dsp.probe_audio_info(video).get("duration_sec") or 0)
     try:
-        return review_text.clean_view(_ask(agy, VIEW, folder), seconds)
+        return review_text.clean_view(_ask(agy, VIEW, folder, seconds), seconds)
     except ValueError:
         raise RuntimeError("AI trả lời không đúng mẫu") from None
+
+
+def _review(agy: str, video: Path, seconds: float, req: ReviewRequest) -> dict[str, Any]:
+    """Hai lượt song song; 1 lượt hỏng (vì bất cứ gì) vẫn giữ kết quả lượt kia."""
+    result: dict[str, Any] = {"voice": None, "view": None, "errors": {}}
+    root = Path(tempfile.mkdtemp(prefix="avs_cham_"))
+    try:
+        hear, view = root / "nghe", root / "xem"
+        hear.mkdir()
+        view.mkdir()  # tạo cả hai trước: rào của lượt này phải thấy thư mục của lượt kia
+        with ThreadPoolExecutor(2) as pool:
+            jobs = {"voice": pool.submit(_hear, agy, video, hear, seconds), "view": pool.submit(_view, agy, video, view, seconds, req)}
+            for part, job in jobs.items():
+                try:
+                    result[part] = job.result()
+                except RuntimeError as exc:
+                    result["errors"][part] = str(exc)[:300]
+                except Exception as exc:
+                    result["errors"][part] = f"lỗi lạ ({type(exc).__name__})"
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+    return result
+
+
+@router.get("/api/motion/projects/{project_id}/review")
+def last_export(project_id: str) -> dict[str, Any]:
+    """Video xuất gần nhất + lần chấm của nó: mở lại dự án là thấy, khỏi xuất lại. changed: dự án đã lưu sau khi xuất."""
+    project = motion_store.load_project(project_id)
+    videos = [(p.stat().st_mtime, p) for p in _exports_dir(project_id).glob("*.mp4") if NAME_RE.fullmatch(p.name)]
+    if not videos:
+        return {"video": None, "review": None, "changed": False}
+    at, video = max(videos)
+    url = f"/api/motion/projects/{project_id}/exports/{video.stem}"
+    try:
+        review = json.loads(video.with_suffix(".cham.json").read_text(encoding="utf-8"))
+        review = review if isinstance(review, dict) and "errors" in review else None
+    except (OSError, ValueError):
+        review = None
+    return {"video": {"name": video.name, "url": url + ".mp4", "srt_url": url + ".srt" if video.with_suffix(".srt").is_file() else None, "path": str(video)},
+            "review": review, "changed": datetime.fromisoformat(project["updated"]).timestamp() > at}
 
 
 @router.post("/api/motion/projects/{project_id}/review")
@@ -119,20 +169,17 @@ def review_export(project_id: str, req: ReviewRequest) -> dict[str, Any]:
     agy = agy_cli.find_agy()
     if not agy:
         raise HTTPException(status_code=503, detail="Chưa thấy Antigravity trên máy. Mở Antigravity, đăng nhập gói Google AI Pro rồi bấm lại.")
+    try:
+        seconds = float(dsp.probe_audio_info(video)["duration_sec"])
+    except (RuntimeError, OSError, ValueError):
+        raise HTTPException(status_code=400, detail="Không đọc được video này. Hãy xuất lại rồi chấm.") from None
+    if seconds > MAX_SECONDS:
+        raise HTTPException(status_code=400, detail=f"Video dài quá {MAX_SECONDS // 60} phút, AI chấm chưa làm được.")
     if not _LOCK.acquire(blocking=False):
         raise HTTPException(status_code=409, detail="Đang chấm một video rồi. Đợi lượt đó xong.")
-    root = Path(tempfile.mkdtemp(prefix="avs_cham_"))
-    result: dict[str, Any] = {"voice": None, "view": None, "errors": {}}
     try:
-        with ThreadPoolExecutor(2) as pool:
-            jobs = {"voice": pool.submit(_hear, agy, video, root / "nghe"), "view": pool.submit(_view, agy, video, root / "xem", req)}
-            for part, job in jobs.items():
-                try:
-                    result[part] = job.result()
-                except (RuntimeError, OSError) as exc:
-                    result["errors"][part] = str(exc)[:300]
+        result = _review(agy, video, seconds, req)
     finally:
-        shutil.rmtree(root, ignore_errors=True)
         _LOCK.release()
     if not result["voice"] and not result["view"]:
         raise HTTPException(status_code=502, detail="AI chưa chấm được: " + "; ".join(dict.fromkeys(result["errors"].values())))

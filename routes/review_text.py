@@ -17,8 +17,10 @@ import vi_text
 MAX_DIFFS, MAX_ISSUES, MAX_TEXT = 30, 5, 400
 SCORES = ("minh_hoa", "bo_cuc", "de_doc", "nhip", "khop_tieng")
 # Cùng một tiếng, hai cách nói/viết đều đúng.
-_SAME = {"ngàn": "nghìn", "lăm": "năm", "nhăm": "năm", "tư": "bốn", "mốt": "một", "linh": "lẻ"}
+# Không gộp «lăm» với «năm»: «hai mươi năm» (20 năm) khác «hai mươi lăm» (25).
+_SAME = {"ngàn": "nghìn", "nhăm": "lăm", "tư": "bốn", "mốt": "một", "linh": "lẻ"}
 _DIGITS = set(vi_text._VI_DIGITS[1:])
+_ONES = (_DIGITS - {"năm"}) | {"lăm"}  # chữ số hàng đơn vị sau «mươi»; «năm» ở đó là năm tháng
 _TONES = "\u0300\u0301\u0303\u0309\u0323"
 _CUE_RE = re.compile(r"(\d+):(\d\d):(\d\d)[,.](\d{3})\s*-->\s*(\d+):(\d\d):(\d\d)[,.](\d{3})")
 
@@ -38,6 +40,7 @@ def parse_srt(text: str) -> list[tuple[float, float, str]]:
 def words(text: str, abbreviations: dict[str, str] | None = None) -> list[str]:
     """Lời → từng tiếng như lúc đọc lên. vi_text để nguyên vài số («50/30/20», «1 năm»): ở đây đổi nốt ra chữ."""
     plain = vi_text.normalize_vietnamese_for_tts(vi_text.INLINE_TAG_PATTERN.sub(" ", text), abbreviations=abbreviations)
+    plain = re.sub(r"(?<=\d)\s*[-–]\s*(?=\d)", " đến ", plain)  # «5-10 cốc» vi_text để nguyên, máy vẫn đọc «năm đến mười»
     out: list[str] = []
     for w in re.findall(r"\d+|[^\W\d_]+", vi_text.INLINE_TAG_PATTERN.sub(" ", plain).lower()):
         if not w.isdecimal():
@@ -62,19 +65,44 @@ def _fold(items: list[tuple[str, float]]) -> list[tuple[str, float, str]]:
     out: list[tuple[str, float, str]] = []
     for i, (word, sec) in enumerate(items):
         after = items[i + 1][0] if i + 1 < len(items) else ""
-        if word == "mươi" and i and items[i - 1][0] in _DIGITS and _SAME.get(after, after) in _DIGITS:
+        if word == "mươi" and i and items[i - 1][0] in _DIGITS and _SAME.get(after, after) in _ONES:
             out[-1] = (*out[-1][:2], out[-1][2] + " mươi")
         else:
             out.append((_key(word), sec, word))
     return out
 
 
+Cue = tuple[float, float, str]
+
+
+def _sentences(cues: list[Cue]) -> list[list[Cue]]:
+    """Gộp các câu phụ đề tới hết câu nói: «đúng 5» + «kg, giá 30» phải đổi số cùng nhau như lúc máy đọc."""
+    groups: list[list[Cue]] = []
+    for cue in cues:
+        if groups and not re.search(r"[.!?…:;][\"'»”)]*$", groups[-1][-1][2]):
+            groups[-1].append(cue)
+        else:
+            groups.append([cue])
+    return groups
+
+
+def _timed(group: list[Cue], abbreviations: dict[str, str] | None) -> list[tuple[str, float]]:
+    """Từng tiếng của 1 câu nói kèm giây ước tính, chia theo số tiếng của mỗi câu phụ đề."""
+    whole = words(" ".join(c[2] for c in group), abbreviations)
+    sizes = [max(1, len(words(c[2], abbreviations))) for c in group]
+    out = []
+    for i, w in enumerate(whole):
+        at, k = i * sum(sizes) / len(whole), 0
+        while k < len(group) - 1 and at >= sizes[k]:
+            at -= sizes[k]
+            k += 1
+        out.append((w, group[k][0] + (group[k][1] - group[k][0]) * at / sizes[k]))
+    return out
+
+
 def compare(cues: list[tuple[float, float, str]], heard: str, abbreviations: dict[str, str] | None = None) -> list[dict[str, Any]]:
     """Chỗ nghe được khác lời phải đọc: [{sec, want, got, before}], want/got rỗng = thừa chữ/mất chữ."""
-    timed: list[tuple[str, float]] = []
-    for start, end, said in cues:
-        ws = words(said, abbreviations)
-        timed += [(w, start + (end - start) * i / len(ws)) for i, w in enumerate(ws)]
+    timed = [item for group in _sentences(cues) for item in _timed(group, abbreviations)]
     want, got = _fold(timed), _fold([(w, 0.0) for w in words(heard, abbreviations)])
     ops: list[list[int]] = []
     for op, i, j, k, m in difflib.SequenceMatcher(None, [w[0] for w in want], [w[0] for w in got], autojunk=False).get_opcodes():

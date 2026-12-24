@@ -44,36 +44,64 @@
     return out;
   }
 
-  // hooks: seek(giây, id dự án), changed(kịch bản lúc xuất) → đã sửa sau khi xuất?
+  // hooks: seek(giây) · mark() dấu của lời + giọng đang mở · script() · isOpen(id dự án) · done(video) hiện khung «đã xuất» · setStatus(chữ)
   function create($, hooks) {
-    let video = null;   // {id, name, script}: video đang mời chấm
+    let video = null;     // video đang mời chấm {id, name, script, mark, old}
+    let running = null;   // video đang được chấm
     const button = $("moReview"), box = $("moReviewOut");
+    const same = (a, b) => !!a && !!b && a.id === b.id && a.name === b.name;
+    const say = (s) => box.replaceChildren(el("p", "mo-say", s));
+    const changed = (v) => v.old || hooks.mark() !== v.mark;
+    const WAIT = "AI đang nghe và xem video, chừng 1 phút (video dài thì lâu hơn). Bạn cứ làm việc khác.";
 
-    function offer(v) {
+    const now = () => ({ script: hooks.script(), mark: hooks.mark() });
+
+    function paint(v, got) {
+      const list = show(got, (sec) => {
+        hooks.seek(sec);
+        if (changed(v)) hooks.setStatus("Lời hoặc giọng đã đổi sau khi xuất nên chỗ này có thể lệch. Xem đúng thì bấm «▶ Xem video».");
+      });
+      if (changed(v)) list.unshift(el("p", "mo-warn", "Dự án đã sửa sau khi xuất: số giây có thể lệch."));
+      box.replaceChildren(...list);
+    }
+
+    function offer(v, got) {
       video = v;
-      button.disabled = false;
-      box.replaceChildren();
+      button.disabled = same(running, v);
+      if (button.disabled) say(WAIT);
+      else if (got) paint(v, got);
+      else box.replaceChildren();
+    }
+
+    // Mở dự án: hiện lại video xuất gần nhất và lần chấm của nó. Hỏng thì thôi, không chặn việc mở dự án.
+    async function reopen(id) {
+      video = null;
+      if (!id) return;
+      const got = await global.MotionApi.call("GET", "/" + id + "/review").catch(() => null);
+      if (!got || !got.video || video || !hooks.isOpen(id)) return;   // vừa xuất xong bản mới hoặc đã sang dự án khác
+      hooks.done(got.video);
+      offer({ id, name: got.video.name, ...now(), old: got.changed }, got.review);
     }
 
     button.addEventListener("click", async () => {
       const v = video;
-      if (!v) return;
-      const say = (s) => box.replaceChildren(el("p", "mo-say", s));
+      if (!v || running) { if (running) say("Đang chấm một video khác. Đợi lượt đó xong."); return; }
+      running = v;
       button.disabled = true;
-      say("AI đang nghe và xem video, chừng nửa phút tới 2 phút. Bạn cứ làm việc khác.");
+      say(WAIT);
+      let got = null, fail = "";
       try {
-        const got = await global.MotionApi.call("POST", "/" + v.id + "/review", { name: v.name, script: v.script, rules: rules() });
-        if (video !== v) return;   // đã xuất video khác trong lúc chờ
-        const list = show(got, (sec) => hooks.seek(sec, v.id));
-        if (hooks.changed(v.script)) list.unshift(el("p", "mo-warn", "Kịch bản đã sửa sau khi xuất: số giây có thể lệch."));
-        box.replaceChildren(...list);
-      } catch (err) {
-        if (video === v) say("Lỗi: " + err.message);
-      } finally {
-        if (video === v) button.disabled = false;
+        got = await global.MotionApi.call("POST", "/" + v.id + "/review", { name: v.name, script: v.script, rules: rules() });
+      } catch (err) { fail = "Lỗi: " + err.message; }
+      running = null;
+      if (!same(video, v)) {   // đang mở video khác: máy chủ đã cất kết quả
+        hooks.setStatus(got ? "AI đã chấm xong video trước. Mở lại dự án đó để xem." : "AI chưa chấm được video trước. " + fail);
+        return;
       }
+      button.disabled = false;
+      if (got) { paint(video, got); hooks.setStatus("AI đã chấm xong, xem dưới nút «🔎 AI chấm»."); } else say(fail);
     });
-    return { offer };
+    return { offer, reopen, now };
   }
 
   global.MotionReview = { create, show, rules };

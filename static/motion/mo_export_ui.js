@@ -8,6 +8,16 @@
   function create($, onStatus) {
     let signal = null;
 
+    // got: {url, name, srt_url, path} của video vừa xuất, hoặc của lần xuất gần nhất khi mở lại dự án
+    function done(got) {
+      $("moLink").href = $("moDownload").href = got.url;
+      $("moDownload").download = got.name;
+      $("moSrt").hidden = !got.srt_url;
+      if (got.srt_url) { $("moSrt").href = got.srt_url; $("moSrt").download = got.name.replace(/mp4$/, "srt"); }
+      $("moPath").textContent = got.path;
+      $("moDone").hidden = false;
+    }
+
     // job: tham số của MotionExport.run (chưa có onProgress, signal) → video vừa xuất, hỏng thì null
     async function run(job, note) {
       const began = performance.now();
@@ -23,12 +33,7 @@
             $("moExportCancel").disabled = p > 0.9;   // máy chủ đang ghép: không dừng được nữa
           }
         });
-        $("moLink").href = $("moDownload").href = got.url;
-        $("moDownload").download = got.name;
-        $("moSrt").hidden = !got.srt_url;
-        if (got.srt_url) { $("moSrt").href = got.srt_url; $("moSrt").download = got.name.replace(/mp4$/, "srt"); }
-        $("moPath").textContent = got.path;
-        $("moDone").hidden = false;
+        done(got);
         onStatus("Đã xuất video " + mmss(got.duration_sec) + " (mất " + mmss((performance.now() - began) / 1000) + ")" + note());
         return got;
       } catch (err) {
@@ -41,7 +46,7 @@
     }
 
     $("moExportCancel").addEventListener("click", () => { if (signal) signal.cancelled = true; });
-    return { run };
+    return { run, done };
   }
 
   global.MotionExportUi = { create };

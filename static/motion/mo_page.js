@@ -27,9 +27,11 @@
   const assets = Assets.create((name) => Api.BASE + "/" + S.current.id + "/assets/" + name);
   const exportUi = window.MotionExportUi.create($, setStatus);
   const review = window.MotionReview.create($, {
-    changed: (script) => $("moScript").value !== script,
-    seek: (t, id) => {
-      if (!S.current || S.current.id !== id) { setStatus("Video đó thuộc dự án khác. Mở lại dự án đó để xem đúng chỗ."); return; }
+    mark: () => $("moScript").value + JSON.stringify(S.segments),   // lời hoặc giọng đổi thì số giây của video cũ hết đúng
+    script: () => $("moScript").value,
+    isOpen: (id) => !!S.current && S.current.id === id,
+    done: exportUi.done, setStatus,
+    seek: (t) => {
       if (S.busy || S.recording) return;
       player.seek(t);
       $("moCanvas").scrollIntoView({ block: "center" });
@@ -52,7 +54,7 @@
     box: $("moRec"), count: $("moRecCount"), prev: $("moRecPrev"), now: $("moRecNow"), next: $("moRecNext"),
     level: $("moRecLevel"), note: $("moRecNote"), stop: $("moRecStop"), cancel: $("moRecCancel")
   }, player);
-  const page = { $, S, player, assets, voice, recorder, setStatus, isDirty, syncButtons, render, remember };
+  const page = { $, S, player, assets, voice, recorder, setStatus, isDirty, syncButtons, render, remember, opened: review.reopen };
   const project = window.MotionProject.create(page), { exclusive, saveNow } = project;
   const take = window.MotionTake.create(page, project), { record } = take;
   const giong = window.MotionGiong.create(page, project, take);
@@ -160,7 +162,7 @@
 
   // Xuất đúng bản đang xem. Đang xuất vẫn sửa và lưu kịch bản được: chỗ sửa vào lần xuất sau.
   async function exportVideo() {
-    let job = null, script = "";
+    let job = null, from = null;
     await exclusive(async () => {
       if ($("moCanvas").dataset.font !== "ok") throw new Error("font chữ chưa nạp xong. Đợi vài giây rồi thử lại.");
       await saveNow();
@@ -171,13 +173,13 @@
       const miss = (silent ? "Còn " + silent + " cảnh chưa thu giọng, video sẽ im lặng ở đó. " : "") + (lost.length ? "Chưa có ảnh: " + lost.join(", ") + ". " : "");
       if (miss && !window.confirm(miss + "Vẫn xuất?")) return;
       S.exporting = true;
-      script = $("moScript").value;
+      from = review.now();
       job = { id: S.current.id, title: $("moTitle").value, model: S.model, parts: Align.audioParts(S.model.timing), srt: Subs.toSrt(cues) };
     });
     if (!job) return;
     player.pause();
     const video = await exportUi.run(job, () => (isDirty() ? " · còn thay đổi chưa lưu" : ""));
-    if (video) review.offer({ id: job.id, name: video.name, script });
+    if (video) review.offer({ id: job.id, name: video.name, ...from });
     S.exporting = false;
     syncButtons();
   }

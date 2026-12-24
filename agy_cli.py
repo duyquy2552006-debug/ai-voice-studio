@@ -35,3 +35,31 @@ def parse_answer(out: str) -> tuple[str, bool]:
         return f"Gemini lỗi: {d.get('error') or d.get('status') or 'trả lời rỗng'}", False
     except (ValueError, AttributeError):
         return out.strip()[-2000:] or "(agy không trả gì)", False
+
+
+def _leads_to(path: Path, folder: Path) -> bool:
+    """Lối tắt trỏ ngược về đường đi tới `folder` («Documents and Settings» → C:/Users): cấm nó là cấm luôn `folder`."""
+    try:
+        real = path.resolve()
+    except (OSError, RuntimeError):
+        return False
+    return real == folder or real in folder.parents
+
+
+def fence(folder: Path) -> dict[str, object]:
+    """Cài đặt cho `--settings`: agy chỉ đọc được trong `folder`, không ghi, không chạy lệnh, không ra mạng.
+
+    Đo 25/12/2026 (agy 1.6.4): mặc định `-p` tự đọc file ngoài thư mục và tự chạy lệnh; `deny` luôn thắng `allow`,
+    nên phải cấm từng thứ nằm cạnh đường đi tới `folder` thay vì cấm hết rồi mở lại 1 chỗ."""
+    folder = folder.resolve()
+    deny = ["write_file(*)", "command(*)", "read_url(*)", "mcp(*)"]
+    keep = folder
+    for parent in folder.parents:
+        try:
+            deny += [f"read_file({p.as_posix()})" for p in parent.iterdir() if p != keep and not _leads_to(p, folder)]
+        except OSError:
+            pass  # thư mục máy không cho liệt kê
+        keep = parent
+    drives = [Path(f"{c}:/") for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"] if folder.drive else []
+    deny += [f"read_file({d.as_posix()})" for d in drives if d.drive != folder.drive.upper() and d.exists()]
+    return {"allowNonWorkspaceAccess": False, "permissions": {"deny": deny}}

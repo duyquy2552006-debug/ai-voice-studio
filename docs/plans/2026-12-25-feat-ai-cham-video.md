@@ -5,6 +5,7 @@ Nhánh: feat/ai-cham-video · PR: #41 · Tạo: 2026-12-25 · Cập nhật: 2026
 ## Nhật ký
 - 2026-12-25: đo thử xong, viết kế hoạch · Bước tiếp: agy_cli.py + routes, rồi giao diện (đã duyệt).
 - 2026-12-25: code + test xong; chấm thật 34–42 s: 2 bản tốt 0 báo nhầm, bản hỏng bắt đủ 3 (thêm 1 báo nhầm chữ «hãy» ngay chỗ cắt ghép) · Bước tiếp: PR, soát, merge.
+- 2026-12-25: soát ra 9 lỗi, sửa hết: rào quyền `agy`, kẹt khóa, 20 năm/25, số cắt đôi phụ đề, video dài/nặng (≤ 15 phút, gửi bản 720p), mở lại dự án thấy video + lần chấm gần nhất · Bước tiếp: soát lại, merge.
 
 ## Bối cảnh
 Người dùng muốn app tự chấm. Thước đo: ⭐ Hình + ⭐ Giọng (bắt chữ đọc sai trước khi đăng), số phút soát lại; loại video 16:9 và 9:16.
@@ -25,7 +26,7 @@ Tra ngoài: API trả phí nhận video/tiếng, 20 MB/lượt, giá Flash gấp
 
 ## Phạm vi
 - Làm: 1 nút ở khung «đã xuất»; 2 lượt `agy` song song (nghe mp3, không được thấy kịch bản; xem mp4 + kịch bản); bảng lỗi theo giây, bấm là nhảy tới.
-- KHÔNG làm: tự sửa kịch bản, điểm giọng, chấm video cũ, tự chạy sau khi xuất, API trả phí, đổi `vi_text.py`/`dsp.py`.
+- KHÔNG làm: tự sửa kịch bản, điểm giọng, chọn chấm video cũ hơn lần xuất gần nhất, tự chạy sau khi xuất, API trả phí, đổi `vi_text.py`/`dsp.py`.
 
 ## Các bước (1 nhánh, làm nối tiếp)
 - [x] `agy_cli.py` (gốc repo): dời `find_agy` (thiếu → `None`, không `sys.exit`), `build_agy_args`, `parse_answer` từ `scripts/hoi_gemini.py`; script đó gọi lại từ đây.
