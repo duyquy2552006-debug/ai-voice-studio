@@ -152,14 +152,14 @@ def test_cong_buoi_thu() -> None:
 
 
 def test_cong_smoke() -> None:
-    for f in ("static/motion/mo_core.js", "static/video.html", "routes/motion.py", "routes/motion_store.py"):
+    for f in ("static/motion/mo_core.js", "static/video.html", "static/app.js", "routes/polish.py", "routes/motion.py", "routes/motion_store.py"):
         code, out, goi = _chay_mo("fix: a", files=f"docs/a.md\n{f}")
         assert code == 0 and "- smoke --edge: SMOKE_OK" in out, out
         smoke = goi.index("python scripts/smoke_studio.py --edge")
         kiem = goi.index("python scripts/kiem_tra.py")
         push = next(i for i, c in enumerate(goi) if c.startswith("git push"))
         assert kiem < smoke < push, goi
-    code, out, goi = _chay_mo("fix: a", files="docs/static/video.html\nstatic/app.js\nroutes/chat.py")
+    code, out, goi = _chay_mo("fix: a", files="docs/static/video.html\nserver.py\nroutes/system.py")
     assert code == 0 and "- smoke: bo qua" in out, out
     assert not any("smoke_studio" in c for c in goi), goi
     for ket_qua in ((0, "BLOCKED edge        máy không có Edge\nSMOKE_OK"),

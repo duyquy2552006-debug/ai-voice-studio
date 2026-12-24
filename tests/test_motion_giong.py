@@ -156,7 +156,7 @@ const moiChu = () => Object.values(els).flatMap(function all(e) { return [e.valu
   await bam("moGiongOpen"); r.tu_dien_giu_chu = $("moDict").value.includes("thiếu dấu");
   $("moDict").value = "GPU = gi pi iu\n4K=bốn ca\na = b = c"; await bam("moDictSave");
   r.tu_dien_luu = [luuTu[0], $("moDict").value, $("moDictNote").textContent.startsWith("Đã lưu 3 từ")];
-  // Đang gõ dở thì phòng giọng thêm KOL, sửa GPU → lưu vẫn giữ cả hai; từ mình xóa thì mất.
+  // Đang gõ dở thì cửa sổ khác thêm KOL, sửa GPU → lưu vẫn giữ cả hai; từ mình xóa thì mất.
   tuDien = { ...tuDien, KOL: "kây âu eo", GPU: "gờ pu" };
   $("moDict").value = "GPU = gi pi iu\n4K=bốn ca nhé"; await bam("moDictSave");
   r.tu_dien_gop = luuTu.pop();

@@ -8,6 +8,7 @@ import re
 import struct
 import tempfile
 import time
+import urllib.parse
 import wave
 from pathlib import Path
 from typing import Any, Callable, Iterator
@@ -250,6 +251,38 @@ def giong(e: Edge) -> tuple[bool, str]:
     return ok, f"ô cài mở {mo}, đóng {dong}, ô nhập {kieu}, từ điển tải được {tu_dien}, gọi /read {goi} lần"
 
 
+def lam_dep(base: str) -> tuple[bool, str]:
+    """Trang làm đẹp giọng: thả 1 file → nghe bản đã xử lý; thả thêm 1 file → làm cả hai, có .zip. Xóa hết file vừa tạo."""
+    tha = """((ten) => { const n = 48000, b = new DataView(new ArrayBuffer(44 + n * 2)), chu = (i, s) => [...s].forEach((c, k) => b.setUint8(i + k, c.charCodeAt(0)));
+      chu(0, "RIFF"); b.setUint32(4, 36 + n * 2, true); chu(8, "WAVEfmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+      b.setUint32(24, 24000, true); b.setUint32(28, 48000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); chu(36, "data"); b.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) b.setInt16(44 + i * 2, 9000 * Math.sin(i * 0.035), true);
+      const t = new DataTransfer(); t.items.add(new File([b.buffer], ten)); document.getElementById("polishDropzone").dispatchEvent(new DragEvent("drop", { dataTransfer: t })); })"""
+    # Ghi mọi tên file máy chủ trả về để dọn, kể cả file ở hàng đợi chưa phát lần nào.
+    theo_doi = """window.__ten = []; { const goc = window.fetch; window.fetch = async (...a) => { const r = await goc(...a);
+      for (const m of (await r.clone().text()).matchAll(/\\/media\\/((?:uploads|outputs)\\/[^"?]+)/g)) window.__ten.push(m[1]); return r; }; } null"""
+    with Edge(base + "/", co=["--autoplay-policy=no-user-gesture-required"]) as e:
+        try:
+            san_sang = e.cho('document.getElementById("serverStatusChip").textContent.includes("Sẵn sàng")')
+            e.js(theo_doi)
+            e.js(tha + '("Giọng <b>1</b>.wav"); null')
+            nap = e.cho('!document.getElementById("runPolishBtn").disabled')
+            e.js('document.getElementById("runPolishBtn").click(); null')
+            nghe = e.cho('document.getElementById("polishFinalPlayer").duration > 1.5', 30)
+            e.js(tha + '("hai.wav"); null')
+            hai = e.cho('document.querySelectorAll("#polishBatchQueue .batch-item").length === 2')
+            e.js('document.getElementById("runBatchPolishBtn").click(); null')
+            zip_ = e.cho('document.getElementById("downloadBatchZipLink").getAttribute("href").includes("/media/outputs/")', 40)
+            chen = e.js('document.querySelectorAll("#polishBatchQueue b").length')
+            loi = e.js('document.getElementById("toast").textContent')
+        finally:
+            for tep in e.js("window.__ten") or []:
+                thu_muc, ten = urllib.parse.unquote(tep).split("/", 1)
+                (ROOT / "workspace_data" / thu_muc / Path(ten).name).unlink(missing_ok=True)
+    ok = san_sang and nap and nghe and hai and zip_ and chen == 0
+    return ok, f"nạp {nap}, nghe bản đã làm {nghe}, 2 file {hai}, zip {zip_}, chèn HTML {chen}, báo «{loi}»"
+
+
 def chay(base: str, http: Http, pid: str) -> Iterator[tuple[str, tuple[bool, str]]]:
     """Trả từng bước ngay khi xong: bước sau treo thì vẫn còn kết quả bước trước."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
@@ -263,3 +296,4 @@ def chay(base: str, http: Http, pid: str) -> Iterator[tuple[str, tuple[bool, str
             yield "edge-chia", chia(e)
             yield "edge-anh", anh(e)
             yield "edge-xuat", xuat(e, http)
+    yield "edge-lamdep", lam_dep(base)

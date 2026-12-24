@@ -5,7 +5,7 @@
 
 mo   : (title `feat…`) docs/BUOI_THU.md còn > 5 mục `- [ ]` → dừng ngay, trừ khi có --van-lam
        → cây sạch, không ở main → merge origin/main → kiem_tra.py phải DAT
-       → chạm phòng video (static/motion/, static/video.html, routes/motion*) thì smoke_studio.py --edge
+       → chạm trang web (static/, routes/motion*, routes/polish.py) thì smoke_studio.py --edge
          phải SMOKE_OK, không dòng BLOCKED → push → mở PR (hoặc lấy PR đang mở)
        → (--ke-hoach) ghi "PR: #N" vào file kế hoạch + dòng docs/plans/README.md (trạng thái giữ nguyên), commit, push
        → in số PR và ngữ cảnh phiên hiện tại (≥ NGUONG_CLEAR → nên /clear trước khi review/merge).
@@ -32,7 +32,7 @@ PY = sys.executable
 README = ROOT / "docs" / "plans" / "README.md"
 BUOI_THU = ROOT / "docs" / "BUOI_THU.md"
 TOI_DA_CHO_THU = 5
-CORE_FILES = {"dsp.py", "tests/test_loi_am_thanh.py"}
+CORE_FILES = {"dsp.py", "tests/test_dsp.py"}
 NGUONG_CLEAR = 100_000
 TAIL = 30
 
@@ -121,7 +121,7 @@ def la_feat(title: str) -> bool:
 
 
 def can_smoke(files: list[str]) -> bool:
-    return any(f == "static/video.html" or f.startswith(("static/motion/", "routes/motion")) for f in files)
+    return any(f.startswith(("static/", "routes/motion", "routes/polish.py")) for f in files)
 
 
 def smoke_dat(code: int, out: str) -> bool:

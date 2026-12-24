@@ -1,4 +1,4 @@
-"""Test chặn trang web lạ: Host/Origin lạ → 403, /media chỉ phát uploads + outputs, hồ sơ giọng không chèn được HTML.
+"""Test chặn trang web lạ: Host/Origin lạ → 403, /media chỉ phát uploads + outputs, tên file không chèn được HTML.
 
 Gọi thẳng app theo chuẩn ASGI (không cần mở cổng, không thêm thư viện).
 """
@@ -56,16 +56,16 @@ def test_chan_trang_la() -> None:
     json_ct, text_ct = ("Content-Type", "application/json"), ("Content-Type", "text/plain")
     chan = [
         ("doc file du lieu", "GET", "/media/profiles.json", [host, ("Origin", LA)]),
-        ("xin phep (preflight)", "OPTIONS", "/api/chat/config",
+        ("xin phep (preflight)", "OPTIONS", "/api/motion/voice-config",
          [host, ("Origin", LA), ("Access-Control-Request-Method", "POST")]),
-        ("gui lenh ngam", "POST", "/api/profiles/import", [host, ("Origin", LA), text_ct]),
-        ("Origin null", "POST", "/api/profiles/import", [host, ("Origin", "null"), json_ct]),
+        ("gui lenh ngam", "POST", "/api/open-pro-window", [host, ("Origin", LA), text_ct]),
+        ("Origin null", "POST", "/api/open-pro-window", [host, ("Origin", "null"), json_ct]),
         ("Origin https", "GET", "/api/health", [host, ("Origin", f"https://{APP_HOST}")]),
         ("Origin sai cong", "GET", "/api/health", [host, ("Origin", "http://127.0.0.1:3000")]),
         ("Origin khac ten", "GET", "/api/health", [host, ("Origin", "http://localhost:8765")]),
         ("lap Origin", "GET", "/api/health", [host, ("Origin", f"http://{APP_HOST}"), ("Origin", LA)]),
-        ("ten mien gia", "GET", "/api/profiles", [("Host", "trang-la.example:8765")]),
-        ("ten mien gia, Origin khop", "GET", "/api/profiles",
+        ("ten mien gia", "GET", "/api/abbreviations", [("Host", "trang-la.example:8765")]),
+        ("ten mien gia, Origin khop", "GET", "/api/abbreviations",
          [("Host", "trang-la.example:8765"), ("Origin", "http://trang-la.example:8765")]),
         ("ten mien nhai", "GET", "/", [("Host", "127.0.0.1.trang-la.example")]),
         ("ten mien nhai 2", "GET", "/", [("Host", "localhost.trang-la.example:8765")]),
@@ -74,11 +74,11 @@ def test_chan_trang_la() -> None:
         ("lap Host", "GET", "/", [host, ("Host", "trang-la.example")]),
     ]
     for name, method, path, headers in chan:
-        _kiem(name, 403, method, path, headers, b"{}")
+        _kiem(name, 403, method, path, headers, b'{"target": "la"}')
 
-    # 400 = đã qua cửa và tới code thật ("File JSON phải là danh sách"), không ghi gì.
-    _kiem("app tu goi", 400, "POST", "/api/profiles/import", [host, ("Origin", f"http://{APP_HOST}"), json_ct], b"{}")
-    _kiem("khong Origin (Node, script)", 400, "POST", "/api/profiles/import", [host, json_ct], b"{}")
+    # 400 = đã qua cửa và tới code thật (đích cửa sổ lạ), không mở gì.
+    _kiem("app tu goi", 400, "POST", "/api/open-pro-window", [host, ("Origin", f"http://{APP_HOST}"), json_ct], b'{"target": "la"}')
+    _kiem("khong Origin (Node, script)", 400, "POST", "/api/open-pro-window", [host, json_ct], b'{"target": "la"}')
     _kiem("localhost viet hoa", 200, "GET", "/", [("Host", "Localhost:8765")])
     _kiem("cong khac", 200, "GET", "/video.html", [("Host", "127.0.0.1:8799")])
     print(f"[OK] chan {len(chan)} kieu trang la, app tu goi van chay")
@@ -102,23 +102,21 @@ def test_media_chi_hai_thu_muc() -> None:
     print("[OK] /media chi phat uploads + outputs")
 
 
-def test_ho_so_khong_chen_html() -> None:
-    """Hồ sơ giọng có thể nhập từ file người khác gửi: mọi giá trị đưa vào innerHTML phải được lọc."""
+def test_khong_chen_html() -> None:
+    """Tên file do người khác gửi có thể chứa mã HTML: mọi giá trị đưa vào innerHTML ở trang làm đẹp giọng phải được lọc."""
     src = (ROOT / "static" / "app.js").read_text(encoding="utf-8")
-    khoi = re.findall(r"innerHTML\s*=\s*\n(.*?);\n", src, re.S)
-    gia_tri = [v for k in khoi for v in re.findall(r"\$\{([^}]*)\}", k) if re.search(r"\b(prof|d)\.", v)]
-    assert len(gia_tri) >= 6, f"khong tim thay the ho so trong app.js ({len(gia_tri)})"
-    loc = r'(escapeHtml|numText)\((prof|d)\.\w+( \|\| "[^"]*")?\)|prof\.gender === "female" \? "Nữ" : "Nam"'
-    ho = [v for v in gia_tri if not re.fullmatch(loc, v)]
-    assert not ho, f"gia tri ho so chua loc: {ho}"
-    assert re.search(r"function numText\(v\)\s*\{\s*return String\(Number\(v\) \|\| 0\);", src), "numText phai ep ve so"
-    print(f"[OK] {len(gia_tri)} gia tri ho so deu duoc loc")
+    khoi = [k for k in re.findall(r"innerHTML\s*=\s*(.*?);\n", src, re.S) if k != '""']
+    gia_tri = [v for k in khoi for v in re.findall(r"\$\{([^}]*)\}", k)]
+    assert len(khoi) == 2 and len(gia_tri) >= 7, (len(khoi), gia_tri)
+    ho = [v for v in gia_tri if not re.fullmatch(r"escapeHtml\(item\.\w+\)|idx \+ 1", v)]
+    assert not ho, f"gia tri chua loc: {ho}"
+    print(f"[OK] {len(gia_tri)} gia tri dua vao trang deu duoc loc")
 
 
 def main() -> None:
     test_chan_trang_la()
     test_media_chi_hai_thu_muc()
-    test_ho_so_khong_chen_html()
+    test_khong_chen_html()
     print("ALL TESTS PASSED")
 
 

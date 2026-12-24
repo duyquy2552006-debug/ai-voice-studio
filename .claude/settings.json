@@ -96,8 +96,7 @@
       "Read(workspace_data/chat_config.json)",
       "Edit(**/dsp.py)",
       "Write(**/dsp.py)",
-      "Edit(**/tests/test_loi_am_thanh.py)",
-      "Write(**/tests/test_loi_am_thanh.py)"
+      "Edit(**/tests/test_dsp.py)"
     ]
   },
   "hooks": {

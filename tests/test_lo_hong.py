@@ -1,4 +1,4 @@
-"""C15: 4 lỗ hổng soát 24/12 (cấu hình chat, dự án hỏng, máy chủ tắt, trần upload). Chỉ dùng thư mục tạm."""
+"""4 lỗ hổng soát 24/12 (file cấu hình, dự án hỏng, máy chủ tắt, trần upload). Chỉ dùng thư mục tạm."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from fastapi import HTTPException, Request  # noqa: E402
 
-from routes import chat, common, motion, motion_store, polish, video_input  # noqa: E402
+from routes import common, motion, motion_read, motion_store, polish, video_input  # noqa: E402
 from test_studio_e2e import _drive_coro, _find_js_runtime, _inline_threadpool, _make_synthetic_voice_wav  # noqa: E402
 
 
@@ -33,17 +33,21 @@ def _tam() -> Iterator[Path]:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def _luu(key: str) -> dict[str, bool]:
+    return motion_read.set_voice_config(motion_read.VoiceConfigRequest(gemini_paid_key=key))
+
+
 def test_cau_hinh_hong_giu_ban_cu() -> None:
     for bad in (b'{"gemini_api_key": "khoa-gia", ', b'["khoa-gia"]', b'\xff\xfekhoa-gia'):
         with _tam() as tmp:
             cfg = tmp / "cau_hinh.json"
             cfg.write_bytes(bad)
             with patch.object(common, "CHAT_CONFIG_FILE", cfg):
-                got = chat.set_chat_config(chat.ChatConfigRequest(model="m-moi"))
+                got = _luu("khoa-moi")
             backups = list(tmp.glob("cau_hinh.json.corrupt-*.json"))
             assert len(backups) == 1 and backups[0].read_bytes() == bad, backups
-            assert got["has_api_key"] is False and got["model"] == "m-moi", got
-            assert json.loads(cfg.read_text(encoding="utf-8"))["model"] == "m-moi"
+            assert got == {"has_paid_key": True, "has_my_voice": False}, got
+            assert json.loads(cfg.read_text(encoding="utf-8"))["gemini_paid_key"] == "khoa-moi"
             assert not list(tmp.glob("*.tmp"))
     print("[OK] cau hinh hong duoc giu lai nguyen tung byte")
 
@@ -52,7 +56,7 @@ def test_cau_hinh_ghi_dut_va_bi_khoa() -> None:
     with _tam() as tmp:
         cfg = tmp / "cau_hinh.json"
         with patch.object(common, "CHAT_CONFIG_FILE", cfg):
-            chat.set_chat_config(chat.ChatConfigRequest(gemini_api_key="khoa-gia"))
+            _luu("khoa-gia")
             truoc = cfg.read_bytes()
             that = Path.write_text
 
@@ -61,23 +65,23 @@ def test_cau_hinh_ghi_dut_va_bi_khoa() -> None:
                 raise OSError("dia day")
 
             with patch.object(Path, "write_text", dut):
-                _no_loi(OSError, lambda: common._save_chat_config({"gemini_api_key": ""}))
+                _no_loi(OSError, lambda: common._save_chat_config({"gemini_paid_key": ""}))
             assert cfg.read_bytes() == truoc and not list(tmp.glob("*.tmp"))
 
             def khoa(self: Path) -> bytes:
                 raise PermissionError("dang bi khoa")
 
             with patch.object(Path, "read_bytes", khoa), patch.object(common.time, "sleep", lambda _s: None):
-                assert common._load_chat_config()["gemini_api_key"] == "", "chi doc thi van chay bang mac dinh"
-                assert chat.get_chat_config()["has_api_key"] is False
+                assert common._load_chat_config()["gemini_paid_key"] == "", "chi doc thi van chay bang mac dinh"
+                assert motion_read.get_voice_config()["has_paid_key"] is False
                 _no_loi(PermissionError, lambda: common._load_chat_config(strict=True))
                 try:
-                    chat.set_chat_config(chat.ChatConfigRequest(model="m"))
+                    _luu("khoa-khac")
                     raise AssertionError("dang bi khoa ma van luu")
                 except HTTPException as exc:
                     assert exc.status_code == 503 and "Đợi vài giây" in exc.detail, exc.detail
             assert cfg.read_bytes() == truoc and not list(tmp.glob("*.corrupt-*"))
-            assert common._load_chat_config()["gemini_api_key"] == "khoa-gia"
+            assert common._load_chat_config()["gemini_paid_key"] == "khoa-gia"
     print("[OK] ghi dut / dang bi khoa khong mat key")
 
 

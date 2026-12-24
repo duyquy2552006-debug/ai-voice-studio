@@ -38,7 +38,7 @@ if [ ! -x "$VENV_PY" ]; then
   "$BASE_PY" -m venv "$VENV_DIR"
 fi
 
-if ! "$VENV_PY" -c "import fastapi, uvicorn, edge_tts, httpx" >/dev/null 2>&1; then
+if ! "$VENV_PY" -c "import fastapi, uvicorn, httpx" >/dev/null 2>&1; then
   echo "[AI Voice Studio] Dang cai dat cac thu vien..."
   "$VENV_PY" -m pip install --upgrade pip >/dev/null 2>&1 || true
   "$VENV_PY" -m pip install -r requirements.txt

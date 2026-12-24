@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 
-echo [AI Voice Studio] Dang dong goi Extension Khung Chat cho VS Code...
+echo [AI Voice Studio] Dang dong goi Extension cho VS Code...
 if exist ".venv\Scripts\python.exe" (
     ".venv\Scripts\python.exe" scripts\build_vsix.py
 ) else (

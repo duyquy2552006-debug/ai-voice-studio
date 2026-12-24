@@ -1,7 +1,7 @@
 # Kế hoạch & Lộ trình
 
 Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../../AGENTS.md), mục "File kế hoạch". Task nhỏ (1 file, rõ ràng) không cần file kế hoạch.
-**Người làm:** `Gemini` = lõi âm thanh (`dsp.py`, `tts_engine.py`, `vi_text.py`, test lõi), làm trong Antigravity. `Claude` = phần còn lại. Quy tắc phối hợp: mục "Phân công Claude ↔ Gemini" trong [AGENTS.md](../../AGENTS.md).
+**Người làm:** `Gemini` = lõi âm thanh (`dsp.py`, `tests/test_dsp.py`), làm trong Antigravity. `Claude` = phần còn lại. Quy tắc phối hợp: mục "Phân công Claude ↔ Gemini" trong [AGENTS.md](../../AGENTS.md).
 
 ## Đang có
 | Kế hoạch | Người làm | Trạng thái | Nhánh / PR |
@@ -38,7 +38,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | [2026-12-24-chore-cong-pr-tu-canh](2026-12-24-chore-cong-pr-tu-canh.md) | Claude | Xong | PR #33 |
 | [2026-12-24-fix-chia-canh-tron-cau](2026-12-24-fix-chia-canh-tron-cau.md) | Claude | Xong | PR #34 |
 | [2026-12-24-feat-doc-bang-giong-cua-toi](2026-12-24-feat-doc-bang-giong-cua-toi.md) | Claude | Xong | PR #37 |
-| [2026-12-24-refactor-mot-giong-doc](2026-12-24-refactor-mot-giong-doc.md) | Claude | Đang làm | mỗi bước 1 nhánh |
+| [2026-12-24-refactor-mot-giong-doc](2026-12-24-refactor-mot-giong-doc.md) | Claude | Xong | PR #40 |
 | [2026-12-24-chore-bot-gemini-soat-code](2026-12-24-chore-bot-gemini-soat-code.md) | Claude | Xong | PR #35 |
 
 ## Lộ trình (chưa làm)
@@ -46,13 +46,8 @@ Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhán
 
 | # | Ưu tiên | Người làm | Việc | Lý do / hiện trạng |
 |---|---|---|---|---|
-| C9 | P3 | – | (đóng khi gỡ edge-tts) Lỗi nhỏ còn lại sau PR #2 (`vi_text.py` + `test_vi_text`): `<heavy  breath>`/`<long  pause>` nhiều khoảng trắng mất nhịp nghỉ (dùng `[ 	]+` trong `_PAUSE_*_RE`), mong đợi `edge("Xin chào <long  pause> bạn") == "Xin chào... bạn"`; `<long pause>` trước `;`/`:` bị hạ thành nghỉ ngắn, mong đợi `edge("Ngắt <long pause>; tiếp") == "Ngắt... tiếp"`; tùy chọn: lọc thẻ có dấu phẩy `<whispering, excited>` mà vẫn giữ `a<b, c>d` | Review lượt 3 PR #2 |
-| C8 | P3 | – | (đóng khi gỡ edge-tts) Lọc thẻ `[...]` kiểu Gemini 3.1 và backchannel `\|…\|` của 3.8 trước edge-tts/F5 | Phát hiện khi làm C1; chưa có bằng chứng người dùng gặp |
-| G3 | P3 | Claude | Kiểm định QA (`dsp.inspect_audio_quality`) dạng checkbox tùy chọn trên UI | Lõi có sẵn (PR #4), mới dùng qua CLI `--qa`; tốn thêm 1 lượt ffmpeg |
-| C11 | P3 | – | (đóng khi gỡ edge-tts) `tts_engine.synthesize_with_dsp` gọi `dsp.apply_vocal_dsp` đồng bộ trong hàm async → chặn event loop mỗi lần đọc thử/tổng hợp. Mong đợi: bọc bằng `await asyncio.to_thread(dsp.apply_vocal_dsp, …)`, trả về giữ nguyên; test: kết quả `synthesize_with_dsp` không đổi với edge-tts giả lập | Phát hiện khi làm `fix/routes-loi-cu` (routes/ đã dùng `run_in_threadpool`) |
-| C6b | P2 | Claude | `static/app.js` (~1.7k dòng) → ES module theo tab, không bundler; kiểm webview VSIX tải được module | Giảm ngữ cảnh mỗi task, giữ zero-bloat (như C6a, PR tách `routes/`) |
-| C12 | P3 | Claude | 5 lỗi nhỏ còn lại sau review PR #12: `polish-batch` với id `""`/`..` → 500 thay vì 404 (dùng `is_file()`); kiểm lại file trong vòng lặp batch (cleanup chạy giữa chừng); `_as_bool` chưa nhận `khong`/`tat`/`co`/`bat`; `test_polish_batch_loi_khong_de_rac`/`test_chat_bao_loi_gemini` ghi vào `workspace_data` thật; lost-update khi 2 request cùng đọc-sửa-ghi profiles | Không ảnh hưởng chất lượng giọng, chỉ độ bền ở ca hiếm |
+| G3 | P3 | Claude | Kiểm định QA (`dsp.inspect_audio_quality`) dạng checkbox tùy chọn trên UI | Lõi có sẵn (PR #4), chưa nơi nào gọi; tốn thêm 1 lượt ffmpeg |
+| C12 | P3 | Claude | 3 lỗi nhỏ còn lại sau review PR #12: `polish-batch` với id `""`/`..` → 500 thay vì 404 (dùng `is_file()`); kiểm lại file trong vòng lặp batch (dọn file tạm chạy giữa chừng); `test_polish_batch_loi_khong_de_rac` ghi vào `workspace_data` thật | Chỉ độ bền ở ca hiếm |
 | C14 | P2 | Gemini | `dsp.py` đọc chữ FFmpeg/FFprobe theo bảng mã máy: `_run_subprocess`, dòng `text=True` ở dò khả năng và pass 1 loudnorm. Mong đợi: thêm `encoding="utf-8", errors="replace"`. Test: file m4a có `title=Lời đường ờ ở đời Ấ` dài 2 giây → `probe_audio_info(...)["duration_sec"] == 2.0`; file không phải âm thanh, tên có dấu → `RuntimeError`, không phải `AttributeError` | Tái hiện 24/12 trên máy cp1258: độ dài ra 0.0 |
-| C16 | P2 | – | (đóng khi gỡ edge-tts) `tts_engine.py`, `_synthesize_edge_chunks`: edge-tts của Microsoft hay hỏng ngẫu nhiên (`NoAudioReceived`), hỏng 1 đoạn là bỏ cả bài. Mong đợi: mỗi đoạn tự thử lại tối đa 4 lần, nghỉ tăng dần, mỗi lần tạo `Communicate` mới. Test: đoạn hỏng 2 lần rồi được → vẫn ra tiếng, đúng thứ tự; hỏng hết → `RuntimeError` tiếng Việt như cũ; đoạn đã được thì không đọc lại | Làm thử video 24/12: 17 lần hỏng khi đọc 13 câu, gọi lại thì được |
 
 Đã xong ngoài kế hoạch: C3 phía engine và C5 (model `gemini-3.8-flash-lite-tts`) trong PR #3.

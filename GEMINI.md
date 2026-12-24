@@ -1,8 +1,8 @@
 # GEMINI.md — Quy tắc làm việc cho Gemini / Antigravity
 
 ## 1. Phạm vi tuyệt đối — CHỈ làm lõi âm thanh
-- **Chỉ được sửa/bổ sung:** `dsp.py`, `tests/test_loi_am_thanh.py` (mọi test lõi; không sửa `tests/test_studio_e2e.py`), và file kế hoạch thuộc lõi âm thanh trong `docs/plans/` (khi đã được người dùng duyệt).
-- **Tuyệt đối KHÔNG sửa, tạo hoặc đụng tới:** `tts_engine.py`, `vi_text.py` (Claude sửa từ 24/12/2026), `server.py`, `routes/`, `static/`, `vscode-voice-studio/`, `colab_gen.py`, `requirements.txt` (giữ Zero-Bloat), `.claude/`, `.githooks/`, hay bất kỳ thành phần nào ngoài lõi âm thanh.
+- **Chỉ được sửa/bổ sung:** `dsp.py`, `tests/test_dsp.py` (mọi test lõi; không sửa test khác), và file kế hoạch thuộc lõi âm thanh trong `docs/plans/` (khi đã được người dùng duyệt).
+- **Tuyệt đối KHÔNG sửa, tạo hoặc đụng tới:** `tts_engine.py`, `vi_text.py`, `tests/test_loi_am_thanh.py` (Claude sửa từ 24/12/2026), `server.py`, `routes/`, `static/`, `vscode-voice-studio/`, `requirements.txt` (giữ Zero-Bloat), `.claude/`, `.githooks/`, hay bất kỳ thành phần nào ngoài lõi âm thanh.
 - Nếu yêu cầu vượt ngoài lõi âm thanh → **dừng lại**, báo rõ giới hạn phạm vi để người dùng hoặc Claude xử lý, tuyệt đối không tự ý làm.
 - **Phối hợp với Claude** (chi tiết: mục "Phân công Claude ↔ Gemini" trong `AGENTS.md`):
   - **Chỉ làm âm thanh:** sửa code + test lõi, commit/push code đó, ghi file kế hoạch của chính task lõi. **Không** sửa `docs/plans/README.md`/lộ trình, không merge `main` vào nhánh, không giải xung đột tài liệu, không merge PR. Những việc đó Claude làm. Gặp xung đột ngoài file lõi → dừng, báo người dùng chuyển Claude.
@@ -16,7 +16,7 @@
 - **Đầu phiên:** chạy `.venv\Scripts\python.exe scripts\session_brief.py` để nắm nhánh hiện tại, kế hoạch đang làm và Nhật ký mới nhất.
 - **`AGENTS.md` là nguồn quy tắc duy nhất** (file này không chép lại): mục "Ranh giới bất biến", "Kiểm chứng", "Tiết kiệm token", "Quy trình" (nhánh, commit, Deny rule, Definition of Done).
 - **Tối thiểu phải nhớ:** không `push --force`/`-f`, `reset --hard`, `git clean`; không chạy bất kỳ lệnh shell nào nhắc tới `workspace_data/chat_config.json`; không đọc/in API key.
-- **Đọc ngữ cảnh kế hoạch:** đối chiếu `docs/plans/README.md`, `docs/plans/_MAU.md`, các kế hoạch đang `Đang làm`, và `docs/SAN_XUAT_GIONG.md` trước khi lập kế hoạch hay sửa code.
+- **Đọc ngữ cảnh kế hoạch:** đối chiếu `docs/plans/README.md`, `docs/plans/_MAU.md` và các kế hoạch đang `Đang làm` trước khi lập kế hoạch hay sửa code.
 
 ## 3. Chuẩn lập kế hoạch & kiểm chứng
 - **Kế hoạch mới:** theo mẫu `docs/plans/_MAU.md`, quy tắc độ dài/số vòng rà như AGENTS.md mục "Tiết kiệm token".

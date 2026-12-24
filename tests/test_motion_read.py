@@ -29,7 +29,7 @@ from fastapi import HTTPException  # noqa: E402
 
 import dsp  # noqa: E402
 import scan_secrets  # noqa: E402
-from routes import abbr_store, chat, common, motion_read, motion_store, motion_voice  # noqa: E402
+from routes import abbr_store, common, motion_read, motion_store, motion_voice  # noqa: E402
 
 # Ghép lúc chạy để bộ quét key không báo chính file này.
 MA = "voice_" + "gia1234567" + "-khong_that"
@@ -89,6 +89,11 @@ def _sandbox() -> Any:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def _key_cu(key: str) -> None:
+    """Máy đã dùng khung chat trước đây vẫn còn key miễn phí trong file: phải giữ nguyên, không được mượn."""
+    common._save_chat_config({**common._load_chat_config(), "gemini_api_key": key})
+
+
 def _cai(key: str | None = KEY, voice: str | None = MA) -> dict[str, bool]:
     return motion_read.set_voice_config(motion_read.VoiceConfigRequest(gemini_paid_key=key, my_voice_id=voice))
 
@@ -112,16 +117,16 @@ def _files(tmp: Path) -> list[str]:
 def test_cau_hinh() -> None:
     with _sandbox():
         assert motion_read.get_voice_config() == {"has_paid_key": False, "has_my_voice": False}
-        chat.set_chat_config(chat.ChatConfigRequest(gemini_api_key=KEY_CHAT))
+        _key_cu(KEY_CHAT)
         assert _cai() == {"has_paid_key": True, "has_my_voice": True}
-        got = str(motion_read.get_voice_config()) + str(chat.get_chat_config())
+        got = str(motion_read.get_voice_config())
         assert KEY not in got and MA not in got and KEY[-4:] not in got and MA[-6:] not in got, got
 
         cfg = common._load_chat_config()
         assert (cfg["gemini_api_key"], cfg["gemini_paid_key"], cfg["my_voice_id"]) == (KEY_CHAT, KEY, MA)
-        chat.set_chat_config(chat.ChatConfigRequest(gemini_api_key=KEY_CHAT + "moi", model="m"))
+        _key_cu(KEY_CHAT + "moi")
         cfg = common._load_chat_config()
-        assert (cfg["gemini_paid_key"], cfg["my_voice_id"]) == (KEY, MA), "luu o ⚙️ khong duoc xoa giong"
+        assert (cfg["gemini_paid_key"], cfg["my_voice_id"]) == (KEY, MA), "ghi key cu khong duoc xoa giong"
 
         assert _cai(None, None) == {"has_paid_key": True, "has_my_voice": True}, "null = giu nguyen"
         for key, voice in ((None, "Charon"), (None, "voice_"), (None, MA + " x"), ("moi", "sai_dang"), ("a b", None),
@@ -147,9 +152,9 @@ def test_cau_hinh() -> None:
 
 def test_chan_truoc_khi_goi() -> None:
     with _sandbox() as (google, pid, tmp):
-        chat.set_chat_config(chat.ChatConfigRequest(gemini_api_key=KEY_CHAT))
+        _key_cu(KEY_CHAT)
         mot = [["Xin chào"]]
-        assert _loi(lambda: _doc(pid, mot)).status_code == 400, "co key ⚙️ cung khong duoc muon"
+        assert _loi(lambda: _doc(pid, mot)).status_code == 400, "co key mien phi cu cung khong duoc muon"
         _cai(KEY, "")
         assert "mã giọng" in _loi(lambda: _doc(pid, mot)).detail
         common._save_chat_config({**common._load_chat_config(), "my_voice_id": "Charon"})  # sửa tay file
@@ -180,7 +185,7 @@ def test_chan_truoc_khi_goi() -> None:
 
 def test_doc_that() -> None:
     with _sandbox() as (google, pid, tmp):
-        chat.set_chat_config(chat.ChatConfigRequest(gemini_api_key=KEY_CHAT))
+        _key_cu(KEY_CHAT)
         _cai()
         abbr_store._save_abbreviations({"GPU": "gi pi iu"})
         tho = [["  Mua GPU\r\nhết   2 triệu  ", "", "Rẻ\n\nthật."], [], [" \r\n"], ["Cảnh hai <short pause> đây"]]

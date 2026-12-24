@@ -25,8 +25,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 import server
-import tts_engine
-from routes import chat, common, guard, motion, motion_read, motion_store, polish, synthesize, system, video_input, voice_dna
+from routes import common, guard, motion, motion_read, motion_store, polish, system, video_input
 
 
 def _drive_coro(coro: Any) -> Any:
@@ -47,7 +46,7 @@ def _inline_threadpool() -> Any:
     async def _inline(fn: Any, *args: Any, **kwargs: Any) -> Any:
         return fn(*args, **kwargs)
 
-    with patch.object(polish, "run_in_threadpool", _inline), patch.object(chat, "run_in_threadpool", _inline), \
+    with patch.object(polish, "run_in_threadpool", _inline), \
             patch.object(video_input, "run_in_threadpool", _inline):
         yield
 
@@ -96,7 +95,6 @@ def test_server_routes_e2e() -> None:
     tmp_dir = Path(tempfile.mkdtemp(prefix="avs_test_api_"))
     created_uploads: list[str] = []
     created_outputs: list[str] = []
-    chat_cfg_existed = common.CHAT_CONFIG_FILE.exists()
 
     try:
         wav1 = _make_synthetic_voice_wav(tmp_dir / "s1.wav", duration_sec=2.0, f0_hz=132.0)
@@ -107,21 +105,11 @@ def test_server_routes_e2e() -> None:
         assert h["ffmpeg"] is True
         assert h["rubberband"] is True
 
-        profs = system.list_profiles()
-        assert len(profs["profiles"]) >= 3
-
-        cfg = chat.get_chat_config()
-        assert cfg["model"] == "gemini-4-hydrogen"
-        assert cfg["tts_model"] == "gemini-3.8-flash-tts"
-
         up1 = _drive_coro(polish.upload_audio(_MockRequest(wav1, {"x-filename": "sample_one.wav"})))
         up2 = _drive_coro(polish.upload_audio(_MockRequest(wav2, {"x-filename": "sample_two.wav"})))
         fid1 = up1["file_id"]
         fid2 = up2["file_id"]
         created_uploads.extend([fid1, fid2])
-
-        ana = polish.analyze_sample(polish.AnalyzeSampleRequest(file_id=fid1))
-        assert ana["inferred_gender"] == "male"
 
         pol = polish.polish_audio(
             polish.PolishRequest(
@@ -151,84 +139,12 @@ def test_server_routes_e2e() -> None:
             assert len(names) == 2
             assert all(n.endswith(".wav") for n in names)
 
-        master = polish.master_samples(
-            polish.MasterSamplesRequest(
-                items=[polish.MasterItem(file_id=fid1, start_sec=0.0, end_sec=1.6)],
-                voice_name="Test_Voice",
-                script="Xin chào <short pause> Đây Là Kịch Bản Thử Nghiệm Tiếng Việt.",
-                ref_text="Xin chào các bạn.",
-            )
-        )
-        master_wav_name = Path(master["master_wav_url"]).name
-        colab_name = Path(master["colab_url"]).name
-        created_outputs.extend([master_wav_name, colab_name])
-        assert (common.OUTPUTS_DIR / master_wav_name).exists()
-        nb_json = json.loads((common.OUTPUTS_DIR / colab_name).read_text(encoding="utf-8"))
-        assert nb_json["nbformat"] == 4
-        cell3_src = "".join(nb_json["cells"][3]["source"])
-        assert "split_vi_vivoice" in cell3_src
-        assert ".lower()" in cell3_src
-
-        dna_msg = '```json\n{"voiceName": "Giọng Test", "gender": "male", "age": 34, "ref_text": "Alo 1 2 3", "dsp": {"formant_semitones": -0.8, "target_lufs": -14}}\n```'
-        dna_res = _drive_coro(chat.chat_message(chat.ChatMessageRequest(message=dna_msg, state={})))
-        assert dna_res["action"]["type"] == "apply_dna"
-        assert dna_res["action"]["data"]["dsp"]["target_lufs"] == -14.0
-
-        tune_res = _drive_coro(
-            chat.chat_message(
-                chat.ChatMessageRequest(
-                    message="trầm hơn, chuẩn youtube",
-                    state={"dsp": {"formant_semitones": 0.0, "pitch_semitones": 0.0, "bass_db": 1.0, "presence_db": 1.0, "speed": 1.0}},
-                )
-            )
-        )
-        assert tune_res["action"]["type"] == "update_state"
-        assert tune_res["action"]["data"]["dsp"]["target_lufs"] == -14.0
-        assert tune_res["action"]["data"]["dsp"]["formant_semitones"] < 0.0
     finally:
         for fid in created_uploads:
             (common.UPLOADS_DIR / fid).unlink(missing_ok=True)
         for fname in created_outputs:
             (common.OUTPUTS_DIR / fname).unlink(missing_ok=True)
-        if not chat_cfg_existed and common.CHAT_CONFIG_FILE.exists():
-            common.CHAT_CONFIG_FILE.unlink(missing_ok=True)
         shutil.rmtree(tmp_dir, ignore_errors=True)
-
-
-def test_server_synthesize_payload() -> None:
-    fake_res = {
-        "filename": "voice_fake.wav",
-        "output_path": "unused",
-        "duration_sec": 1.5,
-        "elapsed_sec": 0.42,
-        "base_voice": "Kore",
-        "tts_model": "gemini-3.8-flash-tts",
-        "dsp_mode": "rubberband",
-        "loudnorm_mode": "two-pass",
-        "target_lufs": -16.0,
-        "chunks_count": 1,
-        "engine": "gemini",
-        "normalized_text": "Giảm hai mươi phần trăm <short pause> nhé.",
-        "warnings": ["Style prompt quá dài, đã cắt."],
-    }
-
-    async def fake_synth(**kwargs: Any) -> dict[str, Any]:
-        return dict(fake_res)
-
-    with patch.object(tts_engine, "synthesize_with_dsp", fake_synth):
-        out = _drive_coro(synthesize.synthesize(synthesize.SynthesizeRequest(text="Giảm 20% nhé.", engine="gemini")))
-    assert out["audio_url"] == "/media/outputs/voice_fake.wav"
-    for key in ("elapsed_sec", "tts_model", "normalized_text", "warnings", "engine", "chunks_count"):
-        assert out[key] == fake_res[key], key
-
-    # Missing optional keys from an older engine must not break the response.
-    minimal = {"filename": "v.wav", "duration_sec": 1.0, "base_voice": "vi-VN-NamMinhNeural"}
-    payload = common._synth_payload(minimal, "edge")
-    assert payload["warnings"] == [] and payload["normalized_text"] == "" and payload["engine"] == "edge"
-
-    assert voice_dna._normalize_voice_dna({"dsp": {"deess": True}})["dsp"]["deess"] is True
-    defaults = voice_dna._normalize_voice_dna({})["dsp"]
-    assert defaults["deess"] is False and defaults["low_cut"] is True and defaults["normalize_lufs"] is True
 
 
 def _find_js_runtime() -> str | None:
@@ -258,6 +174,14 @@ def test_frontend_and_vsix_integrity() -> None:
     for name in ("chay_voice_studio.bat", "chay_voice_studio.sh"):
         assert "8765/video.html" in (ROOT_DIR / name).read_text(encoding="utf-8"), f"{name} phai mo phong video"
 
+    # Nút ở thanh bên VS Code gọi lệnh nào thì lệnh đó phải có trong extension.js.
+    pkg_text = (ROOT_DIR / "vscode-voice-studio" / "package.json").read_text(encoding="utf-8")
+    ext_js = (ROOT_DIR / "vscode-voice-studio" / "extension.js").read_text(encoding="utf-8")
+    lenh = set(re.findall(r"(?:command:|\"command\": \")(aiVoiceStudio\.\w+)", pkg_text))
+    assert len(lenh) >= 3 and all(f'registerCommand("{c}"' in ext_js for c in lenh), lenh
+    for view in re.findall(r'"id": "(aiVoiceStudio\.\w+)"', pkg_text):
+        assert f'registerTreeDataProvider("{view}"' in ext_js, view
+
     vsix_path = ROOT_DIR / "ai-voice-studio-vscode.vsix"
     assert vsix_path.exists()
     with zipfile.ZipFile(vsix_path, "r") as zf:
@@ -274,7 +198,6 @@ def test_frontend_and_vsix_integrity() -> None:
         try:
             out_file = tmp_dir / "v8_result.txt"
             js_files = [
-                str(ROOT_DIR / "static" / "presets.js"),
                 str(ROOT_DIR / "static" / "app.js"),
                 str(ROOT_DIR / "vscode-voice-studio" / "extension.js"),
             ]
@@ -282,11 +205,6 @@ def test_frontend_and_vsix_integrity() -> None:
                 "const fs=require('fs'),vm=require('vm');"
                 f"const files={json.dumps(js_files)};"
                 "for(const f of files){new vm.Script(fs.readFileSync(f,'utf8'),{filename:f});}"
-                # presets.js is a pure IIFE(window): run it and check the abbreviation-dictionary helpers' behaviour.
-                "const ctx={window:{}};vm.runInNewContext(fs.readFileSync(files[0],'utf8'),ctx);"
-                "const P=ctx.window.VoiceStudioPresets,r=P.parseAbbrText('__proto__ = x\\nGPU = gi pi iu\\nsai dòng\\n# ghi chú\\nA=b=c');"
-                "if(JSON.stringify(r)!=='{\"map\":{\"__proto__\":\"x\",\"GPU\":\"gi pi iu\",\"A\":\"b=c\"},\"errors\":[3]}')throw new Error('parseAbbrText '+JSON.stringify(r));"
-                "if(JSON.stringify(P.parseAbbrText(P.formatAbbrText(r.map)).map)!==JSON.stringify(r.map))throw new Error('formatAbbrText');"
                 f"fs.writeFileSync({json.dumps(str(out_file))},'V8_SYNTAX_OK');"
             )
             env = {**os.environ, "ELECTRON_RUN_AS_NODE": "1"}
@@ -299,15 +217,9 @@ def test_frontend_and_vsix_integrity() -> None:
 
 
 EXPECTED_ROUTES = {
-    ("GET", "/api/health"), ("POST", "/api/cleanup"), ("POST", "/api/auto-dsp"),
-    ("GET", "/api/profiles"), ("POST", "/api/profiles"), ("DELETE", "/api/profiles/{profile_id}"),
-    ("POST", "/api/profiles/import"), ("POST", "/api/open-pro-window"),
+    ("GET", "/api/health"), ("POST", "/api/cleanup"), ("POST", "/api/open-pro-window"),
     ("GET", "/api/abbreviations"), ("PUT", "/api/abbreviations"),
-    ("POST", "/api/synthesize"), ("POST", "/api/gemini/design-voice"),
-    ("POST", "/api/upload"), ("POST", "/api/analyze-sample"), ("POST", "/api/promote-output"),
-    ("POST", "/api/polish"), ("POST", "/api/polish-batch"), ("POST", "/api/master-samples"),
-    ("POST", "/api/export-colab"),
-    ("GET", "/api/chat/config"), ("POST", "/api/chat/config"), ("POST", "/api/chat/message"),
+    ("POST", "/api/upload"), ("POST", "/api/polish"), ("POST", "/api/polish-batch"),
     ("GET", "/api/motion/voice-config"), ("POST", "/api/motion/voice-config"),
     ("POST", "/api/motion/projects/{project_id}/read"),
     ("GET", "/api/motion/projects"), ("POST", "/api/motion/projects"),
@@ -336,7 +248,7 @@ def test_server_structure() -> None:
         for c in t.get_children():
             yield from scopes(c)
 
-    for mod in (server, common, guard, voice_dna, chat, motion, motion_read, motion_store, polish, synthesize, system, video_input):
+    for mod in (server, common, guard, motion, motion_read, motion_store, polish, system, video_input):
         table = symtable.symtable(Path(mod.__file__).read_text(encoding="utf-8"), mod.__file__, "exec")
         missing = sorted({
             s.get_name() for t in scopes(table) for s in t.get_symbols()
@@ -346,10 +258,22 @@ def test_server_structure() -> None:
         assert not missing, f"{mod.__name__}: tên chưa định nghĩa {missing}"
 
 
+def test_mot_nguon_doc() -> None:
+    """Chỉ còn 1 nguồn đọc: không file nào được gọi lại edge-tts, và app mở được khi máy không có gói đó."""
+    con = [p.relative_to(ROOT_DIR).as_posix() for mau in ("*.py", "routes/*.py", "scripts/*.py", "static/*.js", "static/*.html", "static/motion/*.js",
+                                                          "vscode-voice-studio/*.js*", "requirements.txt", "chay_*")
+           for p in ROOT_DIR.glob(mau) if p.name != "dsp.py" and re.search(r"edge[-_]tts", p.read_text(encoding="utf-8", errors="replace"), re.I)]
+    assert not con, f"con nhac edge-tts: {con}"
+    code = "import sys; sys.modules['edge_tts'] = None; import server"
+    proc = subprocess.run([sys.executable, "-c", code], cwd=ROOT_DIR, capture_output=True, text=True, timeout=60, check=False)
+    assert proc.returncode == 0, proc.stderr[-400:]
+    print("[OK] mot nguon doc, khong can edge-tts")
+
+
 def main() -> None:
+    test_mot_nguon_doc()
     test_server_structure()
     test_server_routes_e2e()
-    test_server_synthesize_payload()
     test_frontend_and_vsix_integrity()
     print("ALL TESTS PASSED")
 

@@ -1,9 +1,8 @@
 """/verify trong 1 lệnh: chạy server thật ở port 8799, gọi các luồng chính qua HTTP, dừng và dọn sạch.
 
 Chỉ dùng thư viện chuẩn. KHÔNG BAO GIỜ dùng port 8765 (instance người dùng đang chạy).
-  python scripts/smoke_studio.py          # health, UI, profiles, upload→polish→tải, video→wav, 404
-  python scripts/smoke_studio.py --tts    # thêm edge-tts (cần mạng) và Gemini (cần key) → thiếu thì BLOCKED
-  python scripts/smoke_studio.py --edge   # thêm mở video.html bằng Edge chạy ẩn: xem hình, thu giọng bằng micro giả (thiếu Edge → BLOCKED)
+  python scripts/smoke_studio.py          # health, trang, làm đẹp giọng, video→wav, từ điển, dự án, chặn trang lạ
+  python scripts/smoke_studio.py --edge   # thêm mở 2 trang bằng Edge chạy ẩn: xem hình, thu giọng bằng micro giả, làm đẹp giọng (thiếu Edge → BLOCKED)
   python scripts/smoke_studio.py --keep   # chạy xong để server sống cho người dùng xem UI, in PID để dừng
 Mã thoát: 0 = SMOKE_OK, 1 = SMOKE_FAIL. Luôn in bảng kết quả, kể cả khi một luồng ném exception.
 """
@@ -33,7 +32,6 @@ UPLOADS = ROOT / "workspace_data" / "uploads"
 OUTPUTS = ROOT / "workspace_data" / "outputs"
 MOTION = ROOT / "workspace_data" / "motion"
 LOG_TAIL = 30
-EDGE_HOST = ("speech.platform.bing.com", 443)  # máy chủ edge-tts
 ABBR_KEY, ABBR_READ = "KOLSMOKE", "cây ô eo xờ mốc"  # khóa riêng của smoke, không đè từ điển người dùng
 
 sys.path.insert(0, str(ROOT / "tests"))
@@ -60,14 +58,6 @@ def _http(method: str, path: str, body: Any = None, headers: dict[str, str] | No
         return exc.code, exc.read()
 
 
-def _reachable(host: tuple[str, int], timeout: float = 3) -> bool:
-    try:
-        with socket.create_connection(host, timeout=timeout):
-            return True
-    except OSError:
-        return False
-
-
 def _port_busy() -> bool:
     with socket.socket() as s:
         s.settimeout(0.5)
@@ -80,7 +70,6 @@ def main() -> int:
     except Exception:
         pass
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tts", action="store_true", help="thử thêm edge-tts và Gemini TTS")
     ap.add_argument("--edge", action="store_true", help="mở trang video bằng Edge chạy ẩn")
     ap.add_argument("--keep", action="store_true", help="giữ server chạy sau khi kiểm tra")
     ap.add_argument("--toi-da", type=float, default=600, help="quá số giây này thì tự dừng, vẫn dọn sạch và báo SMOKE_FAIL")
@@ -133,11 +122,6 @@ def main() -> int:
     def f_ui() -> tuple[bool, str]:
         code, raw = _http("GET", "/")
         return code == 200 and b"<html" in raw.lower(), f"GET / → {code}"
-
-    def f_profiles() -> tuple[bool, str]:
-        code, raw = _http("GET", "/api/profiles")
-        n = len(json.loads(raw).get("profiles", [])) if code == 200 else 0
-        return code == 200 and n >= 1, f"{n} hồ sơ"
 
     def f_polish() -> tuple[bool, str]:
         with tempfile.TemporaryDirectory() as td:
@@ -222,7 +206,7 @@ def main() -> int:
         cases = [
             ("GET", "/api/health", {"Host": me, "Origin": BASE}, 200),
             ("GET", "/api/health", {"Host": me, "Origin": "https://trang-la.example"}, 403),
-            ("POST", "/api/profiles/import", {"Host": me, "Origin": "https://trang-la.example"}, 403),
+            ("POST", "/api/cleanup", {"Host": me, "Origin": "https://trang-la.example"}, 403),
             ("GET", "/api/health", {"Host": f"trang-la.example:{PORT}"}, 403),
             ("GET", "/media/profiles.json", {"Host": me}, 404),
             ("GET", "/media/outputs/..%2Fprofiles.json", {"Host": me}, 404),
@@ -257,32 +241,6 @@ def main() -> int:
         ok = code == 200 and json.loads(raw)["abbreviations"].get(ABBR_KEY) == ABBR_READ
         return ok, f"PUT → {code}, {len(abbr_orig[0])} mục của người dùng giữ nguyên"
 
-    def f_tts(engine: str) -> Callable[[], tuple[bool, str]]:
-        def flow() -> tuple[bool, str]:
-            # BLOCKED chỉ khi thiếu điều kiện bên ngoài, xác định TRƯỚC khi gọi API.
-            # Mọi lỗi sau đó (kể cả 503 do DSP/ffmpeg/Gemini) là FAIL thật.
-            if engine == "edge" and not _reachable(EDGE_HOST):
-                raise Blocked(f"không kết nối được {EDGE_HOST[0]} (mất mạng?)")
-            if engine == "gemini" and not health.get("gemini_api_configured"):
-                raise Blocked("chưa có key trong ⚙️")
-            code, raw = _http("POST", "/api/synthesize",
-                              {"text": f"Xin chào {ABBR_KEY}, đây là bài kiểm tra.", "engine": engine})
-            if code != 200:
-                return False, f"{code} {raw.decode('utf-8', 'replace')[:160]}"
-            body = json.loads(raw)
-            outputs.append(body["filename"])
-            # _synth_payload luôn có đủ khóa (giá trị mặc định) → kiểm giá trị thật từ engine.
-            bad = [k for k, ok in (
-                ("elapsed_sec", isinstance(body.get("elapsed_sec"), (int, float))),
-                ("normalized_text", bool(body.get("normalized_text"))),
-                ("warnings", isinstance(body.get("warnings"), list)),
-                ("abbreviations", not abbr_orig or ABBR_READ in body.get("normalized_text", "")),
-            ) if not ok]
-            if bad:
-                return False, f"200 nhưng sai/thiếu giá trị {bad}"
-            return True, f"200 xử lý {body['elapsed_sec']}s"
-        return flow
-
     hen_gio = threading.Timer(args.toi_da, _thread.interrupt_main)
     hen_gio.daemon = True
     hen_gio.start()
@@ -290,7 +248,6 @@ def main() -> int:
         run("health", f_health)
         if health:
             run("ui", f_ui)
-            run("profiles", f_profiles)
             run("polish", f_polish)
             run("video", f_video)
             run("loi-404", f_404)
@@ -299,9 +256,6 @@ def main() -> int:
             run("chan-la", f_chan_la)
             if args.edge:
                 f_edge()
-            if args.tts:
-                run("tts-edge", f_tts("edge"))
-                run("tts-gemini", f_tts("gemini"))
     except KeyboardInterrupt:  # hết giờ hoặc Ctrl+C: vẫn xuống finally để dọn
         results.append(("dung-som", "FAIL", f"quá {args.toi_da:g} giây hoặc bị bấm dừng"))
     finally:
