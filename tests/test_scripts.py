@@ -91,13 +91,15 @@ def _muc(n: int) -> str:
 
 
 def _chay_mo(title: str, *them: str, muc: int = 0, files: str = "docs/a.md",
-             smoke: tuple[int, str] = (0, "PASS    edge        ok\nSMOKE_OK")) -> tuple[int, str, list[str]]:
+             smoke: tuple[int, str] = (0, "PASS    edge        ok\nSMOKE_OK"), muc_main: int | None = None) -> tuple[int, str, list[str]]:
     """Chạy `pr.py mo` thật, chỉ giả lệnh ngoài (`_run`). Trả (mã thoát, chữ in ra, các lệnh đã gọi)."""
     goi: list[str] = []
 
     def gia(args, timeout=None, chi_stdout=False):
         lenh = " ".join(["python" if x == pr.PY else x for x in args])
         goi.append(lenh)
+        if lenh.startswith("git merge ") and muc_main is not None:   # main vừa đổi danh sách chờ thử
+            f.write_bytes(_muc(muc_main).encode("utf-8"))
         if lenh == "git branch --show-current":
             return 0, "feat/thu"
         if "diff --name-only" in lenh:
@@ -141,6 +143,8 @@ def test_cong_buoi_thu() -> None:
         code, out, goi = _chay_mo(title, *them, muc=muc)
         assert code == 0 and "PR_MO: #7" in out and _da_push(goi), (title, muc, out)
         assert ("bạn đồng ý" in out) == bool(them), out
+    code, out, goi = _chay_mo("feat: a", muc=5, muc_main=6)
+    assert code == 1 and "Muc 6" in out and not _da_push(goi) and not any("kiem_tra" in c for c in goi), (out, goi)
     for title in ("feat: a", "fix: a"):
         code, out, goi = _chay_mo(title, "--van-lam", "  ", muc=6)
         assert code == 1 and "--van-lam" in out and goi == [], (out, goi)

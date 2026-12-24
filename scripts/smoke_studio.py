@@ -10,6 +10,7 @@ Mã thoát: 0 = SMOKE_OK, 1 = SMOKE_FAIL. Luôn in bảng kết quả, kể cả
 
 from __future__ import annotations
 
+import _thread
 import argparse
 import http.client
 import json
@@ -18,6 +19,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -81,6 +83,7 @@ def main() -> int:
     ap.add_argument("--tts", action="store_true", help="thử thêm edge-tts và Gemini TTS")
     ap.add_argument("--edge", action="store_true", help="mở trang video bằng Edge chạy ẩn")
     ap.add_argument("--keep", action="store_true", help="giữ server chạy sau khi kiểm tra")
+    ap.add_argument("--toi-da", type=float, default=600, help="quá số giây này thì tự dừng, vẫn dọn sạch và báo SMOKE_FAIL")
     args = ap.parse_args()
 
     if _port_busy():
@@ -280,6 +283,9 @@ def main() -> int:
             return True, f"200 xử lý {body['elapsed_sec']}s"
         return flow
 
+    hen_gio = threading.Timer(args.toi_da, _thread.interrupt_main)
+    hen_gio.daemon = True
+    hen_gio.start()
     try:
         run("health", f_health)
         if health:
@@ -296,7 +302,10 @@ def main() -> int:
             if args.tts:
                 run("tts-edge", f_tts("edge"))
                 run("tts-gemini", f_tts("gemini"))
+    except KeyboardInterrupt:  # hết giờ hoặc Ctrl+C: vẫn xuống finally để dọn
+        results.append(("dung-som", "FAIL", f"quá {args.toi_da:g} giây hoặc bị bấm dừng"))
     finally:
+        hen_gio.cancel()
         if abbr_orig:  # khôi phục từ điển thật; hỏng thì báo FAIL, không được làm mất bước dọn dẹp
             try:
                 rcode, _ = _http("PUT", "/api/abbreviations", {"abbreviations": abbr_orig[0]})

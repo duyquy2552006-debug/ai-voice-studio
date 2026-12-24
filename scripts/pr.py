@@ -152,7 +152,10 @@ def _canh_buoi_thu(title: str, van_lam: str | None) -> None:
 
 
 def _smoke_phong_video() -> None:
-    """Chạy sau kiem_tra, không song song: cả hai dùng chung workspace_data."""
+    """Chạy sau kiem_tra, không song song: cả hai dùng chung workspace_data.
+
+    900 giây chỉ là lưới cuối: smoke tự dừng ở 600 giây và tự dọn; bị giết từ ngoài thì server thử còn sống.
+    """
     files = _must(["git", "-c", "core.quotepath=false", "diff", "--name-only", "--no-renames",
                    "origin/main...HEAD"], "git diff", chi_stdout=True).splitlines()
     if not can_smoke(files):
@@ -245,6 +248,8 @@ def cmd_mo(a: argparse.Namespace) -> int:
         lines += [f"  {f}" + ("  [LOI AM THANH → tra Gemini]" if f in CORE_FILES else "") for f in conflicts]
         raise Dung("\n".join(lines))
     print("- merge origin/main: " + ("da cap nhat" if "Already up to date" in out else "da merge"))
+    if "Already up to date" not in out:
+        _canh_buoi_thu(a.title, a.van_lam)   # main có thể vừa thêm mục chờ thử
 
     code, out = _run([PY, "scripts/kiem_tra.py"])
     first = out.splitlines()[0] if out else ""
