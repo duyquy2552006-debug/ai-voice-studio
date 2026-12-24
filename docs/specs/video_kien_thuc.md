@@ -18,6 +18,7 @@ Bạn muốn biến AI Voice Studio thành app làm **video chia sẻ kiến th�
 Thước đo: ⭐ Hình + ⭐ Giọng (bạn chấm 1–5), số phút làm 1 video (kịch bản → MP4), tiền/video = 0đ · Loại video: kiến thức 16:9 (YouTube) + 9:16 (Shorts) — loại mới, GĐ0 ghi vào docs/PRODUCT.md
 Kẹt ở đâu: app có 0/3 khả năng cần (thu âm 0, vẽ đồ họa 0, xuất video 0); 4/4 tab là giọng AI mà bạn không dùng cho loại video này.
 Tra ngoài: W20261223-211636 – https://motioncanvas.io/docs/media/ · https://www.remotion.dev/docs/cli/whisper/transcribe · https://www.manim.community/plugin/manim-voiceover/ · find_repos: https://github.com/PansaLegrand/dojo-video-engine (MIT, cùng kiến trúc JSON cảnh → vẽ trong trình duyệt → xuất)
+Kiếm tiền: video có đồ họa đi theo lời và giọng của chính người dùng, hợp luật YouTube/TikTok/Facebook; rủi ro chính là các video trông giống nhau (docs/KIEM_TIEN.md).
 Không code: PowerPoint Morph + Record (Microsoft 365 có phí) hoặc CapCut/Canva (kéo thả tay mỗi video, mẫu đẹp trả phí). Dùng được ngay hôm nay, nhưng video nào cũng phải kéo tay và tự khớp hình với giọng. App này tự sinh cảnh từ kịch bản và tự khớp hình theo giọng bạn.
 
 ## Hướng (Claude ghi trước, Gemini --ideas nghĩ riêng 23/12)

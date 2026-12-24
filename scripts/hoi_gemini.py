@@ -1,7 +1,7 @@
 """Nhờ Gemini (gói Google AI Pro, `agy -p`) đọc repo rồi phản biện — chỉ ĐỌC, 0đ, đỡ token Claude.
 
 Chế độ:
-  --review-plan <file>        phản biện kế hoạch / spec (phải có dòng «Tra ngoài:», không thì dừng)
+  --review-plan <file>        phản biện kế hoạch / spec (phải có dòng «Tra ngoài:» và «Kiếm tiền:», không thì dừng)
   --review-diff [base]        soát diff `base...HEAD` (mặc định base = main); CHỈ khi người dùng yêu cầu, /code-review đã soát mọi PR
   --ideas <file đề bài>       nghĩ 2–3 hướng độc lập
 
@@ -96,6 +96,17 @@ def plan_target(path: Path, work: Path = WORK) -> str:
     return p.relative_to(ROOT).as_posix() if p.is_relative_to(ROOT) else str(p)
 
 
+def thieu_kiem_tien(text: str) -> str:
+    """Kế hoạch đã xét mục tiêu kiếm tiền chưa (docs/KIEM_TIEN.md); "" = đạt. «không liên quan» phải kèm lý do."""
+    m = re.search(r"^[-*\s]*Kiếm tiền:[ \t]*(.*)$", text, flags=re.M)
+    y = m.group(1).strip() if m else ""
+    if not y or y.startswith("<"):
+        return "thiếu dòng «Kiếm tiền:»"
+    if re.fullmatch(r"không liên quan\W*", y, flags=re.I):
+        return "dòng «Kiếm tiền:» chưa ghi lý do"
+    return ""
+
+
 def thieu_tra_ngoai(text: str) -> str:
     """Vì sao kế hoạch chưa đạt dòng «Tra ngoài» (hàm thuần); "" = đạt. Đạt = có link, hoặc «không cần – <lý do cho phép>»."""
     m = re.search(r"^[-*\s]*Tra ngoài:[ \t]*(.*)$", text, flags=re.M)
@@ -181,6 +192,9 @@ def main() -> int:
         path = Path(f)
         if not path.is_file():
             sys.exit(f"Không thấy file: {f}")
+        if mode == "plan" and (thieu := thieu_kiem_tien(path.read_text(encoding="utf-8-sig"))):
+            sys.exit(f"Chưa gọi Gemini: {thieu}. Đọc docs/KIEM_TIEN.md rồi ghi «Kiếm tiền: <giúp gì, rủi ro gì>», "
+                     "hoặc «Kiếm tiền: không liên quan – <lý do>».")
         if mode == "plan" and (thieu := thieu_tra_ngoai(path.read_text(encoding="utf-8-sig"))):
             sys.exit(f"Chưa gọi Gemini: {thieu}. Tra mạng trước rồi ghi «Tra ngoài: <thấy gì – link>», "
                      "hoặc «Tra ngoài: không cần – sửa lỗi | dọn code | tài liệu».")

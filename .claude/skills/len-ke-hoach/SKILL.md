@@ -12,6 +12,7 @@ Việc nhỏ (1 file, rõ ràng) → bỏ skill này, làm luôn.
 - `docs/BUOI_THU.md`: quá 5 mục chưa thử → KHÔNG lên tính năng mới, nhắc người dùng thử + sửa lỗi họ báo.
 - Grep `docs/DECISIONS.md`, `docs/ideas.md` (nếu có), `docs/plans/README.md` theo 2–3 từ khóa: đã bác? đã có? đã nằm trong lộ trình? Không hỏi người dùng thứ đã có.
 - Phiên mới không rõ làm gì → đọc Nhật ký kế hoạch đang làm (hook SessionStart đã in), đề xuất bước tiếp.
+- Đọc `docs/KIEM_TIEN.md` (mục tiêu của app: video dài + ngắn kiếm được tiền), trả lời 5 câu hỏi ở đó cho từng hướng. Hướng dễ bị tắt kiếm tiền → loại, nói rõ với người dùng. Ghi dòng `Kiếm tiền: …` vào kế hoạch; thiếu thì `--review-plan` dừng.
 - **Kẹt ở đâu thật:** 1 số đo (không đoán). Không kẹt ở app → nói thẳng, đưa cách không code trước.
 
 ## 0b. Tra mạng – TRƯỚC khi chọn hướng (tính năng mới · đổi cách làm · chọn công cụ · gọi API/dịch vụ ngoài)

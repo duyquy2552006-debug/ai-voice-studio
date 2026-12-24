@@ -1,5 +1,9 @@
 # Sản phẩm
 
+## Mục tiêu
+**Làm video dài và video ngắn kiếm được tiền trên YouTube, TikTok, Facebook và nền tảng khác, không để kênh bị tắt kiếm tiền.** (người dùng chốt 25/12/2026)
+Mọi ý tưởng và kế hoạch phải qua 5 câu hỏi ở [KIEM_TIEN.md](KIEM_TIEN.md).
+
 ## App làm gì
 AI Voice Studio có 2 phòng:
 - **Làm đẹp giọng** (`/`): lọc ồn, chỉnh giọng, chuẩn độ to cho file giọng bạn đã thu (`dsp.py`).
@@ -16,7 +20,7 @@ Không cải thiện được thước đo nào → ghi `docs/ideas.md`, chưa l
 
 ## Loại video ưu tiên
 1. 🎓 Kiến thức 16:9 (YouTube): sơ đồ, số chạy, so sánh, chữ chốt.
-2. 📱 Kiến thức 9:16 (Shorts): cùng kịch bản, khung dọc.
+2. 📱 Kiến thức 9:16 (Shorts, TikTok, Reels): cùng chủ đề, khung dọc; bản cho TikTok nên trên 1 phút.
 Loại mới này ghi từ GĐ0 (23/12/2026). Video không cần đồ họa chuyển động (vlog, quay thật) chưa thuộc phạm vi.
 
 ## Nhịp làm việc
