@@ -1,6 +1,6 @@
 # Tách mo_page.js và test canh cấu trúc
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: refactor/tach-mo-page · PR: · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
+Nhánh: refactor/tach-mo-page · PR: #30· Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
 - 2026-12-24: tách xong bằng script chuyển code, không sửa ca test cũ nào · Bước tiếp: PR, rồi đợt 2 (cổng trong `pr.py`)
