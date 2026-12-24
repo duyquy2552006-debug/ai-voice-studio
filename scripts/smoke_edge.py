@@ -242,11 +242,12 @@ def giong(e: Edge) -> tuple[bool, str]:
         mo = e.cho('document.getElementById("moGiong").open', 5)
         kieu = e.js('[...document.querySelectorAll("#moGiong input")].map((i) => i.type + ":" + i.value.length).join()')
         goi = e.js("window.__doc.length")
+        tu_dien = e.cho('!document.getElementById("moDict").disabled', 5)  # chỉ tải, không lưu: từ điển này là của người dùng
     finally:
         e.js('window.fetch = window.__fetch; document.getElementById("moGiongClose").click(); null')
     dong = e.cho('!document.getElementById("moGiong").open', 5)
-    ok = mo and dong and goi == 0 and kieu == "password:0,password:0"
-    return ok, f"ô cài mở {mo}, đóng {dong}, ô nhập {kieu}, gọi /read {goi} lần"
+    ok = mo and dong and tu_dien and goi == 0 and kieu == "password:0,password:0"
+    return ok, f"ô cài mở {mo}, đóng {dong}, ô nhập {kieu}, từ điển tải được {tu_dien}, gọi /read {goi} lần"
 
 
 def chay(base: str, http: Http, pid: str) -> Iterator[tuple[str, tuple[bool, str]]]:

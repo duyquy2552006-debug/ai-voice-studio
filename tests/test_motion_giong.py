@@ -38,6 +38,8 @@ const els = {}, $ = (id) => (els[id] = els[id] || node());
 // Máy chủ giả. goi: mọi lời gọi [kiểu, đuôi địa chỉ, thân]. hong: đổi cách trả lời để thử lỗi.
 const db = {}, goi = [], tieng = {}, hong = {};
 let cauHinh = { has_paid_key: false, has_my_voice: false }, giu = null, soTieng = 0;   // đếm lại từ 1 ở mỗi dự án mới
+let tuDien = { GPU: "gi pi iu" };
+const luuTu = [];
 const SR = 8000;
 function giong(lines, cam) {   // mỗi nhịp 1 tiếng dài theo số âm tiết, cách nhau 0,5 giây; nhịp không có chữ thì bỏ như máy chủ thật
   lines = lines.filter((t) => /[\p{L}\p{N}]/u.test(t));
@@ -54,6 +56,11 @@ async function fetchFake(url, o) {
     if (hong.config) return res(hong.config, { detail: "Not Found" });
     if (body) cauHinh = { has_paid_key: cauHinh.has_paid_key || !!body.gemini_paid_key, has_my_voice: cauHinh.has_my_voice || !!body.my_voice_id };
     return res(200, cauHinh);
+  }
+  if (url.endsWith("/abbreviations")) {
+    if (hong.tudien) return res(500, {});
+    if (o.body) { luuTu.push(JSON.parse(o.body).abbreviations); tuDien = luuTu[luuTu.length - 1]; }
+    return res(200, { abbreviations: tuDien, defaults: {} });
   }
   const id = url.split("?")[0].split("/projects")[1].split("/")[1];
   if (url.endsWith("/read")) {
@@ -140,6 +147,22 @@ const moiChu = () => Object.values(els).flatMap(function all(e) { return [e.valu
   r.mo_lai = [$("moGiong").open, $("moGiongKey").value, $("moGiongNote").textContent.includes("đã có · Mã giọng: đã có")];
   $("moGiong").close(); hong.config = 404; await bam("moDocHet");
   r.may_chu_cu = [status().includes("bản cũ"), doc().length];
+
+  // Từ điển: tải khi mở ô cài, lỗi tải thì không cho lưu đè, dòng sai thì không lưu, đang sửa dở thì giữ chữ.
+  $("moGiong").close(); xoa(); await bam("moGiongOpen");
+  r.tu_dien_tai = [$("moDict").value, $("moDict").disabled, $("moDictSave").disabled];
+  $("moDict").value = "GPU = gi pi iu\r\n# ghi chú\n\n4K=bốn ca\nthiếu dấu"; await bam("moDictSave");
+  r.tu_dien_sai = [luuTu.length, $("moDictNote").textContent];
+  await bam("moGiongOpen"); r.tu_dien_giu_chu = $("moDict").value.includes("thiếu dấu");
+  $("moDict").value = "GPU = gi pi iu\n4K=bốn ca\na = b = c"; await bam("moDictSave");
+  r.tu_dien_luu = [luuTu[0], $("moDict").value, $("moDictNote").textContent.startsWith("Đã lưu 3 từ")];
+  // Đang gõ dở thì phòng giọng thêm KOL, sửa GPU → lưu vẫn giữ cả hai; từ mình xóa thì mất.
+  tuDien = { ...tuDien, KOL: "kây âu eo", GPU: "gờ pu" };
+  $("moDict").value = "GPU = gi pi iu\n4K=bốn ca nhé"; await bam("moDictSave");
+  r.tu_dien_gop = luuTu.pop();
+  hong.tudien = 1; await bam("moGiongOpen"); await bam("moDictSave");
+  r.tu_dien_hong = [luuTu.length, $("moDict").disabled, $("moDictSave").disabled, $("moDictNote").textContent.includes("Chưa tải được")];
+  $("moGiong").close();
 
   // Đã cài: đọc cả bài. Thẻ hình và ** không lọt vào lời gửi đi.
   xoa(); await bam("moDocHet");
@@ -258,6 +281,12 @@ MONG_DOI = {
     "dong_thi_xoa": ["", False],
     "mo_lai": [True, "", True],
     "may_chu_cu": [True, 0],
+    "tu_dien_tai": ["GPU = gi pi iu", False, False],
+    "tu_dien_sai": [0, "Chưa lưu. Dòng 5 sai, cần viết: từ = cách đọc"],
+    "tu_dien_giu_chu": True,
+    "tu_dien_luu": [{"GPU": "gi pi iu", "4K": "bốn ca", "a": "b = c"}, "GPU = gi pi iu\n4K = bốn ca\na = b = c", True],
+    "tu_dien_gop": {"GPU": "gờ pu", "4K": "bốn ca nhé", "KOL": "kây âu eo"},
+    "tu_dien_hong": [1, True, True, True],
     "qua_dai": [0, 0, True, True],
     "canh_sau_qua_dai": [0, True],
     "chia_lo": [[2, 1, 2], ["may1.wav", "may1.wav", "may2.wav", "may3.wav", "may3.wav"], "5.5", True],

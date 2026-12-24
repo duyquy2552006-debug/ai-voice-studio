@@ -178,7 +178,7 @@
           <button id="moRecord" class="btn btn-sm" type="button">🎙 Thu giọng cả video</button>
           <button id="moImport" class="btn btn-sm" type="button">Nạp file đã thu</button>
           <button id="moDocHet" class="btn btn-sm" type="button">🔊 Đọc bằng giọng của tôi</button>
-          <button id="moGiongOpen" class="btn btn-sm" type="button" title="Key trả phí và mã giọng để máy đọc bằng giọng của bạn">⚙ Cài giọng</button>
+          <button id="moGiongOpen" class="btn btn-sm" type="button" title="Key trả phí, mã giọng, và cách đọc các từ máy hay đọc sai">⚙ Cài giọng</button>
           <button id="moExport" class="btn btn-primary btn-sm" type="button">🎬 Xuất MP4</button>
           <button id="moUndo" class="btn btn-sm" type="button" hidden></button>
           <button id="moRetry" class="btn btn-sm" type="button" hidden>Gửi lại bản thu vừa rồi</button>
@@ -228,7 +228,14 @@
     <p class="mo-say">Mã giọng là giọng của chính bạn.</p>
     <p id="moGiongNote" role="status"></p>
     <div class="mo-nut">
-      <button id="moGiongSave" class="btn btn-primary btn-sm" type="button">Lưu</button>
+      <button id="moGiongSave" class="btn btn-primary btn-sm" type="button">Lưu key và mã</button>
+    </div>
+    <label class="mo-ai">Từ máy hay đọc sai, mỗi dòng 1 từ
+      <textarea id="moDict" rows="5" spellcheck="false" disabled placeholder="GPU = gi pi iu&#10;4K = bốn ca"></textarea></label>
+    <p class="mo-say">Viết: từ = cách đọc. Phân biệt chữ hoa, chữ thường.</p>
+    <p id="moDictNote" role="status"></p>
+    <div class="mo-nut">
+      <button id="moDictSave" class="btn btn-sm" type="button" disabled>Lưu từ điển</button>
       <button id="moGiongClose" class="btn btn-sm" type="button">Đóng</button>
     </div>
   </dialog>
@@ -260,6 +267,7 @@
   <script src="motion/mo_split.js"></script>
   <script src="motion/mo_project.js"></script>
   <script src="motion/mo_take.js"></script>
+  <script src="motion/mo_tudien.js"></script>
   <script src="motion/mo_giong.js"></script>
   <script src="motion/mo_page.js"></script>
 </body>

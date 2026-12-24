@@ -3,7 +3,7 @@ Trạng thái: Đang làm · Người làm: Claude
 Nhánh: (mỗi GĐ 1 nhánh) · PR: · Tạo: 2026-12-24 · Cập nhật: 2026-12-24
 
 ## Nhật ký
-- 2026-12-24: người dùng duyệt cả 4 bước; GĐ1 xong (PR #37); GĐ2 mở khóa đang làm · Bước tiếp: GĐ3 từ điển viết tắt. Nói với người dùng bằng tên việc, không dùng mã.
+- 2026-12-24: người dùng duyệt cả 4 bước; GĐ1 xong (PR #37); GĐ2 xong (PR #38); GĐ3 xong code · Bước tiếp: GĐ4 gỡ giọng AI (soát lại danh sách xóa trên code trước). Nói với người dùng bằng tên việc, không dùng mã.
 
 ## Bối cảnh
 Bạn muốn «dùng một kiểu đọc tốt nhất thôi, có thể bỏ edge», và lo Claude sửa phần âm thanh thì tiếng có tốt không. Thước đo: ⭐ Giọng + số phút/video (đọc đúng chữ), video kiến thức 16:9 và 9:16.
@@ -33,7 +33,7 @@ Ai sửa lõi: Gemini đề nghị giao cả 3 file cho Claude. Tôi chọn **`t
 ## Các bước
 - [x] GĐ1: `/code-review` → sửa → `pr.py xong 37`.
 - [x] GĐ2: bỏ 4 dòng chặn `tts_engine.py`, `vi_text.py`; `dsp.py` vẫn khóa. Đổi cách nghe → bạn nghe so 2 bản. C13 → Claude; C14 giữ Gemini; C8, C9, C11, C16 → đóng khi xong GĐ4.
-- [ ] GĐ3: từ điển riêng áp TRƯỚC bước đọc số, khóa dài nhất trước, khóa kết quả lại (như `_lock_tag`); thêm ô từ điển vào «⚙ Cài giọng» của phòng video (dùng `/api/abbreviations` sẵn có).
+- [x] GĐ3: từ điển riêng áp TRƯỚC bước đọc số, khóa dài nhất trước, khóa kết quả lại (như `_lock_tag`); thêm ô từ điển vào «⚙ Cài giọng» của phòng video (dùng `/api/abbreviations` sẵn có).
 - [ ] GĐ4: phòng giọng chỉ còn «Làm đẹp giọng»; gỡ edge-tts, giọng Google có sẵn, thiết kế giọng, khung chat, Colab, tủ hồ sơ. Test lõi: tách phần `dsp` sang `tests/test_dsp.py` (giữ nguyên từng ca, khóa cho Gemini) rồi mới bỏ phần edge. Kế hoạch chi tiết của GĐ này soát lại 1 lượt trên code trước khi xóa.
 KHÔNG làm: đổi `dsp.py`, đổi cách nghe của giọng bạn, xóa file trong `workspace_data` (hồ sơ, key cũ để nguyên trên đĩa).
 
