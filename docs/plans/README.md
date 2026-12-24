@@ -38,6 +38,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | [2026-12-24-chore-cong-pr-tu-canh](2026-12-24-chore-cong-pr-tu-canh.md) | Claude | Xong | PR #33 |
 | [2026-12-24-fix-chia-canh-tron-cau](2026-12-24-fix-chia-canh-tron-cau.md) | Claude | Xong | PR #34 |
 | [2026-12-24-feat-doc-bang-giong-cua-toi](2026-12-24-feat-doc-bang-giong-cua-toi.md) | Claude | Đang làm | `feat/doc-bang-giong-cua-toi` |
+| [2026-12-24-chore-bot-gemini-soat-code](2026-12-24-chore-bot-gemini-soat-code.md) | Claude | Xong | PR #35 |
 
 ## Lộ trình (chưa làm)
 Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhánh + một PR. Trạng thái kiểm kê theo code `main` ngày 2026-11-27.

@@ -2,8 +2,10 @@
 
 Chế độ:
   --review-plan <file>        phản biện kế hoạch / spec
-  --review-diff [base]        soát diff `base...HEAD` (mặc định base = main)
+  --review-diff [base]        soát diff `base...HEAD` (mặc định base = main); CHỈ khi người dùng yêu cầu, /code-review đã soát mọi PR
   --ideas <file đề bài>       nghĩ 2–3 hướng độc lập
+
+Mỗi lượt ghi 1 dòng (chế độ, model, token, giây) vào workspace_data/.hoi_gemini/luot.jsonl.
 
 agy chạy với cwd = gốc repo này. Gemini chỉ được dặn bằng lời là không sửa file, nên script so NỘI DUNG các file khác HEAD
 trước/sau (bắt được cả file đang sửa dở bị ghi đè; không thấy file bị .gitignore bỏ qua): có file đổi → in cảnh báo rõ + thoát mã 2 (người dùng tự xem `git status`, KHÔNG reset --hard / clean).
@@ -17,11 +19,14 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PROMPTS = ROOT / "scripts" / "prompts"
 WORK = ROOT / "workspace_data" / ".hoi_gemini"  # trong .gitignore
+LOG = WORK / "luot.jsonl"
+MODEL = "gemini-4-neon-high"  # app ghép video đo 11/12: ý ngang xhigh mà ít hơn ~30% token
 MAX_DIFF = 400_000  # byte; diff to hơn thì cắt, có ghi chú
 REVIEW_FORMAT = (
     "Không khen, không tóm tắt lại. Tối đa 5 vấn đề, xếp Cao → Vừa → Thấp; mỗi vấn đề 1–3 dòng: "
@@ -58,6 +63,27 @@ def parse_answer(out: str) -> tuple[str, bool]:
         return f"Gemini lỗi: {d.get('error') or d.get('status') or 'trả lời rỗng'}", False
     except (ValueError, AttributeError):
         return out.strip()[-2000:] or "(agy không trả gì)", False
+
+
+def count_tokens(out: str) -> int:
+    """Số token agy báo trong `usage` (hàm thuần); không đọc được → 0."""
+    lines = [ln for ln in out.splitlines() if ln.startswith("{")]
+    try:
+        return int(json.loads(lines[-1])["usage"]["total_tokens"])
+    except (ValueError, KeyError, IndexError, TypeError):
+        return 0
+
+
+def log_run(mode: str, model: str, tokens: int, secs: float, ok: bool, path: Path | None = None) -> None:
+    """Ghi thêm 1 dòng nhật ký; không ghi được thì chỉ báo, không làm mất câu trả lời."""
+    path = path or LOG
+    row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "mode": mode, "model": model, "tokens": tokens, "secs": round(secs), "ok": ok}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except OSError as e:
+        print(f"(không ghi được nhật ký lượt: {e})", file=sys.stderr)
 
 
 def changed_between(before: dict[str, str], after: dict[str, str]) -> list[str]:
@@ -100,17 +126,22 @@ def git(*args: str, root: Path = ROOT) -> str:
     return r.stdout
 
 
-def run_agy(prompt: str, model: str | None, timeout: int, add_dirs: list[str] | None = None) -> int:
+def run_agy(mode: str, prompt: str, model: str, timeout: int, add_dirs: list[str] | None = None) -> int:
     """Chạy 1 lượt agy, in câu trả lời; trả 2 nếu Gemini lỡ đổi file, 1 nếu agy lỗi, 0 nếu ổn."""
     before = snapshot()
     args = build_agy_args(find_agy(), prompt, model, add_dirs)
+    tokens, t0 = 0, time.time()
     try:
         r = subprocess.run(args, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
         out, ok = parse_answer(r.stdout or r.stderr)
         code = r.returncode or (0 if ok else 1)
+        tokens = count_tokens(r.stdout)
     except subprocess.TimeoutExpired:
         out, code = f"Quá {timeout}s, agy bị dừng.", 1
     print(out)
+    secs = time.time() - t0
+    log_run(mode, model, tokens, secs, code == 0)
+    print(f"[gemini {model}: {tokens} token, {secs:.0f}s]", file=sys.stderr)
     changed = changed_between(before, snapshot())
     if changed:
         print("\n!!! CẢNH BÁO: Gemini đã đổi file trong repo (việc này chỉ được ĐỌC):", file=sys.stderr)
@@ -130,12 +161,13 @@ def main() -> int:
     g.add_argument("--review-diff", nargs="?", const="main", metavar="BASE")
     g.add_argument("--ideas", metavar="FILE")
     ap.add_argument("--about", default="", help="--review-diff: mục tiêu của thay đổi (1 câu)")
-    ap.add_argument("--model", default=None, help="tên model agy (bỏ trống = mặc định của agy)")
+    ap.add_argument("--model", default=MODEL, help=f"tên model agy (mặc định {MODEL})")
     ap.add_argument("--timeout", type=int, default=600)
     a = ap.parse_args()
 
     add_dirs: list[str] = []
     if a.review_diff is not None:
+        mode = "diff"
         diff = git("diff", f"{a.review_diff}...HEAD")
         if not diff.strip():
             sys.exit(f"Không có thay đổi so với {a.review_diff}.")
@@ -152,7 +184,7 @@ def main() -> int:
             sys.exit(f"Không thấy file: {f}")
         name, add_dirs = plan_args(path)
         prompt = build_prompt(mode, **({"target": name} if mode == "plan" else {"brief": name}))
-    return run_agy(prompt, a.model, a.timeout, add_dirs)
+    return run_agy(mode, prompt, a.model, a.timeout, add_dirs)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 ---
 name: soat-loi
-description: Soát lỗi thật trong diff của 1 GĐ rủi ro cao (đổi routes/, dữ liệu dự án, xuất/mã hóa) — chỉ đọc, mỗi lỗi kèm file:dòng + cách tái hiện. Không dùng cho diff nhỏ, tài liệu, hoặc GĐ đã chạy --review-diff.
+description: Soát lỗi thật trong diff của 1 GĐ rủi ro cao (đổi routes/, dữ liệu dự án, xuất/mã hóa) — chỉ đọc, mỗi lỗi kèm file:dòng + cách tái hiện. Không dùng cho diff nhỏ, tài liệu.
 tools: Read, Grep, Glob, Bash
 model: opus
 background: true
