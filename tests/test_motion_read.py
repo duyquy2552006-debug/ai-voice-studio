@@ -9,6 +9,7 @@ import asyncio
 import base64
 import contextlib
 import io
+import re
 import shutil
 import sys
 import tempfile
@@ -193,7 +194,8 @@ def test_doc_that() -> None:
         part = body["input"][0]["content"][0]
         assert part["text"] == ("Mua gi pi iu hết hai triệu <short pause> Rẻ thật. <long pause> "
                                 "Cảnh hai <short pause> đây"), part["text"]
-        assert "Central" in part["annotations"][0]["style"]
+        style = part["annotations"][0]["style"]
+        assert style == motion_read.STYLE and not re.search("central|northern|southern|accent", style, re.I), "khong dan vung mien"
 
         assert motion_voice.TAKE_RE.fullmatch(res["take"]) and _files(tmp) == [res["take"]], _files(tmp)
         path = tmp / "motion" / pid / "takes" / res["take"]
@@ -329,7 +331,7 @@ def test_bam_dup() -> None:
 
 def test_quet_ma_giong() -> None:
     pat = scan_secrets.PATTERNS["Mã giọng"]
-    for ma in (MA, "voicekey_" + "abcdefgh12345678", '"voice_' + 'AbC123def456GhI7"'):
+    for ma in (MA, "voice_" + "a1b2c3d4e5f", "voicekey_" + "abcdefgh12345678", '"voice_' + 'AbC123def456GhI7"'):
         assert pat.search(ma), "phai bat ma giong"
     for thuong in ("ai_voice_" + "studio_profiles_v2", "voice_" + "sample_analysis_result", "voice_{token}.wav",
                    "voice_" + "0123456789.wav", "voice_synth_", "my_voice_id"):

@@ -6,6 +6,7 @@ Nhánh: feat/doc-bang-giong-cua-toi · PR: · Tạo: 2026-12-24 · Cập nhật:
 - 2026-12-24: người dùng duyệt («clear rồi làm»), chưa có code.
 - 2026-12-24 (chiều): tra tài liệu Google → giữ cách làm đã duyệt, bỏ bước bạn phải thử tay trước · Bước tiếp: gọi 2 agent `lam-gd` làm GĐ1 + GĐ2 cùng lúc. Không mở file mã giọng, không đọc key. Nói với người dùng bằng tên việc, không dùng mã.
 - 2026-12-24 (tối): máy chủ + trang xong, đã ghép; `KIEM_TRA: DAT`, `SMOKE_OK`; agent `soat-loi` ra 6 lỗi, đã sửa hết kèm test (1 lần bấm nhiều nhất 1 lượt gọi: gọi thẳng `_synthesize_gemini_chunks(max_retries=0)`; quá dài → 413, trang tự chẻ đôi lô; tiếng đã mua mà FFmpeg hỏng thì giữ lại) · Bước tiếp: người dùng dán key + mã vào «⚙ Cài giọng» → đọc 1 câu ngắn cho người dùng nghe → `pr.py mo --van-lam`.
+- 2026-12-24 (14:40): chủ dự án cho phép script chép key + mã từ app ghép video (không in ra); đọc thử 1 câu chạy được. Đổi câu dặn «miền Trung» sang câu của app ghép video (không dặn vùng miền), không cần sửa lõi · Bước tiếp: người dùng nghe so 2 bản → bài mẫu 56 giây → `pr.py mo --van-lam`.
 
 ## Bối cảnh
 Bạn muốn máy đọc bằng key như app ghép video, và **chỉ dùng giọng của chính bạn** cho hợp chính sách. Thước đo: số phút/video, cho video kiến thức 16:9 và 9:16.

@@ -35,6 +35,9 @@ MAX_CHARS = 750  # tính SAU chuẩn hóa; lõi cắt lượt ở 800 nên mỗi
 VOICE_RE = re.compile(r"(?:voice|voicekey)_[A-Za-z0-9_-]+")
 KEY_RE = re.compile(r"[!-~]+")  # ký tự lạ trong header làm httpx chép nguyên key vào chữ báo lỗi
 PAD_HEAD_MS, PAD_TAIL_SEC = 300, 0.5
+# Câu dặn lấy từ app ghép video (chủ dự án nghe mù chọn 17/12). Không dặn vùng miền: đo 14/12 dặn thì kém giống (0,78 so với 0,84).
+STYLE = ("Vietnamese short-video narration, one continuous flowing talk. "
+         "Keep the voice clean: no added laughs, chuckles, giggles or breaths.")
 _BUSY: set[str] = set()  # dự án đang đọc: bấm đúp không trả tiền 2 lần
 
 
@@ -135,7 +138,7 @@ async def _buy(text: str, api_key: str, voice_id: str, raw: Path) -> None:
         try:
             paths = await tts_engine._synthesize_gemini_chunks(
                 chunks=[text], chosen_voice=voice_id, api_key=api_key, tts_model="lite",
-                effective_style=tts_engine._build_gemini_tts_style("central", ""), tmp_dir=tmp_dir, max_retries=0,
+                effective_style=STYLE, tmp_dir=tmp_dir, max_retries=0,
             )
         except Exception as exc:
             raise _upstream_error(exc) from None

@@ -23,8 +23,8 @@ PATTERNS: dict[str, re.Pattern[str]] = {
     "OpenAI key": re.compile(r"sk-(?:proj-)?[0-9A-Za-z]{32,}"),
     "GitHub token": re.compile(r"gh[pousr]_[0-9A-Za-z]{36}"),
     "Private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-    # Mã giọng nhân bản: ≥ 16 ký tự có chữ số; không tính tên biến kiểu ai_voice_..._v2.
-    "Mã giọng": re.compile(r"(?<![0-9A-Za-z_\-])voice(?:key)?_(?=[A-Za-z_\-]*[0-9])[0-9A-Za-z_\-]{16,}"),
+    # Mã giọng nhân bản: ≥ 11 ký tự có chữ số (mã thật rất ngắn); không tính tên biến kiểu ai_voice_..._v2.
+    "Mã giọng": re.compile(r"(?<![0-9A-Za-z_\-])voice(?:key)?_(?=[A-Za-z_\-]*[0-9])[0-9A-Za-z_\-]{11,}"),
 }
 
 
