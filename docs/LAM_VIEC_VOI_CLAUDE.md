@@ -88,7 +88,7 @@ Trong [docs/plans/](plans/), bảng tổng hợp ở [docs/plans/README.md](plan
 - Nói "lên kế hoạch cho …" → Claude chạy skill `len-ke-hoach`: tra đã có/đã bác chưa → viết kế hoạch ≤ 60 dòng (spec dài ở `docs/specs/`) → tự soát → nhờ Gemini phản biện → trình bạn duyệt 1 lần.
 - Lệnh Gemini (cần Antigravity đã đăng nhập, 0đ, mất 2–4 phút; Gemini chỉ đọc, đổi file nào là script báo lỗi):
   - `.venv\Scripts\python.exe scripts\hoi_gemini.py --review-plan docs\specs\video_kien_thuc.md`
-  - `.venv\Scripts\python.exe scripts\hoi_gemini.py --review-diff main --about "mục tiêu"`
+  - `.venv\Scripts\python.exe scripts\hoi_gemini.py --review-diff main --about "mục tiêu"` (Claude không tự chạy lệnh này nữa vì `/code-review` đã soát mọi PR; muốn thêm ý kiến Gemini thì bạn nói)
   - `.venv\Scripts\python.exe scripts\hoi_gemini.py --ideas <file đề bài>`
 - Chạy từ thư mục `C:\Users\duyqu\Documents\ai-voice-studio`.
 

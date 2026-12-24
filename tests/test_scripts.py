@@ -278,6 +278,21 @@ def test_hoi_gemini() -> None:
     assert hoi_gemini.parse_answer('log\n{"status": "SUCCESS", "response": "ổn"}') == ("ổn", True)
     assert hoi_gemini.parse_answer('{"status": "ERROR", "error": "hết hạn mức"}') == ("Gemini lỗi: hết hạn mức", False)
     assert hoi_gemini.parse_answer("không phải json") == ("không phải json", False)
+    # đếm token + nhật ký mỗi lượt
+    assert hoi_gemini.count_tokens('log\n{"status": "SUCCESS", "usage": {"total_tokens": 205496}}') == 205496
+    for hong in ("", "không phải json", '{"status": "ERROR"}', '{"usage": null}', '{hỏng'):
+        assert hoi_gemini.count_tokens(hong) == 0, hong
+    tam = Path(tempfile.mkdtemp(prefix="avs_hg_log_"))
+    try:
+        log = tam / "con" / "luot.jsonl"
+        hoi_gemini.log_run("plan", hoi_gemini.MODEL, 205496, 190.4, True, log)
+        hoi_gemini.log_run("ideas", "m1", 0, 3, False, log)
+        rows = [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines()]
+        assert [(x["mode"], x["model"], x["tokens"], x["secs"], x["ok"]) for x in rows] == [
+            ("plan", "gemini-4-neon-high", 205496, 190, True), ("ideas", "m1", 0, 3, False)], rows
+        hoi_gemini.log_run("plan", "m1", 1, 1, True, tam)  # đường dẫn là thư mục: chỉ báo, không văng lỗi
+    finally:
+        shutil.rmtree(tam, ignore_errors=True)
     print("[OK] hoi_gemini")
 
 
