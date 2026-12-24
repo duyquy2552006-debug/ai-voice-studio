@@ -52,8 +52,16 @@
     }, 2500);
   }
 
+  // fetch chỉ ném lỗi khi không tới được máy chủ; lỗi HTTP vẫn trả resp.
+  function fetchServer(url, options) {
+    return fetch(url, options).catch((err) => {
+      if (err.name === "AbortError") throw err;
+      throw new Error("Không nối được máy chủ. Mở lại chay_voice_studio.bat rồi thử lại.");
+    });
+  }
+
   async function apiJson(url, options) {
-    const resp = await fetch(url, options);
+    const resp = await fetchServer(url, options);
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       throw new Error(data.detail || "Lỗi kết nối máy chủ (" + resp.status + ")");
@@ -753,7 +761,7 @@
 
   // --- TAB 2: MULTI-SOURCE WORKSHOP ---
   async function uploadAudioRaw(file) {
-    const resp = await fetch("/api/upload", {
+    const resp = await fetchServer("/api/upload", {
       method: "POST",
       headers: {
         "Content-Type": "application/octet-stream",

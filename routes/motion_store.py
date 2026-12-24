@@ -113,8 +113,14 @@ def load_project(project_id: str) -> dict[str, Any]:
 
 
 def list_projects() -> list[dict[str, Any]]:
-    """Tóm tắt mọi dự án, mới sửa lên đầu. Dự án hỏng bị bỏ qua, không làm hỏng cả danh sách."""
+    """Tóm tắt mọi dự án đọc được, mới sửa lên đầu."""
+    return scan_projects()[0]
+
+
+def scan_projects() -> tuple[list[dict[str, Any]], int]:
+    """(dự án đọc được, số dự án hỏng). Dự án hỏng không làm hỏng cả danh sách."""
     out: list[dict[str, Any]] = []
+    broken = 0
     with _LOCK:
         for path in MOTION_DIR.glob("*/project.json"):
             if not ID_RE.fullmatch(path.parent.name):
@@ -122,10 +128,11 @@ def list_projects() -> list[dict[str, Any]]:
             try:
                 p = _read(path)
             except (OSError, ValueError):
+                broken += 1
                 continue
             out.append({"id": path.parent.name, "title": p["title"], "aspect": p["aspect"],
                         "scenes": len(p["scenes"]), "updated": p["updated"]})
-    return sorted(out, key=lambda p: (p["updated"], p["id"]), reverse=True)
+    return sorted(out, key=lambda p: (p["updated"], p["id"]), reverse=True), broken
 
 
 def create_project(data: ProjectIn) -> dict[str, Any]:

@@ -164,7 +164,7 @@ def test_api_du_an(r: dict[str, Any] | None) -> None:
     tmp = Path(tempfile.mkdtemp(prefix="avs_motion_api_"))
     try:
         with patch.object(motion_store, "MOTION_DIR", tmp / "motion"):
-            assert motion.list_motion_projects() == {"projects": []}, "chua co thu muc thi danh sach rong"
+            assert motion.list_motion_projects() == {"projects": [], "broken": 0}, "chua co thu muc thi danh sach rong"
             made = motion.create_motion_project(motion_store.ProjectIn())["project"]
             pid = made["id"]
             assert motion_store.ID_RE.fullmatch(pid) and made["title"] == "Video mới"

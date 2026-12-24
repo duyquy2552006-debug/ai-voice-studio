@@ -19,7 +19,7 @@ import dsp
 import tts_engine
 
 from routes.abbr_store import _load_abbreviations
-from routes.common import OUTPUTS_DIR, UPLOADS_DIR, _load_chat_config, _save_chat_config, _synth_payload
+from routes.common import _CHAT_CONFIG_LOCK, OUTPUTS_DIR, UPLOADS_DIR, _load_chat_config, _save_chat_config, _synth_payload
 from routes.video_input import gemini_clip
 from routes.voice_dna import _build_gemini_dna_prompt_text, _extract_voice_dna_json, _normalize_voice_dna, _parse_tuning_intent
 
@@ -110,14 +110,18 @@ def get_chat_config() -> dict[str, Any]:
 
 @router.post("/api/chat/config")
 def set_chat_config(req: ChatConfigRequest) -> dict[str, Any]:
-    cfg = _load_chat_config()
-    if req.gemini_api_key is not None:
-        cfg["gemini_api_key"] = req.gemini_api_key.strip()
-    if req.model:
-        cfg["model"] = req.model.strip()
-    if req.tts_model:
-        cfg["tts_model"] = req.tts_model.strip()
-    _save_chat_config(cfg)
+    with _CHAT_CONFIG_LOCK:  # two saves at once must not drop each other's fields
+        try:
+            cfg = _load_chat_config(strict=True)
+        except OSError as exc:
+            raise HTTPException(status_code=503, detail="File cấu hình đang bị chương trình khác giữ. Đợi vài giây rồi lưu lại.") from exc
+        if req.gemini_api_key is not None:
+            cfg["gemini_api_key"] = req.gemini_api_key.strip()
+        if req.model:
+            cfg["model"] = req.model.strip()
+        if req.tts_model:
+            cfg["tts_model"] = req.tts_model.strip()
+        _save_chat_config(cfg)
     return get_chat_config()
 
 
