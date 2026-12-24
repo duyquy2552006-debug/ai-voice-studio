@@ -60,6 +60,9 @@ class _MockRequest:
     async def body(self) -> bytes:
         return self._body
 
+    async def stream(self) -> Any:
+        yield await self.body()
+
 
 def _make_synthetic_voice_wav(path: Path, duration_sec: float = 2.4, f0_hz: float = 135.0, sample_rate: int = 24000) -> bytes:
     """Create a harmonic voice-like mono 16-bit WAV file for DSP and acoustic testing."""

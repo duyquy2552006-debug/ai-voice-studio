@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import AsyncIterator
 
 from fastapi import HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -50,14 +49,6 @@ def gemini_clip(src: Path, tmp_dir: Path) -> Path:
     return clip
 
 
-async def _chunks(request: Request) -> AsyncIterator[bytes]:
-    if hasattr(request, "stream"):
-        async for chunk in request.stream():
-            yield chunk
-    else:  # request giả của tests/test_studio_e2e.py chỉ có body()
-        yield await request.body()
-
-
 async def save_body(request: Request, dest: Path, label: str) -> None:
     """Ghi body ra dest theo luồng; quá trần → 413, rỗng → 400. Lỗi hay ngắt giữa chừng không để lại file."""
     too_big = HTTPException(status_code=413, detail=f"{label} quá lớn (tối đa 500 MB). Hãy cắt ngắn trước khi tải lên.")
@@ -67,7 +58,7 @@ async def save_body(request: Request, dest: Path, label: str) -> None:
     size = 0
     try:
         with open(dest, "wb") as fh:
-            async for chunk in _chunks(request):
+            async for chunk in request.stream():
                 size += len(chunk)
                 if size > MAX_UPLOAD_BYTES:
                     raise too_big
