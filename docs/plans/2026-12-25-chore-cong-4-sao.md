@@ -1,6 +1,6 @@
 # Cổng 4 sao: máy đọc và AI chấm trước, đạt rồi mới tự thu giọng
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: chore/cong-4-sao (tách từ main, chỉ GĐ1 + quy tắc) · PR: – · Tạo: 2026-12-25 · Cập nhật: 2026-12-25
+Nhánh: chore/cong-4-sao (tách từ main, chỉ GĐ1 + quy tắc) · PR: #48 · Tạo: 2026-12-25 · Cập nhật: 2026-12-25
 
 ## Nhật ký
 - 2026-12-25: người dùng cho làm luôn không cần duyệt. GĐ1 xong (bài mẫu: dở 1,4 · vừa 1,8 · hay 4,4; video cũ 3,6 CHƯA ĐẠT). GĐ2 xong: 3 bản lời 4,6 · 4,4 · 4,4, sửa bản cao nhất thành `loi_chot.txt`, chấm lại 4,2 ĐẠT (lệch vài phần mười giữa các lần là bình thường). · Bước tiếp: gộp PR, GĐ3 tạo dự án rồi chờ người dùng bấm 🔊.
