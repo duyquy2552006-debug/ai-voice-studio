@@ -295,7 +295,7 @@ MONG_DOI = {
     "thu_im_lang": [True, ["✓ Đã ", "✓ Đã ", "✓ Đã "], True, True],
     "xuat_khi_hong_tieng": [True, True],
     "xuat": ["Đã xuất video 1:0", "/v.mp4", "v.mp4", "C:/v.mp4", False, True, True, "p4"],
-    "bang_luat": [False, ["YouTube: ", "YouTube: ", "Facebook: ", "Facebook: ", "Facebook: ", "TikTok: ", "TikTok: ", "TikTok: ", "Việt Nam: "], True, "bang", "16:9"],
+    "bang_luat": [False, ["YouTube: ", "YouTube: ", "Facebook: ", "Facebook: ", "Facebook: ", "TikTok: ", "TikTok: ", "TikTok: ", "Việt Nam: "], True, "sang", "16:9"],
     "chu_de": [False, True, True, 0],
     "xuat_canh_cam": [1, True, False],
     "dang_xuat": [False, True, True, True, True, True],

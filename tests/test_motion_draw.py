@@ -123,6 +123,19 @@ Lời đọc con số này nghe đã thật thích.
 **Mở {điện thoại} điện thoại, ghi 3 khoản chi lớn nhất**
 ## Phần cuối
 """
+# Bài làm cột của kiểu Khối màu chật chỗ, chữ từng bị bẻ giữa từ. Để riêng khỏi KHO vì KHO còn dùng tính dấu vết 2 kiểu cũ.
+HEP = """## Chia thu nhập
+[biểu đồ] Nhà ở 40% | Ăn uống 30% | Xăng xe 20% | Để dành 10%
+Lời {ví tiền} thêm.
+## Lương
+[số] 12.000.000 đồng | lương tháng
+[số] 12.000.000 đồng | lương tháng
+[số] 12.000.000 đồng | lương tháng
+Lời {ví tiền} thêm.
+## Quy trình
+[sơ đồ] Nghiên cứu -> Lập kế hoạch -> Thực hiện -> Nghiệm thu
+Lời {ví tiền} thêm.
+"""
 # Phóng to đẩy chữ ra ngoài khung là đúng ý, nên để riêng khỏi phần soi tràn khung.
 PHONG = """## Chia {phóng to} thu nhập
 - {bữa ăn} Thiết yếu
@@ -150,14 +163,21 @@ const seen = (c) => c.texts.filter((x) => x.alpha > 0.3).map((x) => x.s);
 const words = (s) => s.replace(/\*\*/g, " ").replace(/:(?=\s)/g, "")   // kiểu mới: "Thiết yếu: nhà" → 2 dòng, bỏ dấu hai chấm
   .split(/[\s|]+/).filter(Boolean);
 let khung = 0;
+// Chữ vẽ ra mà bị bẻ đôi giữa 1 từ: chỉ được phép khi từ đó dài hơn cả khung ở cỡ nhỏ nhất.
+let be = [];
+const veChu = D.drawText;
+D.drawText = (c, L, ...a) => { if (L.broken) be.push(L.lines.map((l) => l.toks.map((k) => k.w).join(" ")).join(" / ")); return veChu(c, L, ...a); };
 
-for (const src of [M.SAMPLE_SCRIPT, cfg.kho]) for (const aspect of ["16:9", "9:16"]) for (const theme of Object.keys(D.THEMES)) {
+for (const src of [M.SAMPLE_SCRIPT, cfg.kho, cfg.hep]) for (const aspect of ["16:9", "9:16"]) for (const theme of Object.keys(D.THEMES)) {
   const m = model(src, { aspect, theme }), F = m.frame, id = aspect + " " + theme;
   m.scenes.forEach((sc, i) => sc.beats.forEach((b, j) => {
     const tm = m.timing.scenes[i].beats[j];
     const cho = id + " cảnh " + (i + 1) + " " + sc.type + " nhịp " + (j + 1);
     for (const k of [0, 0.1, 0.5]) { ve(m, tm.start + tm.dur * k); khung++; }
+    be = [];
     const c = ve(m, tm.start + tm.dur - 0.02); khung++;
+    be.filter((s) => !s.includes("chua-co-anh")).forEach((s) => loi.push(cho + ": bẻ giữa từ '" + s + "'"));
+    if (src === cfg.hep && c.texts.some((x) => x.s.includes("…"))) loi.push(cho + ": chữ bị cụt");
     // Chữ đã hiện xong: nằm trong khung an toàn (chữ chốt phóng thêm 3%).
     const du = sc.type === "kinetic" ? 40 : 3;
     c.texts.filter((x) => x.alpha > 0.02).forEach((x) => {
@@ -243,13 +263,14 @@ r.chia_trang = [[6, 5, 5], [6, 2, 5], [9, 8, 4], [4, 3, 5]].map(([n, pos, per]) 
 r.ten_phan_co_the = MOI.map((theme) => ["- a\n- b\n- c", "[số] 5 | a\n[số] 6 | b", "[so sánh] a | b\n- 1 | 2", "[biểu đồ] a 1 | b 2", "> câu", "[sơ đồ] a -> b"].map((s) => {
   const m = model("## Phần\n" + s, { theme }), c = ve(m, m.timing.scenes[0].beats[0].dur * 0.6); return lenh(c, "roundRect").length > 0 && seen(c).join("") === "Phần"; }).every(Boolean));
 r.khong_hinh_thi_so = seen(ve(model("- {não} a\n- b\n- c", { theme: "sang" }), 99)).filter((s) => /\d/.test(s));
-// Cột màu: đứng yên khi nội dung phóng to, nội dung bị cắt ở mép cột, {hình} nằm bên phải cột; cảnh sau cùng phần thì cột không tắt.
+// Cột màu: đứng yên khi nội dung phóng to, nội dung bị cắt ở mép cột, {hình} nằm trong cột; cảnh sau cùng phần thì cột không tắt.
 r.cot_dung_yen = (() => {
   const m = model("## Phần\n- Thiết yếu\nLời {phóng to} đọc về từng phần của thu nhập mỗi tháng nhé {tiền} các bạn\n[số] 5 | a", { theme: "khoi" }), st = m.stage[0], f = st.fx[0];
   const cot = (t) => { const x = ve(m, t).texts.find((k) => k.s === "Phần"); return [Math.round(x.x0), Math.round(x.y0), x.size, x.alpha].join(); }, to = (t) => ve(m, t).texts.find((k) => k.s === "Thiết" && k.alpha > 0.5);
-  const cao = (x) => x.y1 - x.y0, cat = lenh(ve(m, f.start + 0.8), "rect").some((x) => x[1] === Look.SIDE), n = model("## Phần\n- Thiết yếu\nLời đọc về từng phần {tiền} của thu nhập", { theme: "khoi" }), hinh = ve(n, n.stage[0].pics[0].start + 1), mang = hinh.log.filter((x) => x[0] === "roundRect").every((x) => x[9] + x[1] * x[7] >= Look.SIDE - 1);
+  const cao = (x) => x.y1 - x.y0, cat = lenh(ve(m, f.start + 0.8), "rect").some((x) => x[1] === Look.SIDE), n = model("## Phần\n- Thiết yếu\nLời đọc về từng phần {tiền} của thu nhập", { theme: "khoi" }), hinh = (d) => ve(n, n.stage[0].pics[0].start + d), rong = (k) => k.texts.find((x) => x.s === "Thiết").x0;
+  const trong = hinh(1).shapes.filter((x) => x.op === "stroke").some((x) => x.x1 < Look.SIDE) && Math.abs(rong(hinh(-0.5)) - rong(hinh(1))) < 1;   // {hình} vẽ trong cột, nội dung không phải nhường chỗ
   const s0 = m.timing.scenes[0];
-  return [cot(f.start - 0.1) === cot(f.start + 0.8), cao(to(f.start + 0.8)) > cao(to(f.start - 0.1)) * 1.2, cat, mang, cot(s0.start + s0.dur + 0.3) === cot(f.start)];
+  return [cot(f.start - 0.1) === cot(f.start + 0.8), cao(to(f.start + 0.8)) > cao(to(f.start - 0.1)) * 1.2, cat, trong, cot(s0.start + s0.dur + 0.3) === cot(f.start)];
 })();
 // Hình màu: phông có màu → dán ảnh; phông thay thế (ra đúng màu chữ) hoặc hình không có emoji → vẽ nét. Xóa bộ nhớ thì vẽ sẵn lại.
 r.hinh_mau = (() => {
@@ -315,7 +336,7 @@ def test_bo_ve() -> None:
         js, out = tmp / "run.js", tmp / "out.json"
         js.write_text(KICH_BAN, encoding="utf-8")
         cfg = {"fake": str(ROOT / "tests" / "fake_canvas.js"), "files": [str(MOTION_JS / m) for m in MODULES],
-               "out": str(out), "kho": KHO, "phong": PHONG}
+               "out": str(out), "kho": KHO, "phong": PHONG, "hep": HEP}
         env = {**os.environ, "ELECTRON_RUN_AS_NODE": "1", "AVS_CFG": json.dumps(cfg)}
         proc = subprocess.run([runtime, str(js)], env=env, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=60, check=False)

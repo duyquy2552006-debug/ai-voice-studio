@@ -9,6 +9,7 @@
   const { kit } = global.MotionScenes;
   const { ease, progress, lerp } = Core;
   const { card, tile, faded } = Look;
+  const { mark } = global.MotionPics;
   const GHOST = 0.5;   // độ đậm của thẻ chưa đọc tới
 
   // ---------- dùng chung ----------
@@ -39,16 +40,28 @@
     write(c, L, x, y - L.h / 2, a, { align: "center", color: th.ink[i] });
   }
 
-  // "50% Thiết yếu: nhà, ăn" → {val: "50%", head: "Thiết yếu", note: "nhà, ăn"}: vẫn đủ chữ, đúng thứ tự, chỉ khác cỡ.
-  function cut(text) {
-    const m = /^(\d[\d.,]*\s?%)\s+(\S.*)$/.exec(text), rest = m ? m[2] : text, n = /^(.{2,48}?):\s+(\S.*)$/.exec(rest);
-    const out = { val: m ? m[1] : "", head: n ? n[1] : rest, note: n ? n[2] : "" };
+  // "50% Thiết yếu: nhà, ăn" → {val: "50%", head: "Thiết yếu", note: "nhà, ăn"}. Số đứng riêng sang phải thẻ chỉ khi sau nó chắc chắn là 1 cái tên:
+  // viết hoa, tối đa 5 từ, không có dấu câu hay số % khác. "20% đến 30% là tốt", "5% cũng được" mà dời số đi là sai nghĩa → để nguyên câu.
+  const FEW = (s, n) => s.trim().split(/\s+/).length <= n;
+  function cut(text, whole) {
+    const m = whole ? null : /^(\d[\d.,]*\s?%)\s+(\S.*)$/.exec(text), split = (s) => { const n = /^([^:]{2,40}):\s+(\S.*)$/.exec(s); return n && FEW(n[1], 6) ? [n[1], n[2]] : [s, ""]; };
+    const [name, more] = split(m ? m[2] : text), sure = m && /^(\*\*)?\p{Lu}/u.test(name) && FEW(name, 5) && !/[%.!?;–]/.test(name);
+    if (m && !sure) return cut(text, true);
+    const out = { val: m ? m[1] : "", head: name, note: more };
     return Object.values(out).some((s) => s.split("**").length % 2 === 0) ? { val: "", head: text, note: "" } : out;   // không cắt giữa **…**
   }
 
-  // Xếp nhiều đoạn chữ cùng 1 cỡ: cỡ nhỏ nhất vừa mọi đoạn. Trả hàm chữ → chữ đã xếp (chữ trống → null).
+  // Cả danh sách cùng 1 kiểu: 1 mục mở đầu bằng số % mà không tách được thì không mục nào tách.
+  function cuts(c) {
+    const texts = c.items.map((it) => it.beat.text), all = texts.map((s) => cut(s));
+    return texts.some((s, k) => !all[k].val && /^\d[\d.,]*\s?%/.test(s)) ? texts.map((s) => cut(s, true)) : all;
+  }
+
+  // Xếp nhiều đoạn chữ cùng 1 cỡ: cỡ nhỏ nhất vừa mọi đoạn (thà nhỏ tới 24 còn hơn bẻ đôi 1 từ). Trả hàm chữ → chữ đã xếp (chữ trống → null).
   function same(ctx, texts, o) {
-    const size = Math.min(o.size, ...texts.filter(Boolean).map((s) => Draw.layout(ctx, s, o).size));
+    const all = texts.filter(Boolean), lay = () => all.map((s) => Draw.layout(ctx, s, o));
+    if (o.min > 24 && lay().some((L) => L.broken)) o = { ...o, min: 24 };
+    const size = Math.min(o.size, ...lay().map((L) => L.size));
     return (s) => (s ? Draw.layout(ctx, s, { ...o, size }) : null);
   }
   const tall = (L) => (L ? L.h : 0);
@@ -74,15 +87,17 @@
   }
 
   function pill(ctx, x, y, w, h, share, track, color) {
+    const fw = w * Math.min(1, share), d = Math.max(fw, h * 0.36);
     Draw.box(ctx, x, y, w, h, h / 2, track);
-    if (share > 0) Draw.box(ctx, x, y, Math.max(h, w * share), h, h / 2, color);
+    if (fw >= h) Draw.box(ctx, x, y, fw, h, h / 2, color);
+    else if (fw > 0) Draw.box(ctx, x + (h - d) / 2, y + (h - d) / 2, d, d, d / 2, color);   // 1–4%: chấm tròn nằm gọn trong đầu thanh
   }
 
   // ---------- gạch đầu dòng ----------
   // Cột thẻ: ô hình trên, chữ dưới.
   function columns(c, area, list, gap) {
     const { ctx, th } = c, n = list.length, w = (area.w - gap * (n - 1)) / n, h = Math.min(area.h - 16, 780), y0 = area.y + 16 + (area.h - 16 - h) / 2;
-    const s = Math.min(n > 2 ? 250 : 300, w * 0.52, h * 0.38), top = 48 + s + 30, room = h - top - 40, parts = list.map((it) => cut(it.beat.text)), tw = w - 64;
+    const s = Math.min(n > 2 ? 250 : 300, w * 0.52, h * 0.38), top = 48 + s + 30, room = h - top - 40, every = cuts(c), parts = list.map((it) => every[it.k]), tw = w - 64;
     const vals = parts.some((p) => p.val), notes = parts.some((p) => p.note), vh = vals ? room * 0.36 : 0, nh = notes ? (room - vh) * 0.46 : 0;
     const V = same(ctx, parts.map((p) => p.val), { size: 124, min: 40, maxW: tw, maxH: vh, weight: 800 });
     const H = same(ctx, parts.map((p) => p.head), { size: n > 2 ? 64 : 76, min: 28, maxW: tw, maxH: room - vh - nh, weight: 800 });
@@ -95,19 +110,20 @@
         if (on > 0) faded(ctx, on, () => Draw.box(ctx, x, y, w, h, 36, null, th.colors[i], 9));
         badge(c, it, cx, y + 48 + s / 2, s, a);
         let at = y + top + (room - all) / 2;
+        const from = at, big = Math.max(...[V(p.val), H(p.head), N(p.note)].map((L) => (L ? L.w : 0)));
         for (const [L, color] of [[V(p.val), th.ink[i]], [H(p.head), th.text], [N(p.note), th.muted]]) {
           if (L) write(c, L, cx, at, a, { align: "center", color, em: th.accent });
           at += tall(L);
         }
+        mark(c, it, cx - big / 2, from, big, at - from, { free: { x: x + 10, y: from, w: w - 20, h: y + h - 10 - from }, order: ["down", "right", "left"] });
       });
-      c.mark(it, x + 20, y + 20, w - 40, h - 40);
     });
   }
 
   // Hàng thẻ: ô hình bên trái, chữ giữa, số % bên phải.
   function rows(c, area, list, gap) {
     const { ctx, F, th } = c, n = list.length, h = Math.min(n > 1 ? (F.vertical ? 290 : 250) : 480, (area.h - gap * (n - 1)) / n), y0 = area.y + (area.h - h * n - gap * (n - 1)) / 2;
-    const s = Math.min(h * (n > 1 ? 0.8 : 0.7), area.w * (n > 1 ? 0.2 : 0.26)), pad = Math.min((h - s) / 2, 48), parts = list.map((it) => cut(it.beat.text)), notes = parts.some((p) => p.note);
+    const s = Math.min(h * (n > 1 ? 0.8 : 0.7), area.w * (n > 1 ? 0.2 : 0.26)), pad = Math.min((h - s) / 2, 48), every = cuts(c), parts = list.map((it) => every[it.k]), notes = parts.some((p) => p.note);
     const V = same(ctx, parts.map((p) => p.val), { size: Math.min(110, h * 0.5), min: 30, maxW: area.w * 0.24, maxH: h * 0.8, weight: 800 });
     const vw = Math.max(0, ...parts.map((p) => (p.val ? V(p.val).w + 44 : 0))), left = pad + s + 36, tw = area.w - left - vw - 36, room = h - 20;
     const H = same(ctx, parts.map((p) => p.head), { size: n > 1 ? Math.min(72, h * 0.42) : 116, min: 28, maxW: tw, maxH: notes ? room * 0.56 : room, weight: 800 });
@@ -123,7 +139,7 @@
         if (M) write(c, M, x, top + L.h, a, { color: hot ? th.on[i] : th.muted, em: hot ? th.on[i] : th.accent });
         if (W) write(c, W, area.x + area.w - 40 - W.w, y + (h - W.h) / 2, a, { color: hot ? th.on[i] : th.ink[i] });
       });
-      c.mark(it, x, top, Math.max(L.w, M ? M.w : 0), tall(L) + tall(M));
+      mark(c, it, x, top, Math.max(L.w, M ? M.w : 0), tall(L) + tall(M), { fill: hot ? th.colors[i] : null, free: { x, y, w: area.w - left - (W ? W.w + 50 : 10), h }, out: [area.x + area.w + 18, y + h / 2, 1, 0] });
     });
   }
 
@@ -148,15 +164,17 @@
 
     stat(c) {
       const { ctx, F, th } = c, area = Look.head(c, true), list = pageOf(c.items, c.pos, 3), n = list.length, one = c.items.length === 1, gap = 28;
-      const w = F.vertical ? area.w : (area.w - gap * (n - 1)) / n, h = F.vertical ? Math.min(one ? 900 : 460, (area.h - gap * (n - 1)) / n) : Math.min(area.h, one ? 780 : 640);
-      const x0 = area.x, y0 = area.y + (area.h - (F.vertical ? h * n + gap * (n - 1) : h)) / 2, solid = one && th.look !== "khoi";
-      const share = list.some((it) => isShare(it.beat)), dial = one && share && w > 1000, tw = dial ? w * 0.46 : w - 80;   // 1 số %, khung đủ rộng: thêm vòng tròn
-      const V = same(ctx, list.flatMap((it) => wide(it.beat.value)), { size: one ? 260 : 150, min: 44, maxW: tw, maxH: h * 0.44, weight: 800 });
-      const N = same(ctx, list.map((it) => it.beat.label), { size: one ? 64 : 48, min: 28, maxW: tw * 0.96, maxH: h * 0.32, weight: 600 });
-      const vh = Math.max(...list.map((it) => tall(V(it.beat.value)))), bar = share && !dial ? 26 : 0, nh = Math.max(...list.map((it) => tall(N(it.beat.label)))), all = vh + (bar ? bar + 34 : 0) + 6 + nh;
+      const down = F.vertical || (n > 1 && (area.w - gap * (n - 1)) / n < 480);   // khung ngang mà mỗi thẻ quá hẹp: xếp chồng để số vẫn to
+      const w = down ? area.w : (area.w - gap * (n - 1)) / n, h = down ? Math.min(one ? 900 : 460, (area.h - gap * (n - 1)) / n) : Math.min(area.h, one ? 780 : 640);
+      const x0 = area.x, y0 = area.y + (area.h - (down ? h * n + gap * (n - 1) : h)) / 2, solid = one && th.look !== "khoi";
+      const share = list.some((it) => isShare(it.beat)), dial = one && share && w > 1000, flat = down && h < 300, tw = dial ? w * 0.46 : flat ? w * 0.48 : w - 80;   // flat: thẻ thấp, tên số đứng bên phải số
+        // 1 số %, khung đủ rộng: thêm vòng tròn
+      const V = same(ctx, list.flatMap((it) => wide(it.beat.value)), { size: one ? 260 : 150, min: 44, maxW: tw, maxH: flat ? h - 30 - (share ? 60 : 0) : h * 0.44, weight: 800 });
+      const N = same(ctx, list.map((it) => it.beat.label), { size: one ? 64 : 48, min: 28, maxW: flat ? w * 0.38 : tw * 0.96, maxH: flat ? h - 40 : h * 0.32, weight: 600 });
+      const vh = Math.max(...list.map((it) => tall(V(it.beat.value)))), bar = share && !dial ? 26 : 0, nh = Math.max(...list.map((it) => tall(N(it.beat.label)))), all = vh + (bar ? bar + 34 : 0) + (flat ? 0 : 6 + nh);
       list.forEach((it, k) => {
         const b = it.beat, i = one ? (c.tone + 1) % 4 : it.k % 4, { a, on } = state(c, it), run = runOf(c, it);
-        const x = x0 + (F.vertical ? 0 : (w + gap) * k), y = y0 + (F.vertical ? (h + gap) * k : 0), cx = x + (dial ? w * 0.04 + tw / 2 : w / 2), L = V(b.value), M = N(b.label), top = y + (h - all) / 2;
+        const x = x0 + (down ? 0 : (w + gap) * k), y = y0 + (down ? (h + gap) * k : 0), cx = x + (dial || flat ? w * 0.04 + tw / 2 : w / 2), L = V(b.value), M = N(b.label), top = y + (h - (flat && !isShare(b) ? vh : all)) / 2;
         const ink = solid ? th.on[i] : th.ink[i];
         faded(ctx, (solid ? 1 : lerp(GHOST, 1, a)) * c.enter, () => {
           card(ctx, x, y, w, h, th, solid ? { fill: th.colors[i], deco: !dial } : {});
@@ -168,9 +186,9 @@
           }
           faded(ctx, a, () => value(c, it, L, cx, top + (vh - L.h) / 2, run, { align: "center", color: ink, maxW: tw }));
           if (bar && isShare(b)) pill(ctx, cx - tw * 0.4, top + vh + 6, tw * 0.8, bar, b.num / 100 * run * a, solid ? "rgba(255,255,255,.28)" : th.soft[i], solid ? th.on[i] : th.colors[i]);
-          if (M) write(c, M, cx, top + all - nh, a, { align: "center", color: solid ? th.on[i] : th.text, em: solid ? th.on[i] : th.accent });
+          if (M) write(c, M, flat ? x + w * 0.58 : cx, flat ? y + (h - M.h) / 2 : top + all - nh, a, { align: flat ? "left" : "center", color: solid ? th.on[i] : th.text, em: solid ? th.on[i] : th.accent });
         });
-        c.mark(it, cx - L.w / 2, top + vh * 0.12, L.w, vh * 0.74);
+        mark(c, it, cx - L.w / 2, top + vh * 0.12, L.w, vh * 0.74, { fill: solid ? th.colors[i] : null, free: { x: x + 10, y: y + 10, w: dial ? w * 0.94 - Math.min(h * 0.34, w * 0.16) * 2.42 - 20 : flat ? w * 0.54 : w - 20, h: top + vh - y - 10 }, order: ["right", "left", "up"], out: down ? [x + w + 18, y + h / 2, 1, 0] : [cx, top - 6, 0, -1] });
       });
     },
 
@@ -216,14 +234,16 @@
         Draw.drawText(ctx, L, 0, -L.h / 2, { align: "center", color: dark ? "#ffffff" : th.look === "toi" ? th.on[0] : th.text });
         ctx.restore();
       }
-      c.mark(first, area.x, area.y, area.w, hb);
-      list.forEach((it, j) => c.mark(it, area.x + side, top + (each + 20) * j, area.w - side * 2, each));
+      const both = TONE.map((i) => th.colors[i]), wideX = { x: area.x - 64, w: area.w + 128 };
+      mark(c, first, area.x, area.y, area.w, hb, { fill: both, free: { ...wideX, y: area.y, h: hb }, out: [area.x + area.w + 18, area.y + hb / 2, 1, 0] });
+      list.forEach((it, j) => mark(c, it, area.x + (full ? 0 : side), top + (each + 20) * j, area.w - (full ? 0 : side * 2), each, { fill: full ? [...both, th.card] : null, free: { ...wideX, y: top, h: each } }));
     },
 
     chart(c) {
       const area = Look.head(c, true), all = c.items.map((it) => it.beat), n = all.length;
-      const whole = n >= 2 && n <= 6 && all.every(isShare) && Math.abs(all.reduce((s, b) => s + b.num, 0) - 100) < 0.05;
-      (whole ? donut : bars)(c, area);
+      const sum = all.reduce((s, b) => s + b.num, 0), share = all.every(isShare);
+      if (share && n >= 2 && n <= 6 && Math.abs(sum - 100) < 0.151) donut(c, area, sum);   // 33,3% × 3 = 99,9%: vẫn là đủ
+      else bars(c, area, share ? 100 : Math.max(...all.map((b) => b.num), 1e-9));   // toàn %: thanh dài đúng phần của 100
     },
 
     kinetic(c) {
@@ -254,30 +274,31 @@
 
   // ---------- biểu đồ ----------
   // Các phần cộng lại đủ 100% → vòng tròn + thẻ chú giải; đọc tới phần nào phần đó chạy ra.
-  function donut(c, area) {
+  function donut(c, area, sum) {
     const { ctx, th } = c, list = c.items, n = list.length, up = area.w < area.h * 1.1;   // khung hẹp: vòng ở trên, chú giải ở dưới
     const d = up ? Math.min(area.w * 0.8, area.h * 0.46) : Math.min(area.h, area.w * (area.w < 1300 ? 0.36 : 0.42), 680), width = d * 0.2, r = d / 2 - width / 2;
     const side = area.w < 1300 ? 48 : 90, cx = up ? area.x + area.w / 2 : area.x + d / 2, cy = up ? area.y + d / 2 : area.y + area.h / 2;
     const box = up ? { x: area.x, y: area.y + d + 32, w: area.w, h: area.h - d - 32 } : { x: area.x + d + side, y: area.y, w: area.w - d - side, h: area.h };
     const cols = up && n > 3 ? 2 : 1, lines = Math.ceil(n / cols), gap = Math.min(24, box.h * 0.04), wide1 = (box.w - gap * (cols - 1)) / cols;   // chú giải nhiều mục thì xếp 2 cột
-    const h = Math.min(200, (box.h - gap * (lines - 1)) / lines), y0 = box.y + (up ? 0 : (box.h - h * lines - gap * (lines - 1)) / 2), dot = Math.min(56, h * 0.42);
-    const V = same(ctx, list.flatMap((it) => wide(it.beat.value)), { size: Math.min(92, h * 0.52), min: 26, maxW: wide1 * 0.36, maxH: h * 0.9, weight: 800 });
-    const vw = Math.max(...list.map((it) => V(it.beat.value).w)), left = 36 + dot + 28;
-    const N = same(ctx, list.map((it) => it.beat.label), { size: Math.min(58, h * 0.38), min: 24, maxW: wide1 - left - vw - 60, maxH: h * 0.86, weight: 600 });
+    const h = Math.min(200, (box.h - gap * (lines - 1)) / lines), y0 = box.y + (up ? 0 : (box.h - h * lines - gap * (lines - 1)) / 2), dot = Math.min(56, h * 0.42, wide1 * 0.09), pad = Math.min(36, wide1 * 0.05);
+    const V = same(ctx, list.flatMap((it) => wide(it.beat.value)), { size: Math.min(92, h * 0.52, wide1 * 0.15), min: 26, maxW: wide1 * 0.36, maxH: h * 0.9, weight: 800 });
+    const vw = Math.max(...list.map((it) => V(it.beat.value).w)), left = pad + dot + pad * 0.8;
+    const N = same(ctx, list.map((it) => it.beat.label), { size: Math.min(58, h * 0.38), min: 24, maxW: wide1 - left - vw - pad * 1.7, maxH: h * 0.86, weight: 600 });
     faded(ctx, c.enter, () => ring(ctx, cx, cy, r, width, 0, 1, th.look === "toi" ? th.card : "#e9e6ee"));
     let from = 0;
     list.forEach((it, k) => {
-      const b = it.beat, i = k % 4, { a, on } = state(c, it), run = runOf(c, it), y = y0 + (h + gap) * Math.floor(k / cols), x = box.x + (wide1 + gap) * (k % cols), L = V(b.value), M = N(b.label), share = b.num / 100, color = k > 3 ? th.ink[(i + 1) % 4] : th.colors[i], ink = k > 3 ? color : th.ink[i];
+      const b = it.beat, i = k % 4, { a, on } = state(c, it), run = runOf(c, it), y = y0 + (h + gap) * Math.floor(k / cols), x = box.x + (wide1 + gap) * (k % cols), L = V(b.value), M = N(b.label), share = b.num / sum, color = k > 3 ? th.more[k - 4] : th.colors[i], ink = k > 3 ? color : th.ink[i];
       ring(ctx, cx, cy, r + on * width * 0.06, width * (1 + on * 0.12), from + 0.003, from + share * run - 0.003, color);
       from += share;
       faded(ctx, lerp(GHOST, 1, a) * c.enter, () => {
         card(ctx, x, y, wide1, h, th, { r: 28 });
         if (on > 0) faded(ctx, on, () => Draw.box(ctx, x, y, wide1, h, 28, null, color, 7));
-        Draw.box(ctx, x + 36, y + (h - dot) / 2, dot, dot, dot * 0.3, color);
+        Draw.box(ctx, x + pad, y + (h - dot) / 2, dot, dot, dot * 0.3, color);
         if (M) write(c, M, x + left, y + (h - M.h) / 2, a, { color: th.text, em: th.accent });
-        faded(ctx, a, () => value(c, it, L, x + wide1 - 32, y + (h - L.h) / 2, run, { right: true, color: ink, maxW: wide1 * 0.36 }));
+        faded(ctx, a, () => value(c, it, L, x + wide1 - pad * 0.9, y + (h - L.h) / 2, run, { right: true, color: ink, maxW: wide1 * 0.36 }));
       });
-      c.mark(it, x, y, wide1, h);
+      const T = M || L, tx = M ? x + left : x + wide1 - pad * 0.9 - L.w, edge = cols < 2 || k % 2 ? [x + wide1 + 18, y + h / 2, 1, 0] : [x - 18, y + h / 2, -1, 0];
+      mark(c, it, tx, y + (h - T.h) / 2, T.w, T.h, { free: M ? { x: tx, y, w: wide1 - left - L.w - 50, h } : { x: x + left, y, w: wide1 - left, h }, out: edge });
     });
     const now = list[c.pos], a = kit.appear(c, now);   // giữa vòng: số đang đọc
     const M = same(ctx, list.map((it) => it.beat.value), { size: d * 0.2, min: 24, maxW: (r - width / 2) * 1.6, maxH: d * 0.4, weight: 800 })(now.beat.value);
@@ -285,8 +306,8 @@
   }
 
   // Còn lại: thanh ngang, tên và số nằm trên thanh.
-  function bars(c, area) {
-    const { ctx, F, th } = c, list = pageOf(c.items, c.pos, F.vertical ? 6 : 5), n = list.length, top = Math.max(...c.items.map((it) => it.beat.num), 1e-9);
+  function bars(c, area, top) {
+    const { ctx, F, th } = c, list = pageOf(c.items, c.pos, F.vertical ? 6 : 5), n = list.length;
     const h = Math.min(area.h, 270 * n + 60), y0 = area.y + (area.h - h) / 2, pad = Math.min(60, area.w * 0.05), each = (h - 48) / n, bar = Math.min(84, each * 0.36), w = area.w - pad * 2;
     const room = Math.min(110, each - bar - 14);
     const V = same(ctx, list.flatMap((it) => wide(it.beat.value)), { size: Math.min(76, room * 0.76), min: 26, maxW: w * 0.34, maxH: room, weight: 800 });
@@ -301,7 +322,8 @@
         if (M) write(c, M, area.x + pad, y + room - 6 - M.h, a, { color: th.text, em: th.accent });
         faded(ctx, a, () => value(c, it, L, area.x + pad + w, y + room - 4 - L.h, run, { right: true, color: th.ink[i], maxW: w * 0.4 }));
       });
-      c.mark(it, area.x + pad, y, w, room + bar);
+      const T = M || L, tx = area.x + pad + (M ? 0 : w - L.w);
+      mark(c, it, tx, y + room - (M ? 6 : 4) - T.h, T.w, T.h, { free: { x: area.x - 60, y, w: pad + 60 + (M ? w - L.w - 10 : w), h: room }, order: M ? ["right", "left"] : ["left"] });
     });
   }
 

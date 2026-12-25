@@ -1,7 +1,19 @@
 // Canvas giả cho test V8: ghi mọi lệnh vẽ, và vị trí thật (sau translate/scale) của từng chữ.
 // Bề ngang chữ giả định 0,56 × cỡ chữ mỗi ký tự (gần bằng Be Vietnam Pro đậm).
 module.exports = function fakeCanvas() {
-  const log = [], texts = [];
+  const log = [], texts = [], shapes = [];   // shapes: từng mảng tô và nét vẽ theo thứ tự, tọa độ thật (không tính xoay) – không nằm trong log
+  let path = [];
+  const at = (x, y) => [x * st.m[0] + st.m[2], y * st.m[1] + st.m[3]];
+  function track(k, a) {
+    if (k === "beginPath") path = [];
+    else if (k === "moveTo" || k === "lineTo") path.push(at(a[0], a[1]));
+    else if (k === "roundRect" || k === "rect" || k === "fillRect") path = [...(k === "fillRect" ? [] : path), at(a[0], a[1]), at(a[0] + a[2], a[1] + a[3])];
+    else if (k === "arc") path.push(at(a[0] - a[2], a[1] - a[2]), at(a[0] + a[2], a[1] + a[2]));
+    if ((k !== "fill" && k !== "stroke" && k !== "fillRect") || !path.length) return;
+    const xs = path.map((p) => p[0]), ys = path.map((p) => p[1]);
+    shapes.push({ op: k === "stroke" ? "stroke" : "fill", color: k === "stroke" ? st.strokeStyle : st.fillStyle, alpha: st.globalAlpha, width: st.lineWidth, pts: path.slice(),
+      x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) });
+  }
   let st = { globalAlpha: 1, font: "600 10px x", fillStyle: "", m: [1, 1, 0, 0] };
   const stack = [];
   const size = () => Number(/([\d.]+)px/.exec(st.font)[1]);
@@ -30,6 +42,7 @@ module.exports = function fakeCanvas() {
       return (...a) => {
         if (a.some((v) => typeof v === "number" && !isFinite(v))) throw new Error(String(k) + " nhận số hỏng: " + a);
         log.push([k, ...a, st.globalAlpha, ...st.m]);
+        track(k, a);
       };
     },
     set(_o, k, v) {
@@ -38,5 +51,5 @@ module.exports = function fakeCanvas() {
       return true;
     }
   });
-  return { ctx, log, texts, depth: () => stack.length };
+  return { ctx, log, texts, shapes, depth: () => stack.length };
 };

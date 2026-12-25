@@ -25,7 +25,7 @@
         if (it.beat.pic) Pics.draw(ctx, it.beat.pic, cx, y + size / 2, size, c.t - it.start, th);
         Draw.drawText(ctx, L, cx, y + size + 24, { align: "center", color: th.text, em: th.accent, word: Draw.rise(c.t - it.start - 0.15, Draw.pace(0.06, it.dur, L.count), 24) });
       });
-      c.mark(it, cx - Math.max(size * 0.78, L.w) / 2, y, Math.max(size * 0.78, L.w), total);
+      Pics.mark(c, it, cx - Math.max(size * 0.78, L.w) / 2, y, Math.max(size * 0.78, L.w), total, { free: { x: cx - cw / 2 - (n > 1 && !F.vertical ? 0 : 76), y: area.y, w: cw + (n > 1 && !F.vertical ? 0 : 152), h: area.h + 60 }, order: n > 1 && !F.vertical ? ["down"] : ["right"] });
     });
   };
 
@@ -55,7 +55,7 @@
           Draw.drawText(ctx, H, left, y, { color: th.accent });
           if (N.h) Draw.drawText(ctx, N, left, y + H.h, { color: th.text, em: th.accent });
         });
-        c.mark(it, x + 70 + ps, y, Math.max(H.w, N.w), H.h + N.h);
+        Pics.mark(c, it, x + 70 + ps, y, Math.max(H.w, N.w), H.h + N.h, { free: { x: x + 70 + ps, y, w: w + 110, h: each } });
       });
       return;
     }
@@ -72,7 +72,7 @@
         Draw.drawText(ctx, H, cx, y - 40 - H.h - (1 - p) * 30, { align: "center", color: th.accent });
         if (N.h) Draw.drawText(ctx, N, cx, y + 44 + (1 - p) * 30, { align: "center", color: th.text, em: th.accent });
       });
-      c.mark(it, cx - Math.max(H.w, N.w) / 2, y - 40 - H.h, Math.max(H.w, N.w), H.h + 84 + N.h);
+      Pics.mark(c, it, cx - Math.max(H.w, N.w) / 2, y - 40 - H.h, Math.max(H.w, N.w), H.h + 84 + N.h, { free: { x: cx - cw / 2, y: area.y, w: cw, h: area.h + 60 }, order: ["down"] });
     });
   };
 
@@ -146,7 +146,7 @@
         if (it.beat.pic) Pics.draw(ctx, it.beat.pic, tx + ps / 2, my, ps, c.t - it.start, th, { quiet: true });
         Draw.drawText(ctx, L, tx + ps + (ps ? 20 : 0), my - L.h / 2, { color: th.text, em: th.accent });
       });
-      c.mark(it, tx, my - L.h / 2, ps + (ps ? 20 : 0) + L.w, L.h);
+      Pics.mark(c, it, tx, my - L.h / 2, ps + (ps ? 20 : 0) + L.w, L.h, { free: { x: tx, y: my, w: tw + 110, h: L.h } });
     });
   };
 })(window);

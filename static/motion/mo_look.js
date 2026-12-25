@@ -11,6 +11,7 @@
   const EMOJI = '"Segoe UI Emoji"';
   const PEN = 0.35;            // giây một mảng màu trượt vào
   const SIDE = 600, TOP = 440; // bề ngang cột màu (khung ngang), chiều cao dải màu (khung dọc) của kiểu Khối màu
+  const LEAVE = 0.25;          // giây hình trong cột mờ đi trước khi hình sau vào
   const PANEL = ["quote", "timeline", "pyramid"];   // loại cảnh vẽ kiểu cũ, đặt trên 1 thẻ lớn cho khỏi trống
 
   // ---------- ảnh vẽ sẵn ----------
@@ -227,16 +228,32 @@
   function headOf(sc) { return sc.beats.length && sc.beats[0].kind === "heading" ? sc.beats[0].text : sc.title; }
 
   /* Mỗi cảnh: tone = màu của phần (cùng tên phần thì cùng màu); part = mảng màu dưới nội dung, chỉ kiểu Khối màu có:
-     "kin" kín khung (tiêu đề, chữ chốt) · "doi" 2 nửa (so sánh) · "cot" cột màu mang tên phần · "" không có. */
-  function plan(scenes, th, stage) {
+     "kin" kín khung (tiêu đề, chữ chốt) · "doi" 2 nửa (so sánh) · "cot" cột màu mang tên phần · "" không có.
+     stage = phần để MotionStage vẽ: khung ngang có cột thì {hình} trong lời vào cột (icons), nội dung không phải nhường chỗ. */
+  function plan(scenes, th, stage, timing, vertical) {
     if (!th.look) return null;
     let key = null, tone = -1;
     return scenes.map((sc, i) => {
       const own = sc.type === "title" ? "#" + i : headOf(sc) || "canh" + i, pics = !!stage[i] && stage[i].pics.length > 0;
       if (own !== key) { key = own; tone++; }
       const kind = sc.type === "title" || sc.type === "kinetic" ? "kin" : sc.type === "compare" && !pics ? "doi" : headOf(sc) ? "cot" : "";
-      return { tone: tone % 4, part: th.look === "khoi" ? kind : "", key };
+      const part = th.look === "khoi" ? kind : "", inside = part === "cot" && pics && !vertical;
+      return { tone: tone % 4, part, key, stage: inside ? { ...stage[i], pics: [] } : stage[i], icons: part === "cot" ? shown(sc, timing.scenes[i], inside ? stage[i].pics : []) : [] };
     });
+  }
+
+  // Các hình lần lượt hiện trong cột: hình của mục đang đọc, và {hình} trong lời (giữ tới hình sau) → [{icon, start, end, size}].
+  function shown(sc, tm, pics) {
+    const own = sc.type === "pic" ? [] : sc.beats.flatMap((b, j) => (b.kind === "heading" ? [] : [{ icon: b.pic, own: true, start: tm.beats[j].start, size: 320 }]));
+    const out = [];
+    let cur = null;
+    for (const e of [...own, ...pics.map((p) => ({ icon: p.pic, start: p.start, size: 400 }))].sort((a, b) => a.start - b.start)) {
+      if (!e.icon && !(cur && cur.own)) continue;
+      if (cur) cur.end = e.start;
+      cur = e.icon ? { ...e, end: Infinity } : null;
+      if (cur) out.push(cur);
+    }
+    return out;
   }
 
   // Khung an toàn: kiểu mới dùng sát mép hơn một chút (vẫn chừa 5%), để hình to và khung đỡ trống. Có phụ đề thì chừa đáy như cũ.
@@ -244,9 +261,10 @@
 
   /* Vẽ phần dưới cùng rồi thu c.F về chỗ còn lại. Đứng ngoài MotionStage nên {phóng to}, {hình} không kéo hay đè lên nó.
      out: 0..1 cảnh đang tắt. Đặt thêm vào c: tone, part, side (chỗ tên phần, để khoanh), th (màu riêng của mảng kín khung),
-     enter (khung thẻ hiện ra đầu cảnh), F0 (cả vùng nội dung; F nhỏ hơn F0 = đang nhường chỗ cho {hình}). */
+     th.spots (chỗ ghi mảng màu dưới từng vùng chữ, xem Pics.mark), enter (khung thẻ hiện ra đầu cảnh), F0 (cả vùng nội dung; F nhỏ hơn F0 = đang nhường chỗ cho {hình}). */
   function begin(c, look, i, out) {
     ground(c, look, i, out);
+    c.th = { ...c.th, spots: new Map() };
     c.enter = i ? progress(c.t, c.tm.start, 0.25) : 1;
     c.F0 = c.F;
   }
@@ -280,7 +298,7 @@
         ctx.fillRect(F.W / 2 + (1 - p) * F.W / 2, y, F.W / 2, F.H - y);
         if (L) {
           Draw.drawText(ctx, L, F.W / 2, F.y, { align: "center", color: th.text, em: th.accent, word });
-          c.side = { x: (F.W - L.w) / 2, y: F.y, w: L.w, h: L.h };
+          c.side = { x: (F.W - L.w) / 2, y: F.y, w: L.w, h: L.h, spot: { fill: th.bg, free: { x: 20, y: 0, w: F.W - 40, h: y } } };
         }
         const top = L ? y + 40 : F.y + 20;
         c.F = { ...F, y: top, h: F.y + F.h - top };
@@ -291,12 +309,12 @@
       if (s) ctx.drawImage(s, dx, dy); else wash(ctx, dx, dy, w, h, color);
       const y = F.vertical ? F.y - 14 + (204 - L.h) / 2 : F.y + 24;
       Draw.drawText(ctx, L, F.x + dx, y + dy, { color: th.on[me.tone], em: th.on[me.tone], word });
-      c.side = { x: F.x, y, w: L.w, h: L.h };
+      c.side = { x: F.x, y, w: L.w, h: L.h, spot: { fill: color, free: { x: 0, y: 0, w: w - 10, h: h - 10 }, order: ["right", "down"] } };
       c.F = F.vertical ? { ...F, y: TOP + 44, h: F.y + F.h - TOP - 44 } : { ...F, x: SIDE + 72, w: F.x + F.w - SIDE - 72 };
-      const now = c.items[c.pos];   // hình của mục đang đọc, phóng to ở cột
-      if (now && now.beat.pic && sc.type !== "pic" && t >= now.start) {
-        const size = F.vertical ? 190 : Math.min(320, F.y + F.h - y - L.h - 60);
-        if (size > 120) global.MotionPics.draw(ctx, now.beat.pic, F.vertical ? F.x + F.w - 95 : w / 2 + dx, F.vertical ? F.y + 88 + dy : F.y + F.h - size / 2, size, t - now.start, th, { bare: true, quiet: true, color: th.on[me.tone] });
+      for (const g of me.icons) {
+        if (t < g.start || t >= g.end) continue;
+        const size = F.vertical ? 190 : Math.min(g.size, F.y + F.h - y - L.h - 60), gone = (same(i + 1) ? 1 - out : 1) * (1 - progress(t, g.end - LEAVE, LEAVE));   // cột đứng yên thì hình tự mờ
+        faded(ctx, gone, () => global.MotionPics.draw(ctx, g.icon, F.vertical ? F.x + F.w - 95 : w / 2 + dx, F.vertical ? F.y + 88 + dy : F.y + F.h - size / 2, size, t - g.start, th, { bare: true, quiet: true, color: th.on[me.tone] }));
       }
     });
   }
@@ -318,7 +336,7 @@
     const { ctx, F, th, sc, tm, t } = c, own = sc.beats[0].kind === "heading", text = headOf(sc);
     let area = { x: F.x, y: F.y, w: F.w, h: F.h }, k = 1;
     if (c.side) {
-      if (own && !c.zoomed) c.mark({ j: 0 }, c.side.x, c.side.y, c.side.w, c.side.h);
+      if (own && !c.zoomed) global.MotionPics.mark(c, { j: 0 }, c.side.x, c.side.y, c.side.w, c.side.h, c.side.spot);
     } else if (text) {
       const L = Draw.layout(ctx, text, { size: F.vertical ? 62 : 66, min: 30, maxW: F.w - 52, maxH: F.h * 0.17, weight: 800 });
       const b0 = tm.beats[0], b1 = tm.beats[1], age = t - b0.start, step = (n) => Draw.pace(0.06, b0.dur, n);
@@ -335,9 +353,9 @@
           card(ctx, F.x, F.y, F.w, F.h, th, { fill: th.colors[c.tone], deco: true });
           Draw.drawText(ctx, B, F.x + F.w / 2, y, { align: "center", color: th.on[c.tone], em: th.on[c.tone], word: Draw.rise(age, step(B.count), 40) });
         });
-        if (k < 0.5) c.mark({ j: 0 }, F.x + (F.w - B.w) / 2, y, B.w, B.h);
+        if (k < 0.5) global.MotionPics.mark(c, { j: 0 }, F.x + (F.w - B.w) / 2, y, B.w, B.h, { fill: th.colors[c.tone], free: { x: F.x + 10, y: F.y + 10, w: F.w - 20, h: F.h - 20 }, order: ["right", "left", "down"] });
       }
-      if (own && k >= 0.5) c.mark({ j: 0 }, F.x + 48, F.y, L.w, L.h);
+      if (own && k >= 0.5) global.MotionPics.mark(c, { j: 0 }, F.x + 48, F.y, L.w, L.h, { fill: th.bg, free: { x: F.x + 48, y: F.y, w: F.w, h: L.h } });
       const top = L.h + 36;
       area = { x: F.x, y: F.y + top, w: F.w, h: F.h - top };
     }
