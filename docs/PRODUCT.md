@@ -3,6 +3,7 @@
 ## Mục tiêu
 **Làm video dài và video ngắn kiếm được tiền trên YouTube, TikTok, Facebook và nền tảng khác, không để kênh bị tắt kiếm tiền.** (người dùng chốt 25/12/2026)
 Mọi ý tưởng và kế hoạch phải qua 5 câu hỏi ở [KIEM_TIEN.md](KIEM_TIEN.md).
+**Hướng kênh** (người dùng chốt 25/12/2026): cảm xúc, hài, giá trị tinh thần; kiến thức chỉ là bằng chứng. Lời hứa, khung tập, kho chủ đề: [specs/kenh_cam_xuc.md](specs/kenh_cam_xuc.md).
 
 ## App làm gì
 AI Voice Studio có 2 phòng:
@@ -13,7 +14,7 @@ AI Voice Studio có 2 phòng:
 Chỉ chủ dự án tự dùng (Windows, máy không GPU). Không làm cài đặt cho người khác, tài khoản, máy chủ.
 
 ## Thước đo chính (mỗi kế hoạch mới ghi 1 dòng: cải thiện thước đo nào, cho loại video nào)
-1. **⭐ Hình** và **⭐ Giọng**: bạn chấm 1–5 mỗi video (mục A của [BUOI_THU.md](BUOI_THU.md)). Điểm quan trọng nhất.
+1. **⭐ Hình** và **⭐ Giọng**: bạn chấm 1–5 mỗi video (mục A của [BUOI_THU.md](BUOI_THU.md)). Điểm quan trọng nhất. Kèm **số chỗ bạn cười, số chỗ bạn thấy chạm**.
 2. **Số phút làm 1 video** (kịch bản → MP4). Mục tiêu ≤ 30 phút cho video 1–2 phút.
 3. **Tiền/video = 0đ** (không gọi API trả tiền; gói Pro thì được). Ngoại lệ duy nhất: bạn tự bấm 🔊, giá ước tính ghi trên nút (≈ 230đ/phút, từ 1/1/2027 ≈ 470đ/phút).
 **Đường tùy chọn khi chưa muốn thu giọng ngay** (25/12/2026): lời đạt cổng 4 sao → 🔊 máy đọc → video đạt cổng 4 sao và bạn cho ≥ 4 → mới tự thu, hoặc đăng luôn bản máy đọc có nhãn AI. Tốn thêm ≈ 230đ/phút (từ 1/1/2027 ≈ 470đ) và 1 lần xuất; mặc định vẫn là tự thu, 0đ.
@@ -21,8 +22,8 @@ Chỉ chủ dự án tự dùng (Windows, máy không GPU). Không làm cài đ�
 Không cải thiện được thước đo nào → ghi `docs/ideas.md`, chưa làm.
 
 ## Loại video ưu tiên
-1. 🎓 Kiến thức 16:9 (YouTube): sơ đồ, số chạy, so sánh, chữ chốt.
-2. 📱 Kiến thức 9:16 (Shorts, TikTok, Reels): cùng chủ đề, khung dọc; bản cho TikTok nên trên 1 phút.
+1. 🎓 16:9 (YouTube): chuyện đời thường có nhân vật và thí nghiệm; dài thì ghép 4–5 tập, viết lại lời nối.
+2. 📱 9:16 (Shorts, TikTok, Reels): cùng chủ đề, khung dọc; bản cho TikTok nên trên 1 phút.
 Loại mới này ghi từ GĐ0 (23/12/2026). Video không cần đồ họa chuyển động (vlog, quay thật) chưa thuộc phạm vi.
 
 ## Nhịp làm việc
