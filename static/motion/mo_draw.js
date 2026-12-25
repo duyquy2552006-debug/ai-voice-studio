@@ -214,7 +214,7 @@
     const room = Math.max(1, Math.floor(maxH / lineH + 1e-6));
     if (lines.length > room) lines = clip(ctx, lines, room, o.maxW);
     const L = {
-      size, weight, lineH, lines, broken: r.broken, count: r.count,
+      size, weight, lineH, lines, broken: r.broken, cut: r.lines.length > room, count: r.count,   // cut: phải bỏ bớt chữ, thay bằng "…"
       w: lines.reduce((m, l) => Math.max(m, l.width), 0), h: Math.max(1, lines.length) * lineH
     };
     if (key) {

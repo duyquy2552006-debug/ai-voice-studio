@@ -267,6 +267,7 @@
     c.th = { ...c.th, spots: new Map() };
     c.enter = i ? progress(c.t, c.tm.start, 0.25) : 1;
     c.F0 = c.F;
+    c.base = c.ctx.getTransform();
   }
 
   function ground(c, look, i, out) {
@@ -336,7 +337,10 @@
     const { ctx, F, th, sc, tm, t } = c, own = sc.beats[0].kind === "heading", text = headOf(sc);
     let area = { x: F.x, y: F.y, w: F.w, h: F.h }, k = 1;
     if (c.side) {
-      if (own && !c.zoomed) global.MotionPics.mark(c, { j: 0 }, c.side.x, c.side.y, c.side.w, c.side.h, c.side.spot);
+      if (own && !c.zoomed) {   // cột đứng yên, còn MotionStage dời nội dung để nhường chỗ {hình}: bù lại phần dời
+        const m = ctx.getTransform(), dx = (m.e - c.base.e) / m.a, dy = (m.f - c.base.f) / m.d, { x, y, w, h, spot } = c.side;
+        global.MotionPics.mark(c, { j: 0 }, x - dx, y - dy, w, h, { ...spot, free: { ...spot.free, x: spot.free.x - dx, y: spot.free.y - dy } });
+      }
     } else if (text) {
       const L = Draw.layout(ctx, text, { size: F.vertical ? 62 : 66, min: 30, maxW: F.w - 52, maxH: F.h * 0.17, weight: 800 });
       const b0 = tm.beats[0], b1 = tm.beats[1], age = t - b0.start, step = (n) => Draw.pace(0.06, b0.dur, n);

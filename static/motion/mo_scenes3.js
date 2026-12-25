@@ -44,7 +44,7 @@
     };
     if (F.vertical) {
       const x = area.x + 40, each = area.h / n, ps = pics ? 130 : 0, w = area.w - 110 - ps;
-      const ho = same(ctx, heads, { size: 72, min: 30, maxW: w, maxH: each * 0.4, weight: 800 }), no = same(ctx, notes, { size: 50, min: 26, maxW: w, maxH: each * 0.46, weight: 600 });
+      const ho = same(ctx, heads, { size: 72, min: 30, maxW: w, maxH: each * 0.4, weight: 800 }), no = same(ctx, notes, { size: 50, min: 26, maxW: w, maxH: each * (th.look ? 0.54 : 0.46), weight: 600 });
       Draw.chalk(ctx, x, area.y, x, area.y + area.h * reach, 1, th.muted, 8, c.seed);
       list.forEach((it, k) => {
         const H = Draw.layout(ctx, heads[k], ho), N = notes[k] ? Draw.layout(ctx, notes[k], no) : { h: 0, w: 0 }, cy = area.y + each * (k + 0.5), y = cy - (H.h + N.h) / 2;
