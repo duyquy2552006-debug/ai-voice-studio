@@ -25,7 +25,7 @@
         if (it.beat.pic) Pics.draw(ctx, it.beat.pic, cx, y + size / 2, size, c.t - it.start, th);
         Draw.drawText(ctx, L, cx, y + size + 24, { align: "center", color: th.text, em: th.accent, word: Draw.rise(c.t - it.start - 0.15, Draw.pace(0.06, it.dur, L.count), 24) });
       });
-      c.mark(it, cx - Math.max(size * 0.78, L.w) / 2, y, Math.max(size * 0.78, L.w), total);
+      Pics.mark(c, it, cx - Math.max(size * 0.78, L.w) / 2, y, Math.max(size * 0.78, L.w), total, { free: { x: cx - cw / 2 - (n > 1 && !F.vertical ? 0 : 76), y: area.y, w: cw + (n > 1 && !F.vertical ? 0 : 152), h: area.h + 60 }, order: n > 1 && !F.vertical ? ["down"] : ["right"] });
     });
   };
 
@@ -44,7 +44,7 @@
     };
     if (F.vertical) {
       const x = area.x + 40, each = area.h / n, ps = pics ? 130 : 0, w = area.w - 110 - ps;
-      const ho = same(ctx, heads, { size: 72, min: 30, maxW: w, maxH: each * 0.4, weight: 800 }), no = same(ctx, notes, { size: 50, min: 26, maxW: w, maxH: each * 0.46, weight: 600 });
+      const ho = same(ctx, heads, { size: 72, min: 30, maxW: w, maxH: each * 0.4, weight: 800 }), no = same(ctx, notes, { size: 50, min: 26, maxW: w, maxH: each * (th.look ? 0.54 : 0.46), weight: 600 });
       Draw.chalk(ctx, x, area.y, x, area.y + area.h * reach, 1, th.muted, 8, c.seed);
       list.forEach((it, k) => {
         const H = Draw.layout(ctx, heads[k], ho), N = notes[k] ? Draw.layout(ctx, notes[k], no) : { h: 0, w: 0 }, cy = area.y + each * (k + 0.5), y = cy - (H.h + N.h) / 2;
@@ -55,7 +55,7 @@
           Draw.drawText(ctx, H, left, y, { color: th.accent });
           if (N.h) Draw.drawText(ctx, N, left, y + H.h, { color: th.text, em: th.accent });
         });
-        c.mark(it, x + 70 + ps, y, Math.max(H.w, N.w), H.h + N.h);
+        Pics.mark(c, it, x + 70 + ps, y, Math.max(H.w, N.w), H.h + N.h, { free: { x: x + 70 + ps, y, w: w + 110, h: each } });
       });
       return;
     }
@@ -72,7 +72,7 @@
         Draw.drawText(ctx, H, cx, y - 40 - H.h - (1 - p) * 30, { align: "center", color: th.accent });
         if (N.h) Draw.drawText(ctx, N, cx, y + 44 + (1 - p) * 30, { align: "center", color: th.text, em: th.accent });
       });
-      c.mark(it, cx - Math.max(H.w, N.w) / 2, y - 40 - H.h, Math.max(H.w, N.w), H.h + 84 + N.h);
+      Pics.mark(c, it, cx - Math.max(H.w, N.w) / 2, y - 40 - H.h, Math.max(H.w, N.w), H.h + 84 + N.h, { free: { x: cx - cw / 2, y: area.y, w: cw, h: area.h + 60 }, order: ["down"] });
     });
   };
 
@@ -121,7 +121,7 @@
     const { ctx, F, th } = c;
     const area = kit.header(c), list = kit.page(c, c.items, c.pos, LAYERS), n = list.length;
     if (!n) return;
-    const pw = F.vertical ? area.w * 0.46 : Math.min(area.w * 0.46, area.h * 1.15), ph = Math.min(area.h, pw * (F.vertical ? 1.5 : 1)), top = area.y + (area.h - ph) / 2;
+    const pw = F.vertical ? area.w * 0.46 : Math.min(area.w * (th.look && area.w < 900 ? 0.36 : 0.46), area.h * 1.15), ph = Math.min(area.h, pw * (F.vertical ? 1.5 : 1)), top = area.y + (area.h - ph) / 2;
     const cx = area.x + pw / 2, each = ph / n, tx = area.x + pw + 40, tw = area.w - pw - 40, ps = list.some((it) => it.beat.pic) ? Math.min(each * 0.8, 120) : 0;
     const o = same(ctx, list.map((it) => it.beat.text), { size: 64, min: 26, maxW: tw - ps - (ps ? 20 : 0), maxH: each * 0.88, weight: 600 });
     list.forEach((it, k) => {
@@ -132,8 +132,9 @@
         ctx.beginPath();
         [[-half(y0), y0], [half(y0), y0], [half(y1), y1], [-half(y1), y1]].forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"](cx + x, y + drop));
         ctx.closePath();
-        ctx.fillStyle = on ? th.accent : th.box;
-        ctx.strokeStyle = on ? th.accent : th.muted;
+        const hot = th.look ? th.colors[it.k % 4] : th.accent;   // kiểu mới: mỗi tầng 1 màu
+        ctx.fillStyle = on ? hot : th.look ? th.soft[it.k % 4] : th.box;
+        ctx.strokeStyle = on || th.look ? hot : th.muted;
         ctx.lineWidth = 5;
         ctx.lineJoin = "round";
         ctx.fill();
@@ -145,7 +146,7 @@
         if (it.beat.pic) Pics.draw(ctx, it.beat.pic, tx + ps / 2, my, ps, c.t - it.start, th, { quiet: true });
         Draw.drawText(ctx, L, tx + ps + (ps ? 20 : 0), my - L.h / 2, { color: th.text, em: th.accent });
       });
-      c.mark(it, tx, my - L.h / 2, ps + (ps ? 20 : 0) + L.w, L.h);
+      Pics.mark(c, it, tx, my - L.h / 2, ps + (ps ? 20 : 0) + L.w, L.h, { free: { x: tx, y: my, w: tw + 110, h: L.h } });
     });
   };
 })(window);

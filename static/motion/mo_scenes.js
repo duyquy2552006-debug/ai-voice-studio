@@ -36,6 +36,7 @@
 
   // Tên phần ở đầu cảnh. Có nhịp 'heading' → hiện to giữa khung khi đọc, rồi thu lên góc nhường chỗ cho nội dung.
   function header(c) {
+    if (c.th.look) return global.MotionLook.head(c);
     const { ctx, F, th, sc } = c;
     const own = sc.beats.length > 0 && sc.beats[0].kind === "heading";
     const text = own ? sc.beats[0].text : sc.title;
@@ -65,22 +66,26 @@
   // Hộp của sơ đồ và vòng lặp. pics: trong cảnh có hộp kèm hình → chừa chỗ (hộp cao: hình trên chữ, hộp dẹt: hình bên trái).
   function nodeText(c, texts, bw, bh, pics) {
     const tall = bh >= 240, ps = !pics ? 0 : tall ? Math.min(190, bh * 0.48) : Math.min(120, bh * 0.75, bw * 0.3);
-    const o = { min: 24, maxW: bw - 56 - (tall ? 0 : ps), maxH: bh - 40 - (tall ? ps : 0), weight: 600, tall, ps };
+    const o = { min: 24, maxW: bw - (c.th.look ? 40 : 56) - (tall ? 0 : ps), maxH: bh - (c.th.look ? 20 : 40) - (tall ? ps : 0), weight: 600, tall, ps };
     return { ...o, size: Math.min(...texts.map((s) => Draw.layout(c.ctx, s, { size: 66, ...o }).size)) };
   }
 
   function node(c, it, x, y, bw, bh, o) {
-    const { ctx, th } = c, now = it.k === c.pos, p = progress(c.t, it.start, 0.4), color = now ? th.onAccent : th.text;
+    const { ctx, th } = c, now = it.k === c.pos, p = progress(c.t, it.start, 0.4), i = it.k % 4;
+    const color = !now ? th.text : th.look ? th.on[i] : th.onAccent, hot = th.look ? th.colors[i] : th.accent;   // kiểu mới: mỗi hộp 1 màu
     faded(ctx, progress(p, 0, 0.4), () => {
       const s = lerp(0.8, 1, ease("outBack", p)), L = Draw.layout(ctx, it.beat.text, o), ps = it.beat.pic ? o.ps : 0;
       ctx.translate(x + bw / 2, y + bh / 2);
       ctx.scale(s, s);
-      Draw.box(ctx, -bw / 2, -bh / 2, bw, bh, 26, now ? th.accent : th.box, now ? th.accent : th.muted, 5);
-      const px = o.tall ? 0 : -bw / 2 + 24 + ps / 2, py = o.tall ? -(L.h + ps) / 2 + ps / 2 : 0;
-      if (ps) global.MotionPics.draw(ctx, it.beat.pic, px, py, ps, c.t - it.start, th, { quiet: true, color: now ? th.onAccent : th.accent });
+      Draw.box(ctx, -bw / 2, -bh / 2, bw, bh, 26, now ? hot : th.box, now || th.look ? hot : th.muted, 5);
+      const px = o.tall ? 0 : -bw / 2 + 24 + ps / 2, py = o.tall ? -(L.h + ps) / 2 + ps / 2 - (th.look ? ps * 0.05 : 0) : 0;
+      if (ps) global.MotionPics.draw(ctx, it.beat.pic, px, py, th.look ? ps * 0.86 : ps, c.t - it.start, th, { quiet: true, tone: i, color: now && !th.look ? th.onAccent : hot });
       Draw.drawText(ctx, L, o.tall ? 0 : ps / 2, -L.h / 2 + (o.tall ? ps / 2 : 0), { align: "center", color });
     });
-    c.mark(it, x, y, bw, bh);
+    // Mũi tên: sơ đồ ngang thì chỉ từ dưới lên; còn lại từ phía mép khung, không đứng giữa 2 hộp.
+    const F = c.F, flat = c.sc.type === "diagram" && !F.vertical;
+    global.MotionPics.mark(c, it, x, y, bw, bh, { fill: now ? hot : null, free: flat ? { x, y: F.y, w: bw, h: F.h } : { x: F.x - 76, y, w: F.w + 152, h: bh },
+      order: flat ? ["down", "up"] : x + bw / 2 < F.x + F.w / 2 - 1 ? ["left"] : ["right"] });
   }
 
   // ---------- từng loại cảnh ----------
@@ -140,7 +145,7 @@
       list.forEach((it, k) => {
         const L = S.items[k];
         Draw.drawText(ctx, L, area.x, y, { color: th.text, em: th.accent, word: Draw.rise(c.t - it.start, Draw.pace(0.14, it.dur, L.count), 24) });
-        c.mark(it, area.x, y, L.w, L.h);
+        global.MotionPics.mark(c, it, area.x, y, L.w, L.h, { free: { x: area.x, y, w: area.w + 110, h: L.h } });
         y += L.h + S.gap;
       });
     },
@@ -274,15 +279,17 @@
   function buildModel(scenes, o) {
     const opt = o || {};
     let chot = 0;
-    const timing = opt.timing || Core.estimateTiming(scenes);
+    const timing = opt.timing || Core.estimateTiming(scenes), theme = Draw.themeOf(opt.theme), Look = global.MotionLook;
+    const stage = global.MotionStage.plan(scenes, timing, opt.infoOf), frame = Look.frame(Draw.frameOf(opt.aspect, !!opt.subs), theme, !!opt.subs);
     return {
       scenes,
       timing,
-      stage: global.MotionStage.plan(scenes, timing, opt.infoOf),
+      stage,
+      look: Look.plan(scenes, theme, stage, timing, frame.vertical),   // null = kiểu cũ
       subs: opt.subs || null,
       images: opt.images || null,
-      frame: Draw.frameOf(opt.aspect, !!opt.subs),
-      theme: Draw.themeOf(opt.theme),
+      frame,
+      theme,
       kineticNo: scenes.map((s) => (s.type === "kinetic" ? chot++ : 0))
     };
   }
@@ -318,6 +325,7 @@
     ctx.globalAlpha = 1;
     Draw.background(ctx, F, th, t);
     const i = model.scenes.length ? sceneAt(model, t) : -1;
+    let view = F;   // vùng nội dung, để phụ đề đứng giữa đó chứ không vắt qua cột màu
     if (i >= 0 && model.scenes[i].beats.length && PAINT[model.scenes[i].type]) {
       const sc = model.scenes[i], tm = model.timing.scenes[i];
       const items = [];
@@ -328,16 +336,23 @@
       items.forEach((it, k) => { if (it.start <= t) pos = k; });
       const last = i === model.scenes.length - 1;
       const out = last ? 0 : progress(t, tm.start + tm.dur, EXIT);
+      const c = { ctx, F, th, sc, tm, t, seed: "canh" + i + "-", no: model.kineticNo[i], items, pos, images: model.images, mark() {} };
+      const paint = (model.look && global.MotionLookVe[sc.type]) || PAINT[sc.type];
+      const st = model.look ? model.look[i].stage : model.stage[i];
+      if (model.look) {
+        global.MotionLook.begin(c, model.look, i, out);
+        view = c.F0;
+      }
       faded(ctx, 1 - out, () => {
         ctx.translate(0, -40 * out * out);
-        const c = { ctx, F, th, sc, tm, t, seed: "canh" + i + "-", no: model.kineticNo[i], items, pos, images: model.images, mark() {} };
+        if (model.look) global.MotionLook.guard(c, st);
         if (!items.length) header(c);
-        else if (model.stage[i]) global.MotionStage.show(c, model.stage[i], PAINT[sc.type]);
-        else PAINT[sc.type](c);
+        else if (st) global.MotionStage.show(c, st, paint);
+        else paint(c);
       });
     }
     const cue = model.subs && global.MotionSubs.cueAt(model.subs, t);
-    if (cue) subtitle(ctx, F, th, cue.text);
+    if (cue) subtitle(ctx, view, th, cue.text);
     ctx.restore();
   }
 

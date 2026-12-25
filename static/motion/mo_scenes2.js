@@ -65,7 +65,7 @@
     const zone = now.beat.zone || { x: 0, y: 0, w: 1, h: 1 };
     c.mark(now, x + zone.x * w, y + zone.y * h, zone.w * w, zone.h * h);
     const L = Ls[c.pos];
-    if (L) Draw.drawText(ctx, L, F.x + F.w / 2, y + h + 28, { align: "center", color: th.text, em: th.accent, word: Draw.rise(c.t - now.start, Draw.pace(0.06, now.dur, L.count), 24) });
+    if (L) Draw.drawText(ctx, L, area.x + area.w / 2, y + h + 28, { align: "center", color: th.text, em: th.accent, word: Draw.rise(c.t - now.start, Draw.pace(0.06, now.dur, L.count), 24) });
   };
 
   // ---------- biểu đồ cột ----------

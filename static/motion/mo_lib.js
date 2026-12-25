@@ -5,134 +5,134 @@
 
   const Core = global.MotionCore;
 
-  // Mỗi dòng: tên | nét trong mo_icons.js | chuyển động (mo_pics.js) | từ khóa để máy tự ghép (cũng dùng làm tên gọi khác)
+  // Mỗi dòng: tên | nét trong mo_icons.js | chuyển động (mo_pics.js) | hình màu (emoji có sẵn của Windows, dùng ở kiểu hình mới; "-" = không có, vẽ nét) | từ khóa để máy tự ghép (cũng dùng làm tên gọi khác)
   const PICS = {
     "Con người": `
-người | user | nay | một người, cá nhân
-nhóm người | users | nay | mọi người, cộng đồng, khách hàng, đám đông, đồng nghiệp, bạn bè
-não | brain | dap | bộ não, trí nhớ, trí não, suy nghĩ, ghi nhớ, tâm lý, thần kinh
-trái tim | heart | dap | tim, tình yêu, yêu thương, sức khỏe, tim mạch
-mắt | eye | nay | đôi mắt, thị giác, quan sát
-tai | ear | lac | thính giác, lắng nghe
-bàn tay | hand | lac | giơ tay
-bắt tay | handshake | nay | hợp tác, thỏa thuận, đối tác
-em bé | baby | lac | trẻ em, trẻ nhỏ, đứa trẻ
-mặt cười | smile | nay | vui vẻ, hạnh phúc, hài lòng
-mặt buồn | frown | lac | buồn bã, thất vọng, chán nản, căng thẳng
-xương | bone | lac | bộ xương, xương khớp
-tập luyện | dumbbell | nay | tập thể dục, cơ bắp, rèn luyện, tập gym`,
+người | user | nay | 🧑 | một người, cá nhân
+nhóm người | users | nay | 👥 | mọi người, cộng đồng, khách hàng, đám đông, đồng nghiệp, bạn bè
+não | brain | dap | 🧠 | bộ não, trí nhớ, trí não, suy nghĩ, ghi nhớ, tâm lý, thần kinh
+trái tim | heart | dap | ❤️ | tim, tình yêu, yêu thương, sức khỏe, tim mạch
+mắt | eye | nay | 👀 | đôi mắt, thị giác, quan sát
+tai | ear | lac | 👂 | thính giác, lắng nghe
+bàn tay | hand | lac | ✋ | giơ tay
+bắt tay | handshake | nay | 🤝 | hợp tác, thỏa thuận, đối tác
+em bé | baby | lac | 👶 | trẻ em, trẻ nhỏ, đứa trẻ
+mặt cười | smile | nay | 😊 | vui vẻ, hạnh phúc, hài lòng
+mặt buồn | frown | lac | 😞 | buồn bã, thất vọng, chán nản, căng thẳng
+xương | bone | lac | 🦴 | bộ xương, xương khớp
+tập luyện | dumbbell | nay | 🏋️ | tập thể dục, cơ bắp, rèn luyện, tập gym`,
     "Học tập": `
-sách | book-open | nay | quyển sách, cuốn sách, đọc sách, trang sách
-bút | pencil | lac | cây bút, viết ra, ghi chép, bài viết
-học vị | graduation-cap | nay | tốt nghiệp, sinh viên, học sinh, đại học, kiến thức
-bóng đèn | lightbulb | sang | đèn, ý tưởng, sáng tạo, mẹo, bí quyết
-kính hiển vi | microscope | nay | nghiên cứu, vi khuẩn, tế bào, phòng thí nghiệm
-bình thí nghiệm | flask-conical | lac | thí nghiệm, hóa học, hóa chất
-nguyên tử | atom | xoay | vật lý, phân tử, khoa học
-dna | dna | nay | gen, di truyền, adn
-trường học | school | nay | nhà trường, lớp học
-thước | ruler | lac | đo lường, kích thước
-máy tính bỏ túi | calculator | nay | tính toán, phép tính, toán học
-mảnh ghép | puzzle | lac | ghép lại, giải pháp`,
+sách | book-open | nay | 📖 | quyển sách, cuốn sách, đọc sách, trang sách
+bút | pencil | lac | ✏️ | cây bút, viết ra, ghi chép, bài viết
+học vị | graduation-cap | nay | 🎓 | tốt nghiệp, sinh viên, học sinh, đại học, kiến thức
+bóng đèn | lightbulb | sang | 💡 | đèn, ý tưởng, sáng tạo, mẹo, bí quyết
+kính hiển vi | microscope | nay | 🔬 | nghiên cứu, vi khuẩn, tế bào, phòng thí nghiệm
+bình thí nghiệm | flask-conical | lac | 🧪 | thí nghiệm, hóa học, hóa chất
+nguyên tử | atom | xoay | ⚛️ | vật lý, phân tử, khoa học
+dna | dna | nay | 🧬 | gen, di truyền, adn
+trường học | school | nay | 🏫 | nhà trường, lớp học
+thước | ruler | lac | 📏 | đo lường, kích thước
+máy tính bỏ túi | calculator | nay | 🧮 | tính toán, phép tính, toán học
+mảnh ghép | puzzle | lac | 🧩 | ghép lại, giải pháp`,
     "Tiền bạc": `
-tiền | circle-dollar-sign | lat | đồng tiền, tiền bạc, thu nhập, lương, chi phí, giá cả, lợi nhuận
-đồng xu | coins | nay | tiền lẻ, lãi suất, lãi kép
-heo đất | piggy-bank | nay | tiết kiệm, để dành
-ví tiền | wallet | nay | ví, cái ví, chi tiêu
-thẻ ngân hàng | credit-card | lat | thẻ tín dụng, thanh toán
-giỏ hàng | shopping-cart | nay | mua sắm, mua hàng, siêu thị
-món quà | gift | rung | quà, quà tặng, phần thưởng, miễn phí
-ngân hàng | landmark | nay | chính phủ, nhà nước, luật pháp
-tăng | trending-up | nay | tăng trưởng, tăng lên, phát triển, tiến bộ
-giảm | trending-down | nay | giảm xuống, sụt giảm, suy giảm, thua lỗ
-tỉ lệ | chart-pie | nay | phần trăm, tỷ lệ, thị phần
-công việc | briefcase | nay | đi làm, doanh nghiệp, công ty, kinh doanh`,
+tiền | circle-dollar-sign | lat | 💰 | đồng tiền, tiền bạc, thu nhập, lương, chi phí, giá cả, lợi nhuận
+đồng xu | coins | nay | 🪙 | tiền lẻ, lãi suất, lãi kép
+heo đất | piggy-bank | nay | 🐷 | tiết kiệm, để dành
+ví tiền | wallet | nay | 👛 | ví, cái ví, chi tiêu
+thẻ ngân hàng | credit-card | lat | 💳 | thẻ tín dụng, thanh toán
+giỏ hàng | shopping-cart | nay | 🛒 | mua sắm, mua hàng, siêu thị
+món quà | gift | rung | 🎁 | quà, quà tặng, phần thưởng, miễn phí
+ngân hàng | landmark | nay | 🏦 | chính phủ, nhà nước, luật pháp
+tăng | trending-up | nay | 📈 | tăng trưởng, tăng lên, phát triển, tiến bộ
+giảm | trending-down | nay | 📉 | giảm xuống, sụt giảm, suy giảm, thua lỗ
+tỉ lệ | chart-pie | nay | 📊 | phần trăm, tỷ lệ, thị phần
+công việc | briefcase | nay | 💼 | đi làm, doanh nghiệp, công ty, kinh doanh`,
     "Công nghệ": `
-điện thoại | smartphone | rung | mạng xã hội, ứng dụng, lướt mạng
-máy tính | laptop | nay | phần mềm, lập trình, máy vi tính
-rô bốt | bot | nay | trí tuệ nhân tạo, robot, người máy, tự động hóa
-con chip | cpu | nay | vi xử lý, bộ xử lý
-wifi | wifi | nay | mạng không dây, internet, kết nối mạng
-dữ liệu | database | nay | cơ sở dữ liệu, máy chủ, lưu trữ
-đám mây | cloud | bay | bầu trời
-ổ khóa | lock | lac | khóa, mật khẩu, bảo mật, khóa lại
-chìa khóa | key-round | lac | mấu chốt, then chốt
-lá chắn | shield-check | nay | bảo vệ, an toàn, miễn dịch
-bánh răng | settings | xoay | cơ chế, vận hành, cài đặt, động cơ
-pin | battery-charging | nay | năng lượng, sạc pin
-máy ảnh | camera | nay | chụp ảnh, bức ảnh, nhiếp ảnh
-quay phim | video | nay | video, bộ phim, thước phim
-micro | mic | nay | thu âm, giọng nói, phát biểu
-tai nghe | headphones | lac | nghe nhạc, podcast
-âm nhạc | music | lac | bài hát, nốt nhạc, giai điệu
-trò chơi | gamepad-2 | lac | chơi game, giải trí
-thư | mail | nay | email, bức thư, thư điện tử
-tin nhắn | message-circle | nay | nhắn tin, trò chuyện, bình luận, giao tiếp
-chuông | bell | lac | thông báo, nhắc nhở
-nam châm | magnet | lac | thu hút, từ trường, hấp dẫn`,
+điện thoại | smartphone | rung | 📱 | mạng xã hội, ứng dụng, lướt mạng
+máy tính | laptop | nay | 💻 | phần mềm, lập trình, máy vi tính
+rô bốt | bot | nay | 🤖 | trí tuệ nhân tạo, robot, người máy, tự động hóa
+con chip | cpu | nay | - | vi xử lý, bộ xử lý
+wifi | wifi | nay | 📶 | mạng không dây, internet, kết nối mạng
+dữ liệu | database | nay | 🗄️ | cơ sở dữ liệu, máy chủ, lưu trữ
+đám mây | cloud | bay | ☁️ | bầu trời
+ổ khóa | lock | lac | 🔒 | khóa, mật khẩu, bảo mật, khóa lại
+chìa khóa | key-round | lac | 🔑 | mấu chốt, then chốt
+lá chắn | shield-check | nay | 🛡️ | bảo vệ, an toàn, miễn dịch
+bánh răng | settings | xoay | ⚙️ | cơ chế, vận hành, cài đặt, động cơ
+pin | battery-charging | nay | 🔋 | năng lượng, sạc pin
+máy ảnh | camera | nay | 📷 | chụp ảnh, bức ảnh, nhiếp ảnh
+quay phim | video | nay | 🎬 | video, bộ phim, thước phim
+micro | mic | nay | 🎤 | thu âm, giọng nói, phát biểu
+tai nghe | headphones | lac | 🎧 | nghe nhạc, podcast
+âm nhạc | music | lac | 🎵 | bài hát, nốt nhạc, giai điệu
+trò chơi | gamepad-2 | lac | 🎮 | chơi game, giải trí
+thư | mail | nay | ✉️ | email, bức thư, thư điện tử
+tin nhắn | message-circle | nay | 💬 | nhắn tin, trò chuyện, bình luận, giao tiếp
+chuông | bell | lac | 🔔 | thông báo, nhắc nhở
+nam châm | magnet | lac | 🧲 | thu hút, từ trường, hấp dẫn`,
     "Thời gian": `
-đồng hồ | clock | nay | thời gian, mỗi giờ, hàng giờ, đúng giờ, giờ đồng hồ
-đồng hồ cát | hourglass | lac | chờ đợi, sắp hết giờ, kiên nhẫn
-lịch | calendar-days | nay | mỗi ngày, hàng ngày, kế hoạch, lịch trình, thói quen
-báo thức | alarm-clock | rung | thức dậy, buổi sáng, dậy sớm
-lặp lại | refresh-cw | xoay | tuần hoàn, ôn lại, chu kỳ, quay lại`,
+đồng hồ | clock | nay | 🕒 | thời gian, mỗi giờ, hàng giờ, đúng giờ, giờ đồng hồ
+đồng hồ cát | hourglass | lac | ⏳ | chờ đợi, sắp hết giờ, kiên nhẫn
+lịch | calendar-days | nay | 📅 | mỗi ngày, hàng ngày, kế hoạch, lịch trình, thói quen
+báo thức | alarm-clock | rung | ⏰ | thức dậy, buổi sáng, dậy sớm
+lặp lại | refresh-cw | xoay | 🔄 | tuần hoàn, ôn lại, chu kỳ, quay lại`,
     "Thiên nhiên": `
-cây | tree-pine | lac | cây cối, khu rừng, cái cây, trồng cây
-mầm cây | sprout | nay | nảy mầm, hạt giống, lớn lên, bắt đầu nhỏ
-chiếc lá | leaf | lac | lá, môi trường, lá cây, thực vật
-bông hoa | flower-2 | lac | hoa, hoa nở, mùa xuân
-mặt trời | sun | xoay | ánh nắng, trời nắng, ban ngày, mùa hè
-mặt trăng | moon | lac | trăng, ban đêm, giấc ngủ, buổi tối, trước khi ngủ
-mưa | cloud-rain | bay | trời mưa, cơn mưa, bão
-tia sét | zap | rung | điện, sấm sét, nhanh như chớp, tốc độ
-ngọn lửa | flame | dap | lửa, đốt cháy, nhiệt độ, đam mê, động lực
-giọt nước | droplet | nay | nước, uống nước, chất lỏng
-núi | mountain | nay | ngọn núi, đỉnh cao, thử thách
-trái đất | earth | nay | thế giới, hành tinh, toàn cầu, quả đất
-gió | wind | bay | cơn gió, không khí, hít thở
-bông tuyết | snowflake | xoay | mùa đông, lạnh giá, đóng băng
-cá | fish | bay | con cá, đại dương
-chó | dog | nay | con chó
-mèo | cat | nay | con mèo
-chim | bird | bay | con chim, tự do
-con bọ | bug | rung | côn trùng, lỗi phần mềm, virus`,
+cây | tree-pine | lac | 🌲 | cây cối, khu rừng, cái cây, trồng cây
+mầm cây | sprout | nay | 🌱 | nảy mầm, hạt giống, lớn lên, bắt đầu nhỏ
+chiếc lá | leaf | lac | 🍃 | lá, môi trường, lá cây, thực vật
+bông hoa | flower-2 | lac | 🌸 | hoa, hoa nở, mùa xuân
+mặt trời | sun | xoay | ☀️ | ánh nắng, trời nắng, ban ngày, mùa hè
+mặt trăng | moon | lac | 🌙 | trăng, ban đêm, giấc ngủ, buổi tối, trước khi ngủ
+mưa | cloud-rain | bay | 🌧️ | trời mưa, cơn mưa, bão
+tia sét | zap | rung | ⚡ | điện, sấm sét, nhanh như chớp, tốc độ
+ngọn lửa | flame | dap | 🔥 | lửa, đốt cháy, nhiệt độ, đam mê, động lực
+giọt nước | droplet | nay | 💧 | nước, uống nước, chất lỏng
+núi | mountain | nay | ⛰️ | ngọn núi, đỉnh cao, thử thách
+trái đất | earth | nay | 🌏 | thế giới, hành tinh, toàn cầu, quả đất
+gió | wind | bay | 💨 | cơn gió, không khí, hít thở
+bông tuyết | snowflake | xoay | ❄️ | mùa đông, lạnh giá, đóng băng
+cá | fish | bay | 🐟 | con cá, đại dương
+chó | dog | nay | 🐶 | con chó
+mèo | cat | nay | 🐱 | con mèo
+chim | bird | bay | 🐦 | con chim, tự do
+con bọ | bug | rung | 🐞 | côn trùng, lỗi phần mềm, virus`,
     "Đồ vật, nơi chốn": `
-nhà | house | nay | ngôi nhà, căn nhà, gia đình, ở nhà
-tòa nhà | building-2 | nay | thành phố, văn phòng, đô thị
-nhà máy | factory | nay | sản xuất, công nghiệp, ô nhiễm
-xe hơi | car | bay | xe, ô tô, lái xe, giao thông
-xe đạp | bike | bay | đạp xe
-máy bay | plane | bay | du lịch, chuyến bay, sân bay
-tên lửa | rocket | bay | tàu vũ trụ, bứt phá, khởi nghiệp, tăng tốc
-con tàu | ship | bay | tàu thủy, vận chuyển, xuất khẩu
-tàu hỏa | train-front | rung | xe lửa, đường sắt
-cà phê | coffee | nay | tách cà phê, caffeine, uống trà
-bữa ăn | utensils | nay | ăn uống, đồ ăn, thức ăn, món ăn, bữa cơm
-quả táo | apple | lac | trái cây, hoa quả, dinh dưỡng, ăn kiêng
-viên thuốc | pill | lac | thuốc, uống thuốc, thuốc men, liều thuốc, vitamin
-bệnh viện | hospital | nay | bác sĩ, khám bệnh, bệnh nhân, y tế
-giường | bed | nay | đi ngủ, ngủ đủ, ngủ ngon
-búa | hammer | lac | xây dựng, sửa chữa, công cụ
-hộp hàng | package | nay | gói hàng, sản phẩm, giao hàng
-thùng rác | trash-2 | rung | vứt bỏ, rác thải, xóa bỏ
-kính lúp | search | bay | tìm kiếm, tìm hiểu, tra cứu, khám phá
-bản đồ | map | nay | lộ trình, lãnh thổ
-địa điểm | map-pin | nay | vị trí, điểm đến
-la bàn | compass | lac | định hướng, phương hướng`,
+nhà | house | nay | 🏠 | ngôi nhà, căn nhà, gia đình, ở nhà
+tòa nhà | building-2 | nay | 🏢 | thành phố, văn phòng, đô thị
+nhà máy | factory | nay | 🏭 | sản xuất, công nghiệp, ô nhiễm
+xe hơi | car | bay | 🚗 | xe, ô tô, lái xe, giao thông
+xe đạp | bike | bay | 🚲 | đạp xe
+máy bay | plane | bay | ✈️ | du lịch, chuyến bay, sân bay
+tên lửa | rocket | bay | 🚀 | tàu vũ trụ, bứt phá, khởi nghiệp, tăng tốc
+con tàu | ship | bay | 🚢 | tàu thủy, vận chuyển, xuất khẩu
+tàu hỏa | train-front | rung | 🚆 | xe lửa, đường sắt
+cà phê | coffee | nay | ☕ | tách cà phê, caffeine, uống trà
+bữa ăn | utensils | nay | 🍽️ | ăn uống, đồ ăn, thức ăn, món ăn, bữa cơm
+quả táo | apple | lac | 🍎 | trái cây, hoa quả, dinh dưỡng, ăn kiêng
+viên thuốc | pill | lac | 💊 | thuốc, uống thuốc, thuốc men, liều thuốc, vitamin
+bệnh viện | hospital | nay | 🏥 | bác sĩ, khám bệnh, bệnh nhân, y tế
+giường | bed | nay | 🛏️ | đi ngủ, ngủ đủ, ngủ ngon
+búa | hammer | lac | 🔨 | xây dựng, sửa chữa, công cụ
+hộp hàng | package | nay | 📦 | gói hàng, sản phẩm, giao hàng
+thùng rác | trash-2 | rung | 🗑️ | vứt bỏ, rác thải, xóa bỏ
+kính lúp | search | bay | 🔍 | tìm kiếm, tìm hiểu, tra cứu, khám phá
+bản đồ | map | nay | 🗺️ | lộ trình, lãnh thổ
+địa điểm | map-pin | nay | 📍 | vị trí, điểm đến
+la bàn | compass | lac | 🧭 | định hướng, phương hướng`,
     "Ký hiệu": `
-đúng | circle-check | nay | chính xác, hoàn thành, thành công
-sai | circle-x | rung | sai lầm, thất bại, không nên, đừng bao giờ
-cảnh báo | triangle-alert | rung | nguy hiểm, cẩn thận, chú ý, rủi ro
-câu hỏi | circle-question-mark | lac | vì sao, tại sao, thắc mắc, dấu hỏi
-mục tiêu | target | dap | mục đích, tập trung, trọng tâm
-cúp | trophy | nay | chiến thắng, vô địch, giải thưởng
-huy chương | medal | lac | thành tích
-ngôi sao | star | sang | sao, nổi bật, đánh giá, xuất sắc
-lấp lánh | sparkles | sang | kỳ diệu, phép màu, đặc biệt
-vương miện | crown | nay | nhà vua, vua chúa, hoàng đế
-lá cờ | flag | lac | cờ, quốc gia, đất nước, cột mốc
-cái cân | scale | lac | cân, cân bằng, so sánh, công bằng, cân nhắc
-mắt xích | link | lac | liên kết, mối liên hệ, gắn kết`
+đúng | circle-check | nay | ✅ | chính xác, hoàn thành, thành công
+sai | circle-x | rung | ❌ | sai lầm, thất bại, không nên, đừng bao giờ
+cảnh báo | triangle-alert | rung | ⚠️ | nguy hiểm, cẩn thận, chú ý, rủi ro
+câu hỏi | circle-question-mark | lac | ❓ | vì sao, tại sao, thắc mắc, dấu hỏi
+mục tiêu | target | dap | 🎯 | mục đích, tập trung, trọng tâm
+cúp | trophy | nay | 🏆 | chiến thắng, vô địch, giải thưởng
+huy chương | medal | lac | 🏅 | thành tích
+ngôi sao | star | sang | ⭐ | sao, nổi bật, đánh giá, xuất sắc
+lấp lánh | sparkles | sang | ✨ | kỳ diệu, phép màu, đặc biệt
+vương miện | crown | nay | 👑 | nhà vua, vua chúa, hoàng đế
+lá cờ | flag | lac | 🚩 | cờ, quốc gia, đất nước, cột mốc
+cái cân | scale | lac | ⚖️ | cân, cân bằng, so sánh, công bằng, cân nhắc
+mắt xích | link | lac | 🔗 | liên kết, mối liên hệ, gắn kết`
   };
 
   // Hiệu ứng nhấn vào chữ/hình của nhịp đang đọc.
@@ -149,8 +149,8 @@ mắt xích | link | lac | liên kết, mối liên hệ, gắn kết`
   const GROUPS = Object.entries(PICS).map(([label, rows]) => ({
     label,
     pics: rows.trim().split("\n").map((row) => {
-      const [name, icon, move, words] = row.split("|").map((s) => s.trim());
-      return { name, icon, move, words: words ? words.split(",").map(norm) : [] };
+      const [name, icon, move, emo, words] = row.split("|").map((s) => s.trim());
+      return { name, icon, move, emo: emo === "-" ? "" : emo, words: words ? words.split(",").map(norm) : [] };
     })
   }));
   const BY_ICON = Object.create(null), EXACT = Object.create(null), LOOSE = Object.create(null);   // không có sẵn 'constructor'…

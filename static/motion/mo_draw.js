@@ -16,7 +16,30 @@
     "9:16": { W: 1080, H: 1920, vertical: true, x: 84, y: 230, w: 900, h: 1270, subY: 1445, subRoom: 140 }
   };
 
+  // Có look = kiểu mới (mo_look.js): 4 màu xoay vòng theo mục; ink: màu đó khi làm chữ trên thẻ; soft: bản nhạt làm ô hình;
+  // on: chữ đặt trên màu đó; more: màu của phần thứ 5, 6 trong vòng tròn; mark: vệt tô dưới chữ chốt. Các khóa còn lại dùng chung với 2 kiểu cũ.
   const THEMES = {
+    sang: {
+      label: "Sáng", look: "sang", bg: "#fff8ec", glow: "#ffe9c4", glow2: "#d9f2ec", rule: "",
+      text: "#1d2340", muted: "#6b7191", accent: "#e04f2c", second: "#0c8577", onAccent: "#ffffff", box: "#ffffff",
+      colors: ["#ff6b4a", "#ffb020", "#12a594", "#5b5bd6"], ink: ["#e04f2c", "#b86e00", "#0c8577", "#5b5bd6"],
+      soft: ["#ffe4dc", "#fff0cf", "#d3f3ee", "#e3e3fb"], on: ["#ffffff", "#1d2340", "#ffffff", "#ffffff"],
+      card: "#ffffff", shadow: "rgba(70,50,20,.16)", mark: "#ffd98a", more: ["#0a5fb0", "#d6418f"]
+    },
+    toi: {
+      label: "Tối rực", look: "toi", bg: "#14113f", glow: "#6a4dff", glow2: "#ff4fa0", rule: "",
+      text: "#ffffff", muted: "#b9b6e6", accent: "#ffd166", second: "#ff7eb6", onAccent: "#14113a", box: "#262260",
+      colors: ["#ff7eb6", "#ffd166", "#4be3c1", "#7aa8ff"], ink: ["#ff7eb6", "#ffd166", "#4be3c1", "#7aa8ff"],
+      soft: ["#4b2a63", "#4d4256", "#23506a", "#2d3c80"], on: ["#14113a", "#14113a", "#14113a", "#14113a"],
+      card: "#262260", shadow: "rgba(0,0,0,.4)", mark: "#d92f83", more: ["#c792ff", "#ff8f4d"]
+    },
+    khoi: {
+      label: "Khối màu", look: "khoi", bg: "#f3f3f9", glow: "#ffffff", glow2: "#e6e6ee", rule: "",
+      text: "#1b1b2f", muted: "#6d6d80", accent: "#d93036", second: "#23236b", onAccent: "#ffffff", box: "#ffffff",
+      colors: ["#e5484d", "#f5a300", "#0e9f6e", "#3e63dd"], ink: ["#d93036", "#b86e00", "#0b875d", "#3e63dd"],
+      soft: ["#fde3e3", "#fff0c9", "#d6f5e6", "#e0e8ff"], on: ["#ffffff", "#1b1b2f", "#ffffff", "#ffffff"],
+      card: "#ffffff", shadow: "rgba(20,20,60,.14)", mark: "#ffffff", more: ["#8e4ec6", "#0797b9"]
+    },
     bang: {
       label: "Bảng phấn", bg: "#123329", glow: "#1f5443", glow2: "#0c241d", rule: "",
       text: "#f6f2e3", muted: "#a9bdb0", accent: "#ffd34e", second: "#ff9b73", onAccent: "#123329", box: "#0e2a22"
@@ -46,6 +69,7 @@
   }
 
   function background(ctx, F, th, t) {
+    if (th.look) { global.MotionLook.background(ctx, F, th); return; }
     ctx.fillStyle = th.bg;
     ctx.fillRect(0, 0, F.W, F.H);
     const R = Math.max(F.W, F.H);
@@ -164,8 +188,9 @@
     return cut;
   }
 
-  const cache = new Map();
-  function clearCache() { cache.clear(); }
+  const cache = new Map(), cleaners = [];
+  function onClear(fn) { cleaners.push(fn); }   // file khác có bộ nhớ vẽ sẵn (mo_look.js) thì xóa cùng lúc
+  function clearCache() { cache.clear(); cleaners.forEach((fn) => fn()); }
 
   /* Xếp chữ vừa ô maxW × maxH: thử từ cỡ size nhỏ dần tới min; thà nhỏ chữ còn hơn bẻ đôi 1 từ.
      Tới min vẫn dài thì cắt bằng "…" — không bao giờ tràn ô. */
@@ -189,7 +214,7 @@
     const room = Math.max(1, Math.floor(maxH / lineH + 1e-6));
     if (lines.length > room) lines = clip(ctx, lines, room, o.maxW);
     const L = {
-      size, weight, lineH, lines, broken: r.broken, count: r.count,
+      size, weight, lineH, lines, broken: r.broken, cut: r.lines.length > room, count: r.count,   // cut: phải bỏ bớt chữ, thay bằng "…"
       w: lines.reduce((m, l) => Math.max(m, l.width), 0), h: Math.max(1, lines.length) * lineH
     };
     if (key) {
@@ -254,8 +279,8 @@
   }
 
   // ---------- nét ----------
-  // Đường kẻ tay hơi run, hiện dần theo p (0..1).
-  function chalk(ctx, x1, y1, x2, y2, p, color, width, seed) {
+  // Đường kẻ tay hơi run, hiện dần theo p (0..1). grow: nét dày thêm mà vẫn đúng đường run đó (viền quanh nét).
+  function chalk(ctx, x1, y1, x2, y2, p, color, width, seed, grow) {
     if (p <= 0) return;
     const rng = Core.makeRng(seed);
     const len = Math.hypot(x2 - x1, y2 - y1) || 1;
@@ -263,7 +288,7 @@
     const nx = -(y2 - y1) / len, ny = (x2 - x1) / len;
     ctx.save();
     ctx.strokeStyle = color;
-    ctx.lineWidth = width;
+    ctx.lineWidth = width + (grow || 0);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.beginPath();
@@ -298,6 +323,6 @@
 
   global.MotionDraw = {
     FRAMES, THEMES, LINE, frameOf, themeOf, background, setFont, wordsOf, layout, stack, drawText, pace, rise, chalk, box,
-    loadFonts, clearCache
+    loadFonts, onClear, clearCache
   };
 })(window);

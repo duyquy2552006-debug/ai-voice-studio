@@ -68,12 +68,35 @@
     ctx.stroke();
   }
 
+  /* Kiểu hình mới (th.look): hình màu bật ra trên ô nhạt màu, hoặc trên mảng màu lớn (o.quiet = false).
+     o: thêm {tone: màu ô, bare: không vẽ ô}. Máy không có hình màu: vẽ nét như cũ, đặt trên ô/mảng đó. */
+  function bright(ctx, icon, cx, cy, size, age, th, opt) {
+    const Look = global.MotionLook, meta = Lib.BY_ICON[icon], tone = opt.tone === undefined ? Look.toneOf(icon, th) : opt.tone;
+    let s = size * (opt.bare ? 0.92 : 0.62), color = opt.color || th.ink[tone % 4];
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (!opt.quiet) ({ size: s, color } = Look.slab(ctx, icon, size, age, th));
+    else if (!opt.bare) Look.tile(ctx, 0, 0, size, tone, th);
+    if (Look.glyph(icon)) {
+      const pop = lerp(0.5, 1, ease("outBack", progress(age, 0, 0.4)));
+      const move = meta && meta.move !== "lat" ? meta.move : "nay";   // lật chỉ hợp hình nét: hình màu bị bóp dẹt trông như lỗi
+      if (age > 0.5) (MOVES[move] || MOVES.nay)(ctx, s, age - 0.5, progress(age, 0.5, 0.6));
+      ctx.globalAlpha *= progress(age, 0, 0.12);
+      ctx.scale(pop, pop);
+      Look.emoji(ctx, icon, 0, 0, s);
+    } else strokes(ctx, icon, 0, 0, s, age, th, { ...opt, quiet: true, color });
+    ctx.restore();
+  }
+
   /* Vẽ hình icon, tâm (cx, cy), vừa ô size × size. age: giây từ lúc hiện (< 0 = chưa hiện).
      o: {color: màu nét, fill: màu tô phần kín, quiet: hình nhỏ cạnh chữ – không tia, chuyển động nhẹ} */
   function draw(ctx, icon, cx, cy, size, age, th, o) {
-    const shapes = shapesOf(icon);
-    if (age < 0 || !shapes.length || size <= 0) return;
-    const opt = o || {}, color = opt.color || th.accent, meta = Lib.BY_ICON[icon], n = shapes.length;
+    if (age < 0 || size <= 0 || !shapesOf(icon).length) return;
+    (th.look ? bright : strokes)(ctx, icon, cx, cy, size, age, th, o || {});
+  }
+
+  function strokes(ctx, icon, cx, cy, size, age, th, opt) {
+    const shapes = shapesOf(icon), color = opt.color || th.accent, meta = Lib.BY_ICON[icon], n = shapes.length;
     // Chừa mép: hình lắc, nảy, bung tia vẫn nằm trong ô.
     const s = size * (opt.quiet ? 0.9 : 0.78), k = s / BOX;
     ctx.save();
@@ -122,6 +145,40 @@
     ctx.restore();
   }
 
+  // ---------- vùng chữ của nhịp ----------
+  /* Báo vùng chữ của nhịp it để hiệu ứng nhấn vào đúng chỗ. Kiểu mới báo kèm o để nét nổi trên mảng màu và mũi tên không đè thẻ khác:
+     fill: màu (hoặc các màu) nằm dưới chữ, không có = màu thẻ · free: vùng mũi tên được đứng · order: thử bên nào trước ·
+     out: [x, y, dx, dy] đầu mũi tên khi trong vùng đó hết chỗ. Kiểu cũ không có th.spots nên bỏ qua o. */
+  const keyOf = (b) => [b.x, b.y, b.w, b.h].join("|");
+  function mark(c, it, x, y, w, h, o) {
+    c.mark(it, x, y, w, h);
+    if (c.th.spots) c.th.spots.set(keyOf({ x, y, w, h }), o || {});
+  }
+
+  function lum(hex) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  const contrast = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  // Màu nét rõ trên mọi mảng fills: màu nhấn của kiểu nếu đủ tương phản (3:1), không thì màu chữ, trắng, xanh đen.
+  function penOn(fills, th) {
+    const all = [th.second, th.text, "#ffffff", "#14113a"], score = (p) => Math.min(...fills.map((f) => contrast(p, f)));
+    return all.find((p) => score(p) >= 3) || all.reduce((a, p) => (score(p) > score(a) ? p : a));
+  }
+
+  // Mũi tên chỉ vào vùng b: [x, y của đầu nhọn, hướng ra xa dx, dy, dài].
+  function aim(b, F, o) {
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2, len = 130, f = o.free;
+    if (!f) {   // đứng bên phải; hết chỗ thì bên trái; hết nữa thì từ dưới chỉ lên
+      const right = F.x + F.w - (b.x + b.w) >= len + 30, side = right ? 1 : b.x - F.x >= len + 30 ? -1 : 0;
+      return side ? [side > 0 ? b.x + b.w + 24 : b.x - 24, cy, side, 0, len] : [cx, b.y + b.h + 20, 0, 1, len];
+    }
+    const at = { right: [b.x + b.w + 24, cy, 1, 0], left: [b.x - 24, cy, -1, 0], down: [cx, b.y + b.h + 20, 0, 1], up: [cx, b.y - 20, 0, -1] };
+    const room = { right: f.x + f.w - b.x - b.w, left: b.x - f.x, down: f.y + f.h - b.y - b.h, up: b.y - f.y }, order = o.order || ["right", "left"];
+    const id = order.find((k) => room[k] >= 118);
+    return id ? [...at[id], Math.min(len, room[id] - 48)] : [...(o.out || at[order[0]]), 50];
+  }
+
   // ---------- hiệu ứng nhấn ----------
   // Mỗi hiệu ứng: (ctx, b: {x, y, w, h} vùng nội dung, age, th, seed, F). "phóng to" do MotionStage làm (dời cả khung hình).
   const FX = {
@@ -133,34 +190,31 @@
         const a = from + i / n * 2 * Math.PI * 1.08, out = 1 + 0.05 * i / n;
         ctx[i ? "lineTo" : "moveTo"](cx + Math.cos(a) * rx * out, cy + Math.sin(a) * ry * out);
       }
-      ctx.lineWidth = 9;
+      ctx.lineWidth = 9 + th.grow;
       ctx.stroke();
     },
     chan(ctx, b, age, th, seed) {
       const y = b.y + b.h + 6;
-      Draw.chalk(ctx, b.x - 6, y, b.x + b.w + 10, y - 4, ease("outCubic", progress(age, 0, 0.35)), th.second, 10, seed);
-      Draw.chalk(ctx, b.x + b.w * 0.08, y + 18, b.x + b.w * 0.9, y + 14, ease("outCubic", progress(age, 0.25, 0.35)), th.second, 8, seed + "b");
+      Draw.chalk(ctx, b.x - 6, y, b.x + b.w + 10, y - 4, ease("outCubic", progress(age, 0, 0.35)), th.second, 10, seed, th.grow);
+      Draw.chalk(ctx, b.x + b.w * 0.08, y + 18, b.x + b.w * 0.9, y + 14, ease("outCubic", progress(age, 0.25, 0.35)), th.second, 8, seed + "b", th.grow);
     },
     bo(ctx, b, age, th, seed) {
       const d = Math.min(b.h * 0.22, 40);
-      Draw.chalk(ctx, b.x - 14, b.y + b.h / 2 + d, b.x + b.w + 14, b.y + b.h / 2 - d, ease("outCubic", progress(age, 0, 0.35)), th.second, 14, seed);
+      Draw.chalk(ctx, b.x - 14, b.y + b.h / 2 + d, b.x + b.w + 14, b.y + b.h / 2 - d, ease("outCubic", progress(age, 0, 0.35)), th.second, 14, seed, th.grow);
     },
     ten(ctx, b, age, th, seed, F) {
-      // Đứng bên phải; hết chỗ thì bên trái; hết nữa thì từ dưới chỉ lên.
-      const p = ease("outBack", progress(age, 0, 0.45)), len = 130, sway = 12 * wave(age, 1.1) * progress(age, 0.45, 0.4);
-      const right = F.x + F.w - (b.x + b.w) >= len + 30, side = right ? 1 : b.x - F.x >= len + 30 ? -1 : 0;
-      const [x, y, dx, dy] = side ? [side > 0 ? b.x + b.w + 24 : b.x - 24, b.y + b.h / 2, side, 0] : [b.x + b.w / 2, b.y + b.h + 20, 0, 1];
+      const p = ease("outBack", progress(age, 0, 0.45)), sway = 12 * wave(age, 1.1) * progress(age, 0.45, 0.4), [x, y, dx, dy, len] = aim(b, F, th.spot);
       const tip = [x + dx * sway, y + dy * sway], end = [tip[0] + dx * len * p, tip[1] + dy * len * p];
-      Draw.chalk(ctx, end[0], end[1], tip[0], tip[1], progress(age, 0, 0.15), th.second, 13, seed);
+      Draw.chalk(ctx, end[0], end[1], tip[0], tip[1], progress(age, 0, 0.15), th.second, 13, seed, th.grow);
       for (const s of [-1, 1]) {
-        Draw.chalk(ctx, tip[0], tip[1], tip[0] + dx * 36 + dy * s * 30, tip[1] + dy * 36 + dx * s * 30, progress(age, 0.2, 0.15), th.second, 13, seed + s);
+        Draw.chalk(ctx, tip[0], tip[1], tip[0] + dx * 36 + dy * s * 30, tip[1] + dy * 36 + dx * s * 30, progress(age, 0.2, 0.15), th.second, 13, seed + s, th.grow);
       }
     },
     tia(ctx, b, age, th) {
       const p = progress(age, 0, 0.7), n = 18, rx = b.w / 2 + 34, ry = b.h / 2 + 26;
       if (p >= 1) return;
       ctx.globalAlpha *= 1 - p * p;
-      ctx.lineWidth = 8;
+      ctx.lineWidth = 8 + th.grow;
       ctx.beginPath();
       for (let i = 0; i < n; i++) {
         const a = (i + 0.5) / n * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), r = 50 * ease("outCubic", p), r0 = r * 0.35;
@@ -173,13 +227,18 @@
 
   function effect(ctx, id, b, age, th, seed, F) {
     if (age < 0 || !FX[id]) return;
-    ctx.save();
-    ctx.strokeStyle = th.second;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    FX[id](ctx, b, age, th, seed, F);
-    ctx.restore();
+    const spot = (th.spots && th.spots.get(keyOf(b))) || null, fills = spot ? [].concat(spot.fill || th.card) : [];
+    const pass = (color, grow) => {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      FX[id](ctx, b, age, { ...th, second: color, grow, spot: spot || {} }, seed, F);
+      ctx.restore();
+    };
+    if (fills.length) pass(fills[0], id === "bo" ? 5 : 12);   // viền cùng màu mảng: chìm trên mảng đó, nổi lên ở chỗ nét lấn sang màu khác (gạch bỏ: viền mảnh cho còn đọc được chữ)
+    pass(fills.length ? penOn(fills, th) : th.second, 0);
   }
 
-  global.MotionPics = { DRAWN, MOVES, FX, shapesOf, draw, effect };
+  global.MotionPics = { DRAWN, MOVES, FX, shapesOf, draw, effect, mark, contrast };
 })(window);

@@ -213,7 +213,7 @@
   window.MotionKho.create($, scriptHooks);
   window.MotionSplit.create($, scriptHooks);
   $("moTheme").append(...Object.entries(Draw.THEMES).map(([id, th]) => option(id, th.label)));
-  $("moTheme").value = "bang";
+  $("moTheme").value = "sang";   // dự án mới; mở dự án cũ thì theo kiểu đã lưu
   $("moScript").addEventListener("input", () => touch(true));
   ["moTitle", "moAspect", "moTheme", "moSubs"].forEach((id) => $(id).addEventListener("input", () => touch(false)));
   $("moScript").addEventListener("click", showCursorScene);

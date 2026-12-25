@@ -1,9 +1,10 @@
 # Ba kiểu hình mới cho video: Sáng, Tối rực, Khối màu
-Trạng thái: Nháp · Người làm: Claude
-Nhánh: feat/ba-kieu-hinh · PR: · Tạo: 2026-12-25 · Cập nhật: 2026-12-25
+Trạng thái: Xong #47 · Người làm: Claude
+Nhánh: feat/ba-kieu-hinh · PR: #47· Tạo: 2026-12-25 · Cập nhật: 2026-12-25
 
 ## Nhật ký
 - 2026-12-25: người dùng xem video thử, chê hình xấu; xem 3 mẫu vẽ thử và chọn «lấy hết, video nào dùng kiểu nào thì chọn». · Bước tiếp: đã duyệt 25/12, làm sau khi xong docs/plans/2026-12-25-feat-an-toan-kiem-tien.md.
+- 2026-12-25: xong bước 1–6; soát chéo ra 7 lỗi (nặng nhất: kiểu Khối màu bẻ đôi chữ), đã sửa hết và có test. · Bước tiếp: gộp → bước 7 xuất video thử 3 kiểu.
 
 ## Bối cảnh
 Thước đo: ⭐ Hình, cho cả video 16:9 và 9:16. Video thử 50 giây: chữ dồn trái, hơn nửa khung trống, hình nét mảnh, cảnh nào cũng cùng nền xanh; 4 lần chỉ có mỗi tên phần giữa khung trống. Lỗi ở cách vẽ, không ở kịch bản.
@@ -26,12 +27,12 @@ Kiếm tiền: 1) 5 kiểu hình thay vì 2, khác cả bố cục nên video b�
 - KHÔNG làm: không đổi cú pháp kịch bản, không đổi giờ/giọng (đổi kiểu không phải đọc lại, 0đ), không tải bộ hình, không tự chọn kiểu theo chủ đề.
 
 ## Các bước (1 nhánh, 1 PR)
-- [ ] 1. `mo_draw.js` THEMES thêm `sang`, `toi`, `khoi` (đủ khóa cũ + `look`, `colors[4]`, `soft[4]`, `card`, `on`); `background` rẽ sang nền của kiểu mới, nền tĩnh vẽ sẵn 1 lần rồi dán. `routes/motion_store.py` nhận thêm 3 tên, mặc định máy chủ vẫn `bang` (dự án cũ thiếu khóa không bị đổi); chỉ giao diện đặt `sang` khi tạo mới.
-- [ ] 2. `mo_look.js` (mới): thẻ (bóng vẽ rẻ), ô hình, mảng hình lớn, hình màu. Tên phần: sang/toi là vạch màu + chữ góc trên; khoi là cột màu trái (khung dọc: dải trên), vẽ ở `renderFrame` TRƯỚC `MotionStage.show` và thu `F` còn phần bên phải, nên thẻ `{hình}`, `{phóng to}` và mọi loại cảnh cũ không đè lên cột.
-- [ ] 3. `mo_lib.js` PICS thêm cột emoji (118 hình, thêm hình mới không quên được). `mo_pics.js` `draw`: kiểu mới thì dán hình màu đã vẽ sẵn (vẫn dùng chuyển động nảy/lắc cũ); dò phông bằng đọc màu điểm ảnh; không có phông hoặc hình không có emoji → về nét vẽ cũ. Mọi bộ nhớ vẽ sẵn xóa cùng `Draw.clearCache()`.
-- [ ] 4. `mo_look_ve.js` (mới): vẽ lại 6 loại cảnh: tiêu đề, gạch đầu dòng (≤ 4 mục ngang → cột thẻ; nhiều hơn → hàng thẻ), số, so sánh (2 thẻ + VS), biểu đồ (2–6 mục, toàn % và cộng 100 → vòng tròn; còn lại → thanh ngang), chữ chốt. Khung thẻ trống hiện mờ ngay từ lúc đọc tên phần để khung không bao giờ trống; tới lời nào chữ và hình của thẻ đó mới bật ra. Giữ `c.mark` để khoanh tròn, mũi tên… vẫn đúng chỗ.
-- [ ] 5. Các loại còn lại (trích dẫn, sơ đồ, hình lớn, dòng thời gian, vòng lặp, kim tự tháp, ảnh, code) dùng hàm vẽ cũ + màu, tên phần, hình màu của kiểu mới; sang/toi vẫn hiện tên phần to giữa khung lúc đọc. Sửa chú thích ảnh `mo_scenes2.js:68` căn theo vùng nội dung.
-- [ ] 6. Mục không có `{hình}` → ô màu ghi số thứ tự. Muốn có hình thì bấm «✨ Tự ghép hình» đã có (hình ghi rõ trong kịch bản, bỏ được).
+- [x] 1. `mo_draw.js` THEMES thêm `sang`, `toi`, `khoi` (đủ khóa cũ + `look`, `colors[4]`, `soft[4]`, `card`, `on`); `background` rẽ sang nền của kiểu mới, nền tĩnh vẽ sẵn 1 lần rồi dán. `routes/motion_store.py` nhận thêm 3 tên, mặc định máy chủ vẫn `bang` (dự án cũ thiếu khóa không bị đổi); chỉ giao diện đặt `sang` khi tạo mới.
+- [x] 2. `mo_look.js` (mới): thẻ (bóng vẽ rẻ), ô hình, mảng hình lớn, hình màu. Tên phần: sang/toi là vạch màu + chữ góc trên; khoi là cột màu trái (khung dọc: dải trên), vẽ ở `renderFrame` TRƯỚC `MotionStage.show` và thu `F` còn phần bên phải, nên thẻ `{hình}`, `{phóng to}` và mọi loại cảnh cũ không đè lên cột.
+- [x] 3. `mo_lib.js` PICS thêm cột emoji (118 hình, thêm hình mới không quên được). `mo_pics.js` `draw`: kiểu mới thì dán hình màu đã vẽ sẵn (vẫn dùng chuyển động nảy/lắc cũ); dò phông bằng đọc màu điểm ảnh; không có phông hoặc hình không có emoji → về nét vẽ cũ. Mọi bộ nhớ vẽ sẵn xóa cùng `Draw.clearCache()`.
+- [x] 4. `mo_look_ve.js` (mới): vẽ lại 6 loại cảnh: tiêu đề, gạch đầu dòng (≤ 4 mục ngang → cột thẻ; nhiều hơn → hàng thẻ), số, so sánh (2 thẻ + VS), biểu đồ (2–6 mục, toàn % và cộng 100 → vòng tròn; còn lại → thanh ngang), chữ chốt. Khung thẻ trống hiện mờ ngay từ lúc đọc tên phần để khung không bao giờ trống; tới lời nào chữ và hình của thẻ đó mới bật ra. Giữ `c.mark` để khoanh tròn, mũi tên… vẫn đúng chỗ.
+- [x] 5. Các loại còn lại (trích dẫn, sơ đồ, hình lớn, dòng thời gian, vòng lặp, kim tự tháp, ảnh, code) dùng hàm vẽ cũ + màu, tên phần, hình màu của kiểu mới; sang/toi vẫn hiện tên phần to giữa khung lúc đọc. Sửa chú thích ảnh `mo_scenes2.js:68` căn theo vùng nội dung.
+- [x] 6. Mục không có `{hình}` → ô màu ghi số thứ tự. Muốn có hình thì bấm «✨ Tự ghép hình» đã có (hình ghi rõ trong kịch bản, bỏ được).
 - [ ] 7. Xuất video thử số 2 thành 3 bản MP4, mỗi kiểu 1 bản, dùng lại giọng đã đọc (0đ) để người dùng so.
 
 Hoàn tác: chọn lại «Bảng phấn»; gỡ 1 PR là hết, dữ liệu dự án không đổi cấu trúc.
