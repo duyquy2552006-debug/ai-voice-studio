@@ -1,5 +1,5 @@
 # Bộ làm tập video: AI khác soát lời trước, máy soát hình sau, lỗi cũ không quay lại
-Trạng thái: Đang làm · Người làm: Claude
+Trạng thái: Xong #52 · Người làm: Claude
 Nhánh: feat/soat-loi-tung-cau → refactor/bo-do-nghe-tap → feat/may-soat-tap (chỉ PR cuối truyền `--ke-hoach`) · PR: #52· Tạo: 2026-12-26 · Cập nhật: 2026-12-26
 
 ## Nhật ký
