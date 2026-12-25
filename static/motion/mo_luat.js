@@ -58,29 +58,29 @@
       "~dinh dưỡng, ~vitamin, ~calo, ~miễn dịch, ~đề kháng, ~đau đầu",
     "pháp luật": "pháp luật, luật pháp, luật sư, bộ luật, điều luật, dự luật, luật hình sự, luật dân sự, luật lao động, luật đất đai, luật nhà ở, luật hôn nhân, " +
       "luật doanh nghiệp, luật thuế, luật an ninh mạng, luật sở hữu trí tuệ, ~luật giao thông, ~luật mới, ~theo luật, tòa án, kiện tụng, khởi kiện, " +
-      "trách nhiệm hình sự, tội hình sự, vụ án hình sự, phạt tù, nghị định, di chúc, ~ly hôn, ~hợp đồng, ~xử phạt, ~mức phạt, ~phạt tiền, ~tranh chấp, " +
+      "trách nhiệm hình sự, tội hình sự, vụ án hình sự, phạt tù^, nghị định, di chúc^, ~ly hôn, ~hợp đồng, ~xử phạt, ~mức phạt, ~phạt tiền, ~tranh chấp, " +
       "~thừa kế, ~bồi thường^, ~khiếu nại, ~tố cáo, ~sổ đỏ",
-    "tiền bạc": "tiền bạc, kiếm tiền, tiết kiệm tiền, gửi tiết kiệm, gửi tiền, tiêu tiền, quản lý tiền, vay tiền^, cho vay^, vay nợ^, khoản vay, ~trả nợ^, nợ xấu, " +
+    "tiền bạc": "tiền bạc, kiếm tiền, tiết kiệm tiền, gửi tiết kiệm, gửi tiền, tiêu tiền, quản lý tiền, vay tiền^, cho vay^, vay nợ^, khoản vay, ~trả nợ^, nợ xấu^, " +
       "lãi suất, lãi kép, tiền lãi^, tiền tệ, tiền ảo, tiền điện tử, tiền số^, dòng tiền^, tiền lương^, ~tiền^, bitcoin, crypto, forex, " +
       "đầu tư^, nhà đầu tư, quỹ đầu tư, đầu tư vào, chứng khoán, cổ phiếu, trái phiếu, bất động sản, giá vàng^, mua vàng, " +
       "tài chính^, tài chính cá nhân, quản lý tài chính, tự do tài chính, thu nhập thụ động, tăng thu nhập, ~thu nhập, chi tiêu^, quản lý chi tiêu, làm giàu, " +
-      "thẻ tín dụng, tín dụng, ~ngân hàng, ~bảo hiểm, lương hưu, nộp thuế, đóng thuế^, thuế thu nhập, ~thuế^, lạm phát, ~lợi nhuận, ~doanh thu, ~ngân sách",
-    "chính trị": "chính trị, bầu cử, đảng cộng sản, đảng phái, tổng bí thư, biểu tình, nhân quyền, biển đông, hoàng sa, trường sa, " +
+      "thẻ tín dụng, tín dụng^, ~ngân hàng, ~bảo hiểm, lương hưu, nộp thuế, đóng thuế^, thuế thu nhập, ~thuế^, lạm phát, ~lợi nhuận, ~doanh thu, ~ngân sách",
+    "chính trị": "chính trị, bầu cử, đảng cộng sản, đảng phái^, tổng bí thư, biểu tình, nhân quyền, biển đông, hoàng sa, trường sa, " +
       "~chính phủ, ~chính quyền, ~tổng thống, ~thủ tướng, ~chủ tịch nước, ~quốc hội, ~nghị sĩ, ~cử tri, ~dân chủ^, ~chủ quyền, ~đảo chính^"
   };
 
   // Cụm trông giống nhưng không phải chủ đề đó: gạch ra khỏi câu trước khi dò.
   const BO = {
-    "sức khỏe": "chúc sức khỏe, nhiều sức khỏe, dồi dào sức khỏe, bệnh lười, bệnh thành tích, bệnh sĩ, bệnh hình thức, bệnh ngôi sao, " +
+    "sức khỏe": "liệt kê, thống kê, chúc sức khỏe, nhiều sức khỏe, dồi dào sức khỏe, bệnh lười, bệnh thành tích, bệnh sĩ, bệnh hình thức, bệnh ngôi sao, " +
       "thuốc nổ, thuốc súng, thuốc nhuộm, thuốc màu, thuốc thử, thuốc trừ sâu, liều thuốc tinh thần",
     "pháp luật": "kỷ luật, quy luật, định luật, luật chơi, luật bóng đá, luật thi đấu, luật cờ vua, luật hấp dẫn, luật nhân quả, luật bất thành văn, " +
       "phối hợp, kết hợp, tổ hợp, tập hợp, tích hợp, phù hợp, thích hợp, đề nghị, hội nghị, kiến nghị, kế thừa, tính thừa kế, lớp thừa kế",
     "tiền bạc": "tiền sử, tiền đề, tiền thân, tiền tố, tiền bối, tiền nhân, tiền nhiệm, tiền lệ, tiền tuyến, tiền tiêu, tiền đạo, tiền vệ, tiền phong, tiền đồ, tiền kiếp, " +
       "tiền sảnh, tiền trạm, tiền án, tiền sự, tiền tiến, tiền định, tiền đình, tiền mãn kinh, tiền tiểu đường, tiền ung thư, tiền sản, tiền xử lý, tiền kỳ, tiền giang, " +
       "tiền khởi nghĩa, tiền lâm sàng, tiền duyên, bắt đầu, ban đầu, đầu tư duy, đầu tư thời gian, đầu tư công sức, đầu tư tâm huyết, đầu tư cho bản thân, đầu tư vào bản thân, " +
-      "đề tài, trọng tài, nhân tài, thiên tài, làm giàu vốn từ, làm giàu kiến thức, làm giàu tâm hồn, làm giàu trí tuệ, " +
+      "đầu tư vấn, đề tài, trọng tài, nhân tài, thiên tài, làm giàu vốn từ, làm giàu kiến thức, làm giàu tâm hồn, làm giàu trí tuệ, " +
       "mũ bảo hiểm, nón bảo hiểm, ngân hàng đề, ngân hàng câu hỏi, ngân hàng máu, ngân hàng gen",
-    "chính trị": "hòn đảo, quần đảo, biển đông người, biển đông đúc, biển đông khách, biển đông vui, biển đông nghịt, trường sa mạc"
+    "chính trị": "nhà trường, môi trường, cá nhân, hòn đảo, quần đảo, biển đông người, biển đông đúc, biển đông khách, biển đông vui, biển đông nghịt, trường sa mạc"
   };
 
   // «Khỏe» và «khoẻ» là một: dời dấu thanh về cuối chữ. Dấu câu thành «|» để cụm từ không nối qua 2 câu.
@@ -212,7 +212,7 @@
   function keGiong(v) {
     const ten = { may: "máy đọc", mic: "tự thu", khong_ro: "nạp từ file" };
     const ke = Object.keys(ten).filter((k) => v.giong[k] > 0.05).map((k) => ten[k] + " " + Math.max(1, Math.round(v.giong[k])) + " giây");
-    return "Giọng trong video: " + (ke.join(" · ") || "không có") + (v.uoc ? " (ước theo dự án hiện tại)" : "") + ".";
+    return "Giọng trong video: " + (ke.join(" · ") || "không có") + (v.uoc ? " (ước tính, vì video xuất bằng bản cũ)" : "") + ".";
   }
 
   // hooks: isOpen(id dự án) · title() · total() số giây của bản đang mở, cho video cũ chưa ghi độ dài

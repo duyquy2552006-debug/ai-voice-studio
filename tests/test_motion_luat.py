@@ -28,6 +28,10 @@ LUAT_MD = (ROOT / "docs" / "KIEM_TIEN.md").read_text(encoding="utf-8")
 
 # (kịch bản, các nhóm phải thấy). Rỗng = không được báo nhầm.
 CHU_DE: list[tuple[str, list[str]]] = [
+    ("ban dang phai hoc bai rat nhieu", []), ("di chuc tet ong ba", []), ("phat tu di chua", []), ("trong no xau lam", []), ("nguon tin dung va tin sai", []),
+    ("- Liệt kê đơn giản các việc cần làm", []), ("- Thống kê đơn hàng", []), ("- Nhà trường sa thải giáo viên", []), ("- Môi trường sa sút dần", []),
+    ("- Mỗi cá nhân quyền lựa chọn khác nhau", []), ("- Buổi đầu tư vấn miễn phí", []),
+    ("- Viết di chúc sớm", ["pháp luật"]), ("- Trả hết nợ xấu", ["tiền bạc"]), ("- Bác sĩ kê đơn", ["sức khỏe"]), ("- Quần đảo Trường Sa", ["chính trị"]),
     ("- Gửi tiết kiệm lấy lãi suất cao", ["tiền bạc"]),
     ("Mỗi ngày ta tiêu tiền mà không để ý.", ["tiền bạc"]),
     ("- Tiền đi đâu?\n- Đếm tiền\n- Giữ tiền", ["tiền bạc"]),
@@ -235,17 +239,27 @@ def test_api() -> None:
         assert motion_luat.get_luat(pid) == {"video": None, "truoc": []}
 
         giong = {"may": 1.5, "mic": 2.0, "khong_ro": 0.0}
-        video(pid, "cu", 1000)
+        dau = lambda *doan: json.dumps(["- dự án", list(doan)])  # noqa: E731  dấu lời + giọng lúc xuất, bản cũ cũng có
+        video(pid, "cu", 1000, {"mark": dau([may, 0.5, 4, []], None)})
         video(pid, "moi", 2000, {"script": "- lúc xuất", "mark": "m", "theme": "khoi", "aspect": "16:9", "giay": 5, "giong": giong})
         assert motion_luat.get_luat(pid)["video"] == {"name": "moi.mp4", "script": "- lúc xuất", "theme": "khoi", "aspect": "16:9", "giay": 5.0, "giong": giong, "uoc": False}
         theo_du_an = {"name": "cu.mp4", "script": "- dự án", "theme": "bang", "aspect": "9:16", "giay": None, "giong": {"may": 3.5, "mic": 0.0, "khong_ro": 0.0}, "uoc": True}
-        assert motion_luat.get_luat(pid, "cu.mp4")["video"] == theo_du_an, "video cu: uoc theo du an"
+        assert motion_luat.get_luat(pid, "cu.mp4")["video"] == theo_du_an, "video cu: uoc theo giong luc xuat"
         hong: list[Any] = ["{dở", "[1]", "null", "\ufeff", '{"giong": {"may": NaN, "mic": 1, "khong_ro": 1}, "giay": Infinity}', {"script": 5, "theme": [], "giong": "x", "giay": "9"},
                            {"giong": {"may": 1}}, "[" * 200_000]
         for goc in hong:
             video(pid, "cu", 1000, goc)
             got = motion_luat.get_luat(pid, "cu.mp4")
-            assert got["video"] == theo_du_an, (str(goc)[:60], got["video"])
+            assert got["video"] == {**theo_du_an, "giong": {"may": 0.0, "mic": 0.0, "khong_ro": 1.0}}, (str(goc)[:60], got["video"])
+        # xuất bằng giọng máy rồi mới thu lại bằng micro: video cũ vẫn là giọng máy
+        mic, mat = "20260102-000000-bbbbbb.wav", "20260103-000000-cccccc.wav"
+        for duoi in (".wav", ".goc.wav", ".mic"):
+            (Path(td) / pid / "takes" / (mic[:-4] + duoi)).write_bytes(b"x")
+        for doan, mong in (([[may, 0.5, 4, []]], (3.5, 0, 0)), ([[mic, 0, 2, []]], (0, 2, 0)), ([[mic, 0, 2, []], [mat, 0, 3, []]], (0, 2, 3)), ([], (0, 0, 0)),
+                           ([["../x.wav", 0, 3]], (0, 0, 3)), ([[mic, 0, "x"]], (0, 0, 1)), ([[mic]], (0, 0, 1)), ([[mic, 0, float("nan")]], (0, 0, 1))):
+            video(pid, "cu", 1000, {"mark": dau(*doan)})
+            got = motion_luat.get_luat(pid, "cu.mp4")["video"]["giong"]
+            assert got == dict(zip(("may", "mic", "khong_ro"), map(float, mong))), (doan, got)
             json.dumps(got, allow_nan=False)
         for la in ("khong-co.mp4", "../project.json", "_tmp-a.mp4"):
             try:

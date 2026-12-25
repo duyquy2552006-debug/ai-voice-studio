@@ -1,10 +1,11 @@
 # Làm video kiếm tiền mà không phạm luật, từ ý tưởng tới lúc đăng
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: 1 nhánh mỗi GĐ · PR: (ghi ở GĐ cuối; GĐ1 = số 44) · Tạo: 2026-12-25 · Cập nhật: 2026-12-25
+Nhánh: 1 nhánh mỗi GĐ · PR: · Tạo: 2026-12-25 · Cập nhật: 2026-12-25
 
 ## Nhật ký
 - 2026-12-25: đã tra luật 4 nơi (YouTube, Meta, TikTok, Việt Nam), viết spec. · Bước tiếp: người dùng duyệt.
 - 2026-12-25: người dùng duyệt cả 4 việc (gồm 3 kiểu hình), cho vượt «quá 5 mục chờ thử» và tự gộp. Code xong GĐ1. · Bước tiếp: gộp GĐ1 → GĐ2a.
+- 2026-12-25: GĐ1 đã gộp (số 44). GĐ2a, 2b, 3 code bằng 3 agent song song nên gộp chung 1 PR; sửa 9 lỗi sau khi soát; phát hiện luật Facebook «text montage». · Bước tiếp: gộp → 3 kiểu hình → xuất video thử.
 
 ## Bối cảnh
 Người dùng muốn mỗi ý tưởng, mỗi việc mới, mỗi video đều không phạm luật mà không phải tự nhớ. Đã dò cả đường đi của 1 video: 9 chỗ dễ phạm, app mới có rào ở 2 chỗ và cả 2 còn lỏng. Chi tiết: docs/specs/an_toan_kiem_tien.md.

@@ -67,9 +67,21 @@ def _truoc(project_id: str) -> list[dict[str, str]]:
     return out
 
 
+def _giong_cu(project_id: str, goc: dict[str, Any]) -> dict[str, float]:
+    """Nguồn giọng của video xuất bằng bản cũ: tính từ `mark` (các đoạn giọng LÚC XUẤT). Không theo dự án hiện tại, vì
+    bạn có thể đã thu lại: báo nhầm «không cần nhãn AI» nguy hơn báo «không rõ». `mark` gồm cả đoạn của cảnh đã bỏ nên chỉ là ước."""
+    try:
+        parts = [(str(s[0]), float(s[2]) - float(s[1])) for s in json.loads(goc["mark"])[1] if s]
+        if not all(math.isfinite(sec) for _, sec in parts):
+            raise ValueError
+    except (KeyError, IndexError, TypeError, ValueError, RecursionError):
+        return {**dict.fromkeys(VOICE_SOURCES, 0.0), "khong_ro": 1.0}
+    return voice_seconds(project_id, parts)  # lượt đã xóa hoặc tên lạ → không rõ
+
+
 @router.get("/api/motion/projects/{project_id}/luat")
 def get_luat(project_id: str, name: str = "") -> dict[str, Any]:
-    """name = tên file MP4, bỏ trống thì lấy video xuất gần nhất. uoc = số giây giọng tính theo dự án hiện tại (video của bản cũ)."""
+    """name = tên file MP4, bỏ trống thì lấy video xuất gần nhất. uoc = số giây giọng chỉ là ước (video của bản cũ)."""
     project = motion_store.load_project(project_id)
     videos = [p for _, p in _videos(f"{project_id}/exports/*.mp4") if name in ("", p.name)]
     if name and not videos:
@@ -81,7 +93,7 @@ def get_luat(project_id: str, name: str = "") -> dict[str, Any]:
     giong = {k: _so(ghi.get(k)) for k in VOICE_SOURCES}
     uoc = None in giong.values()
     if uoc:
-        giong = voice_seconds(project_id, [(s["take"], s["out"] - s["in"]) for s in project["segments"]])
+        giong = _giong_cu(project_id, goc)
     video = {"name": videos[0].name, "giong": giong, "uoc": uoc, "giay": _so(goc.get("giay")),
              **{k: _chu(k, goc, project) for k in ("script", "theme", "aspect")}}
     return {"video": video, "truoc": _truoc(project_id)}
