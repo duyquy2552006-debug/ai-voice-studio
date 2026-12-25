@@ -99,11 +99,42 @@ Lời {đồng hồ} cuối.
 [kim tự tháp] {giường} Ngủ đủ tám tiếng mỗi đêm -> Ăn -> Tập -> Uống -> Chơi -> Khác
 Lời {tia sáng} đọc {sao} ở đỉnh.
 **Chốt {sao} có hình**
+# {tiền} Quy tắc 50/30/20 khiến những nỗi ngỡ ngàng lẫn nghễnh ngãng biến mất
+## Mỗi phần dùng làm gì để cuối tháng vẫn còn tiền, dù lương chẳng tăng thêm được đồng nào?
+- {bữa ăn} 50% Thiết yếu: nhà, ăn, xăng
+- {máy bay} 30% Sở thích: phim ảnh, du lịch và những thứ lặt vặt khác nữa
+- 20% Để dành, trả nợ
+## Hai ý
+- {heo đất} Để dành trước
+- Tiêu sau
+## Chia thu nhập
+[biểu đồ] Thiết yếu 50% | Sở thích của riêng mình 30% | Để dành 20%
+Lời đọc về từng phần của thu nhập {ví tiền} mỗi tháng.
+[biểu đồ] Nhà 40% | Ăn 25% | Xăng 15% | Học 10% | Chơi 6% | Khác 4%
+## Một năm để dành được bao nhiêu?
+[số] 28,8 triệu | để dành sau 1 năm, với lương 12 triệu
+Lời đọc con số này nghe đã thật thích.
+[số] 80% | người nghiễm nhiên bỏ lỡ
+[so sánh] Đợi cuối tháng | Ngay khi nhận lương
+- Tiêu trước, để dành sau | Để dành trước, tiêu sau
+## Tên {khoanh tròn} phần có vòng khoanh
+- Chỉ một ý thôi
+**Mở {điện thoại} điện thoại, ghi 3 khoản chi lớn nhất**
 ## Phần cuối
+"""
+# Phóng to đẩy chữ ra ngoài khung là đúng ý, nên để riêng khỏi phần soi tràn khung.
+PHONG = """## Chia {phóng to} thu nhập
+- {bữa ăn} Thiết yếu
+Lời {phóng to} đọc về từng phần của thu nhập mỗi tháng.
+- {heo đất} Để dành
+[số] 28,8 triệu | sau 1 năm
+Lời đọc {phóng to} con số này {ví tiền} nghe đã thật thích, nghe thêm chút nữa.
+[so sánh] {phóng to} Đợi | Ngay
+- Trước | Sau
 """
 
 KICH_BAN = r"""
-const fs = require("fs"), vm = require("vm");
+const fs = require("fs"), vm = require("vm"), crypto = require("crypto");
 const cfg = JSON.parse(process.env.AVS_CFG);
 const fake = require(cfg.fake);
 const ctx = { window: {} };
@@ -146,6 +177,12 @@ for (const src of [M.SAMPLE_SCRIPT, cfg.kho]) for (const aspect of ["16:9", "9:1
 }
 
 const r = { khung };
+// Dấu vết 2 kiểu cũ: băm mọi lệnh vẽ (số làm tròn 2 chữ số). Đổi mã này = đổi hình của dự án cũ, phải là cố ý.
+r.dau_vet = Object.fromEntries(["bang", "vo"].flatMap((theme) => ["16:9", "9:16"].map((aspect) => {
+  const m = model(cfg.kho + cfg.phong, { aspect, theme }), h = crypto.createHash("sha256");
+  for (let t = 0; t < m.timing.total + 1; t += 0.37) h.update(JSON.stringify(ve(m, t).log, (_k, v) => (typeof v === "number" ? Math.round(v * 100) / 100 : v)));
+  return [theme + " " + aspect, h.digest("hex").slice(0, 16)];
+})));
 const b = model("## Phần\n- mèo\n- chó"), tb = b.timing.scenes[0].beats;
 r.chua_doc_chua_hien = [seen(ve(b, tb[2].start - 0.05)), seen(ve(b, tb[2].start + 0.6))].map((s) => ["mèo", "chó"].map((w) => s.includes(w)));
 const st = model("[số] 80% | người"), t0 = st.timing.scenes[0].beats[0];
@@ -190,6 +227,7 @@ fs.writeFileSync(cfg.out, JSON.stringify({ loi: loi.slice(0, 12), so_loi: loi.le
 """
 
 MONG_DOI: dict[str, Any] = {
+    "dau_vet": {"bang 16:9": "c5fe467b02f6fde5", "bang 9:16": "e1ecd1ee72f6e171", "vo 16:9": "a64821bf34e71723", "vo 9:16": "f2137c823ff60f4d"},
     "chua_doc_chua_hien": [[True, False], [True, True]],
     "so_khong_am_giua_chung": "-5",
     "sang_trang": ["Sáu", "Chín"],
@@ -228,7 +266,7 @@ def test_bo_ve() -> None:
         js, out = tmp / "run.js", tmp / "out.json"
         js.write_text(KICH_BAN, encoding="utf-8")
         cfg = {"fake": str(ROOT / "tests" / "fake_canvas.js"), "files": [str(MOTION_JS / m) for m in MODULES],
-               "out": str(out), "kho": KHO}
+               "out": str(out), "kho": KHO, "phong": PHONG}
         env = {**os.environ, "ELECTRON_RUN_AS_NODE": "1", "AVS_CFG": json.dumps(cfg)}
         proc = subprocess.run([runtime, str(js)], env=env, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=60, check=False)
