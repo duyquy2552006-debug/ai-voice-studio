@@ -23,6 +23,8 @@ Mỗi tập lấy một nỗi lo nhỏ đời thường, cười với nó, đem
 
 **Nhân vật quen mặt:** đám đông có một nhân vật áo vàng luôn là người bị quê, có mắt, miệng, biết giật mình, đỏ mặt, nhìn trộm. Là hình vẽ, không phải người giả như thật, không đóng vai chuyên gia.
 
+**Bài học tập đầu (25/12/2026):** đoạn thí nghiệm giữa bài là chỗ muốn lướt trong hầu hết lượt Gemini xem (cả 3 bản), rút 2 giây vẫn bị chê vì giọng kể đều và hình phòng họp đứng lâu. Tập sau: thí nghiệm ≤ 10 giây, kể bằng chính nhân vật đang quê (không mở bằng «Có nhóm nghiên cứu…»), đổi hình mỗi 2–3 giây. Tình huống ai cũng từng dính (vẫy nhầm người) giữ người xem 3 giây đầu tốt hơn tình huống lạ (mặc áo trái).
+
 ## 3. Kho chủ đề (không theo tin nóng)
 | # | Tập | Dạng | Bất ngờ | Nguồn |
 |---|---|---|---|---|
