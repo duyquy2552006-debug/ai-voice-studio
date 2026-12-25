@@ -13,6 +13,7 @@ tap.json: {"ten": "ten-file", "loi": [["K1", "lời câu 1"], …], "giong": [{"
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -71,11 +72,19 @@ def doc_tap(ten: str) -> tuple[Path, dict[str, Any]]:
     return noi, kiem_tap(_doc_json(noi / "tap.json"))
 
 
+def dau_tap(noi: Path) -> str:
+    """Dấu của tap.json lúc ghép tiếng: sửa lời, quãng nghỉ, tiếng động mà quên ghép lại thì bị chặn."""
+    return hashlib.sha256((noi / "tap.json").read_bytes()).hexdigest()[:16]
+
+
 def doc_cau(noi: Path) -> dict[str, Any]:
-    """{"dai", "cau": [{"k", "tu", "den", "loi", "chu": [[chữ, giây]]}]} do tieng.py ghi."""
+    """{"goc", "dai", "cau": [{"k", "tu", "den", "loi", "chu": [[chữ, giây]]}]} do tieng.py ghi."""
     if not (noi / "cau.json").is_file():
         raise Loi(f"chưa ghép tiếng, chạy: tieng.py {noi.name}")
-    return _doc_json(noi / "cau.json")
+    du = _doc_json(noi / "cau.json")
+    if du.get("goc") != dau_tap(noi):
+        raise Loi(f"tap.json đã đổi sau lần ghép tiếng cuối, chạy lại: tieng.py {noi.name}")
+    return du
 
 
 def js(e: Edge, expr: str) -> Any:

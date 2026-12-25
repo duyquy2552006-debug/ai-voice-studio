@@ -92,6 +92,27 @@ def test_cat_va_ghep() -> None:
     assert "chưa có giọng" in _loi(tieng.cat_cau, array("h", [0] * len(x["pcm"])), x["nhip"], ["K1", "K2"])
 
 
+def test_the_doc_khong_len_phu_de() -> None:
+    chu = [[c, i] for i, c in enumerate("Thấy <short pause> rồi hả? <laugh> Mắt <breath>, tinh – thật.".split())]
+    assert tieng.bo_the(chu) == [["Thấy", 0], ["rồi", 3], ["hả?", 4], ["Mắt", 6], ["tinh", 8], ["–", 9], ["thật.", 10]], tieng.bo_the(chu)
+    x = _clip()
+    x["nhip"][0]["chu"].insert(1, ["<laugh>", .6])
+    clip = tieng.cat_cau(x["pcm"], x["nhip"], ["K1", "K2"])
+    for loi in ("Bạn vẫy nhầm người.", "Bạn <laugh> vẫy nhầm người."):
+        assert tieng.ghep(clip, chung.kiem_tap({"ten": "a", "loi": [["K1", loi]]}))[1]["cau"][0]["loi"] == "Bạn vẫy nhầm người."
+
+
+def test_sua_loi_ma_chua_ghep_lai() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        noi = Path(tmp)
+        assert "chưa ghép tiếng" in _loi(chung.doc_cau, noi)
+        (noi / "tap.json").write_text('{"ten": "a"}', encoding="utf-8")
+        (noi / "cau.json").write_text(json.dumps({"goc": chung.dau_tap(noi), "dai": 1, "cau": []}), encoding="utf-8")
+        assert chung.doc_cau(noi)["dai"] == 1
+        (noi / "tap.json").write_text('{"ten": "b"}', encoding="utf-8")
+        assert "chạy lại" in _loi(chung.doc_cau, noi)
+
+
 def test_bo_cum_va_chinh_to() -> None:
     x = _clip()
     clip = tieng.cat_cau(x["pcm"], x["nhip"], ["K1", "K2"])
@@ -168,6 +189,8 @@ def test_ve_trong_edge() -> None:
         with chung.mo_trang(noi, _du()) as e:
             mau = e.js("render(1); new Set(new Uint32Array(ctx.getImageData(0, 0, 1080, 1920).data.buffer)).size")
             assert mau > 50, mau
+            # cảnh để hở nền: khung trước không được hằn lại
+            assert e.js("CANH.K1 = (t) => { if (t < 1) o(0, 0, 1080, 1920, 0, '#f00'); }; render(.5); render(1.1); [...ctx.getImageData(5, 5, 1, 1).data].join()") == "0,0,0,255"
         (noi / "canh.js").write_text("const CANH = {};", encoding="utf-8")
         assert "chưa vẽ câu K1" in _loi(chung.mo_trang, noi, _du())
 

@@ -15,9 +15,10 @@ from pathlib import Path
 from typing import Any
 
 import dong
-from chung import ROOT, Loi, chay, doc_tap
+from chung import ROOT, Loi, chay, dau_tap, doc_tap
 
 import dsp
+import vi_text
 from edge_cdp import Edge
 from routes import motion_export as mx
 from routes import motion_store
@@ -30,7 +31,7 @@ DOC_DU_AN = """(() => {
   const p = %s, info = window.NGHE, timing = MotionAlign.voiceTiming(p.scenes, p.segments), nghe = (t) => info[t] || null, nhip = [];
   p.scenes.forEach((sc, i) => sc.beats.forEach((b, j) => {
     const tm = timing.scenes[i], v = tm.voice, { start, dur } = tm.beats[j], { words, at } = MotionSubs.beatWords(b, tm, j, nghe);
-    nhip.push({ tu: start, dai: dur, chu: words.map((w, k) => [w, start + at[k][0]]), co: !!v, cu: !!(v && v.stale) });
+    nhip.push({ tu: start, dai: dur, chu: words.map((w, k) => [w, start + at[k][0]]), co: !!v, cu: !!(v && v.stale), ngo: !!(v && v.weak.includes(j)) });
   }));
   return JSON.stringify({ giay: timing.total, parts: MotionAlign.audioParts(timing), nhip });
 })()"""
@@ -69,6 +70,18 @@ def doc_du_an(ma: str, tam: Path) -> tuple[array[int], list[dict[str, Any]]]:
 
 
 # ---------- phần tính (hàm thuần) ----------
+def bo_the(chu: list[list[Any]]) -> list[list[Any]]:
+    """Bỏ thẻ đọc («<laugh>», «<short pause>» nằm ở 2 chữ) để không hiện lên phụ đề."""
+    ra, bai = [], " ".join(c for c, _ in chu)
+    the, i = [m.span() for m in vi_text.INLINE_TAG_PATTERN.finditer(bai)], 0
+    for c, t in chu:
+        con = "".join(ch for n, ch in enumerate(c, i) if not any(a <= n < b for a, b in the))
+        if any(x.isalnum() for x in con) or con == c:
+            ra.append([con, t])
+        i += len(c) + 1
+    return ra
+
+
 def cat_cau(pcm: array[int], nhip: list[dict[str, Any]], khoa: list[str | None]) -> dict[str, Clip]:
     """Cắt từng nhịp, gọt lặng 2 đầu (chừa 0,05 giây trước, 0,12 giây sau)."""
     if len(nhip) != len(khoa):
@@ -84,7 +97,7 @@ def cat_cau(pcm: array[int], nhip: list[dict[str, Any]], khoa: list[str | None])
         if not n["co"] or n["cu"] or not keu:
             raise Loi(f"câu {k} " + ("đã sửa lời sau khi đọc" if n["cu"] else "chưa có giọng"))
         x, z = max(s, s + keu[0] * b - int(.05 * HZ)), min(e, s + (keu[-1] + 1) * b + int(.12 * HZ))
-        ra[k] = (pcm[x:z], [[c, t - x / HZ] for c, t in n["chu"]])
+        ra[k] = (pcm[x:z], [[c, t - x / HZ] for c, t in bo_the(n["chu"])])
     return ra
 
 
@@ -124,7 +137,7 @@ def ghep(clip: dict[str, Clip], d: dict[str, Any]) -> tuple[array[int], dict[str
             raise Loi(f"câu {k} chưa có trong «giong»")
         p, chu = clip[k]
         noi = " ".join(c for c, _ in chu)
-        if noi.split() != loi.split():
+        if noi.split() != " ".join(c for c, _ in bo_the([[w, 0] for w in loi.split()])).split():
             raise Loi(f"câu {k}: giọng đọc «{noi}» khác lời «{loi}»")
         t = len(out) / HZ
         cau.append({"k": k, "tu": round(t, 3), "den": round(t + len(p) / HZ, 3), "loi": noi, "chu": [[c, round(max(t, t + x), 3)] for c, x in chu]})
@@ -137,10 +150,12 @@ def ghep(clip: dict[str, Clip], d: dict[str, Any]) -> tuple[array[int], dict[str
 def lam(ds: list[str]) -> None:
     noi, d = doc_tap(ds[0])
     clip: dict[str, Clip] = {}
-    chuan = 0.0
+    chuan, ngo = 0.0, []
     with tempfile.TemporaryDirectory(prefix="avs_tieng_", ignore_cleanup_errors=True) as tam:
         for nguon in d["giong"]:
-            moi = cat_cau(*doc_du_an(nguon["du_an"], Path(tam)), nguon["cau"])
+            pcm, nhip = doc_du_an(nguon["du_an"], Path(tam))
+            moi = cat_cau(pcm, nhip, nguon["cau"])
+            ngo = [k for k in ngo if k not in moi] + [k for k, n in zip(nguon["cau"], nhip) if k and n["ngo"]]
             if clip:
                 moi = chinh_to(moi, chuan)
             else:
@@ -151,10 +166,13 @@ def lam(ds: list[str]) -> None:
             clip[k] = bo_cum(clip[k], cum)
     giong, du = ghep(clip, d)
     tron = dong.tron(giong, HZ, dong.su_kien(d["tieng_dong"], du))
+    (noi / "cau.json").unlink(missing_ok=True)  # ghi sau cùng: dừng giữa chừng thì không ai dùng nhầm tiếng cũ
     ghi_wav(noi / "giong.wav", giong)
     ghi_wav(noi / "tron.wav", tron)
-    (noi / "cau.json").write_text(json.dumps(du, ensure_ascii=False, indent=1), encoding="utf-8")
+    (noi / "cau.json").write_text(json.dumps({"goc": dau_tap(noi), **du}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"DAT tiếng {noi.name}: {du['dai']:.1f} giây · " + " ".join(f"{c['k']}@{c['tu']:.1f}" for c in du["cau"]))
+    if ngo := [k for k, _ in d["loi"] if k in ngo]:
+        print(f"NGHE LẠI câu {', '.join(ngo)}: máy không chắc chỗ cắt giữa 2 câu, có thể đứt chữ")
 
 
 if __name__ == "__main__":

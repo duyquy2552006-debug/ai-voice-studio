@@ -34,7 +34,8 @@ function phuDe(t) {
     for (const [s, tu, l] of d) { ctx.lineWidth = 20; ctx.strokeStyle = "#2b2440"; ctx.strokeText(s, x, y); ctx.fillStyle = t >= tu - .03 ? "#ffd75e" : "#fff"; ctx.fillText(s, x, y); x += l + cach; }
   });
 }
-function mot(c, i, t) { g = c; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, W, H); const k = DU.cau[i].k; CANH[k](t, t - DU.cau[i].tu); }
+/* Tô kín trước khi vẽ: chỗ cảnh để hở mà trong suốt thì khung trước hằn lại lúc xuất. */
+function mot(c, i, t) { g = c; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); const k = DU.cau[i].k; CANH[k](t, t - DU.cau[i].tu); }
 function render(t) {   // vẽ khung ở giây t; 0,16 giây đầu mỗi câu mờ dần từ cảnh trước
   const d = DU.cau;
   let i = 0;
