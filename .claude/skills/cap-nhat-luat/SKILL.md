@@ -21,7 +21,7 @@ Luôn đúng:
 | Kết quả | Làm gì |
 |---|---|
 | `KHONG_DOI` | xong trang đó |
-| `DA_DOI` | đọc dòng `-` (cũ) và `+` (mới), mở link đọc cả đoạn quanh đó rồi mới kết luận. `?` = chỉ thấy ở 1 lần đọc, xem cho biết |
+| `DA_DOI` | đọc dòng `-` (cũ) và `+` (mới), mở link đọc cả đoạn quanh đó rồi mới kết luận. |
 | `CHUA_CO_MOC` | máy chưa có bản cũ để so: đọc **cả file** script chỉ ra, đối chiếu từng ý với `docs/KIEM_TIEN.md` |
 | `DOC_HONG` | chạy lại riêng trang đó: `… kiem_luat.py <tên>`. Vẫn hỏng → mở bằng cách khác (WebFetch, agent `web-fetch`, trình duyệt) và tự đối chiếu với `workspace_data/luat/<tên>.moc.txt`. Báo thiếu mốc hay thiếu chữ mà trang vẫn mở được = trang đã viết lại: đọc cả trang, sửa mốc trong `scripts/kiem_luat.py` |
 

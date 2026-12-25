@@ -71,7 +71,7 @@ class EdgeGia:
 
 @contextlib.contextmanager
 def san() -> Iterator[Path]:
-    with tempfile.TemporaryDirectory() as tmp, patch.multiple(K, KHO=Path(tmp) / "luat", NHIP=0, HAN=0.03, Edge=EdgeGia):
+    with tempfile.TemporaryDirectory() as tmp, patch.multiple(K, KHO=Path(tmp) / "luat", NHIP=0, HAN=0.5, Edge=EdgeGia):
         EdgeGia.web, EdgeGia.dem = {}, {}
         yield Path(tmp) / "luat"
 
@@ -129,14 +129,40 @@ def test_khong_bao_gia() -> None:
         assert doc(trang(T, moi, dau="Khác đầu trang", cuoi="© 2027 Meta"))[0] == "KHONG_DOI", "chân trang, kiểu chữ Anh/Mỹ, khoảng trắng"
         assert doc(trang(T, moi).replace("\n", "\r\n"))[0] == "KHONG_DOI"
         ket, chu = doc(trang(T, [*moi, "Banner lúc có lúc không"]), trang(T, moi))
-        assert ket == "KHONG_DOI" and "1 dòng chỉ lệch ở 1 lần đọc" in chu, chu
+        assert ket == "KHONG_DOI" and EdgeGia.dem[T.link] == 3, chu
         assert (kho / f"{T.ten}.moi.txt").read_text(encoding="utf-8") == (kho / f"{T.ten}.moc.txt").read_text(encoding="utf-8"), "chỗ chưa báo thì không được lẻn vào mốc"
-        ket, chu = doc(trang(T, [*moi, "Luật mới", "Banner A"]), trang(T, [*moi, "Luật mới", "Banner B"]))
-        assert ket == "DA_DOI" and "  + Luật mới" in chu and "  ? Banner A" in chu and "  ? Banner B" in chu and "+ Banner" not in chu, chu
+        ket, chu = doc(trang(T, [*moi, "Luật mới", "Banner"]), trang(T, [*moi, "Luật mới"]))
+        assert ket == "DA_DOI" and "  + Luật mới" in chu and "Banner" not in chu, chu
         assert doc((trang(T, moi), T.link.replace("?", "?id=2520940424820218&")))[0] == "KHONG_DOI", "Facebook tự thêm ?id="
         assert doc((trang(T, moi).replace("Engagement bait", ""), None, trang(T, moi)))[0] == "KHONG_DOI", "phải đọc sau khi mở mục gập"
     assert K.khoa("must disclose") != K.khoa("must not disclose")
     print("[OK] khong bao gia: chan trang, chinh ta Anh/My, lech 1 lan doc, ?id= cua Facebook")
+
+
+def test_doc_thieu() -> None:
+    """Có lần trang tải thiếu mục: luật mới không được bị nuốt, bản mốc không được mất mục."""
+    muc = [f"Section S line {i} about voices and labels." for i in range(8)]
+    du, thieu = trang(T, [*LUAT, *muc, "NEW: AI voices are banned."]), trang(T, LUAT)
+    for ban in ((du, thieu, du), (thieu, du, du), (thieu, du, trang(T, [*LUAT, *muc]), du)):
+        with san() as kho:
+            dat_moc([*LUAT, *muc])
+            ket, chu = doc(*ban)
+            assert ket == "DA_DOI" and chu.splitlines()[1:] == ["  + NEW: AI voices are banned."], chu
+            assert K.da_cap_nhat(T)[0] and muc[0] in (kho / f"{T.ten}.moc.txt").read_text(encoding="utf-8")
+    with san():
+        assert doc(thieu, du, du)[0] == "CHUA_CO_MOC" and K.da_cap_nhat(T)[0] and doc(du)[0] == "KHONG_DOI", "bản mốc đầu tiên cũng phải đọc chắc"
+        ket, chu = doc(*[trang(T, [*LUAT, *muc, f"Banner {i}"]) for i in range(K.SO_LAN)])
+        assert ket == "DOC_HONG" and "mỗi lần một khác" in chu and not K.da_cap_nhat(T)[0], chu
+        dau = [*LUAT, "No need to disclose:", "Cloning your own voice for voiceovers.", "Cloning your own voice for dubbing."]
+        EdgeGia.web = {}
+        dat_moc(dau)
+        chuyen = [*LUAT, *dau[-2:], "No need to disclose:"]
+        ket, chu = doc(trang(T, [*LUAT, dau[-2], "Banner", dau[-1], "No need to disclose:"]), trang(T, chuyen))
+        assert ket == "DA_DOI" and "Banner" not in chu, chu
+        with patch.object(K, "HAN", -1):   # mạng chậm: đủ mỏ neo nhưng mục gập chưa kịp mở
+            ket, chu = doc(trang(T, dau))
+        assert ket == "DOC_HONG" and "chưa tải xong" in chu, chu
+    print("[OK] doc thieu: khong nuot luat moi, khong luu moc thieu, het gio thi bao hong")
 
 
 def test_doc_hong() -> None:
@@ -148,7 +174,7 @@ def test_doc_hong() -> None:
             "captcha": (lambda: ("Verify you are human\n" * 100,), "mốc đầu"),
             "thiếu mốc cuối": (lambda: (tot.replace(T.cuoi, "x"),), "mốc cuối"),
             "thiếu mỏ neo": (lambda: (tot.replace("Engagement bait", "x"),), "Engagement bait"),
-            "ngắn": (lambda: (trang(T, LUAT[:9]),), "ngắn bất thường"),
+            "ngắn": (lambda: (trang(T, LUAT[:9], dau="menu " * 400),), "ngắn bất thường"),
             "chuyển trang": (lambda: ((tot, "https://www.facebook.com/login/?next=x"),), "bị chuyển"),
             "tên miền khác": (lambda: ((tot, T.link.replace("www.facebook.com", "facebook.la.com")),), "bị chuyển"),
             "mất mạng": (lambda: ({"errorText": "net::ERR_NAME_NOT_RESOLVED"},), "ERR_NAME"),
@@ -223,6 +249,7 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     test_doi_that()
     test_khong_bao_gia()
+    test_doc_thieu()
     test_doc_hong()
     test_ca_8_trang()
     test_khop_tai_lieu()

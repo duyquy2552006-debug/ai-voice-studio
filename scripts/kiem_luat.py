@@ -31,6 +31,7 @@ HAN = 45.0    # giây chờ 1 trang tải và đứng yên, không kể lúc m�
 CHO_TRA_LOI = 20.0  # giây chờ 1 lệnh của Edge
 NHIP = 1.0
 NGAN = 0.6    # ngắn hơn 60% bản cũ = trang tải thiếu
+SO_LAN = 4    # đọc tối đa mấy lần để có 2 lần giống hệt nhau
 TOI_DA = 60   # số dòng khác in ra cho 1 trang
 
 
@@ -46,7 +47,7 @@ _YT, _FB = "https://support.google.com/youtube/answer/", "https://www.facebook.c
 TRANG = (
     Trang("youtube_kiem_tien", _YT + "1311392?hl=en", ("mass-produced", "sensitive topics"), "YouTube channel monetization policies$", "Give feedback about this article"),
     Trang("youtube_nhan_ai", _YT + "14328491?hl=en", ("disclose", "voice"), "Disclosing use of GenAI content$", "Give feedback about this article"),
-    Trang("youtube_moc", _YT + "12843009?hl=en", ("Shorts", "watch hours"), "Changes to the YouTube Partner Program$", "Give feedback about this article"),
+    Trang("youtube_moc", _YT + "12843009?hl=en", ("watch hours", "Owned-and-Operated"), "Changes to the YouTube Partner Program$", "Give feedback about this article"),
     Trang("tiktok_nhan_ai", "https://www.tiktok.com/support/faq_detail?id=7636670084747893268", ("label", "realistic"), "Jump to a section", "Was this helpful?"),
     Trang("facebook_noi_dung", _FB + "1348682518563619?locale=en_US", ("little to no motion", "Tragedy or conflict", "Engagement bait"), "Content Monetization Policies$", "Common support topics"),
     Trang("facebook_doi_tac", _FB + "169845596919485?locale=en_US", ("original content", "mass-produced content"), "Facebook Partner Monetization Policies$", "Common support topics"),
@@ -127,21 +128,6 @@ def khac(cu: list[str], moi: list[str]) -> tuple[list[str], list[str]]:
     return bot, them
 
 
-def chung(mot: list[str], hai: list[str]) -> tuple[list[str], list[str]]:
-    """(dòng có ở cả 2 lần đọc, dòng chỉ có ở 1 lần)"""
-    con, ca_hai, le = Counter(khoa(d) for d in mot), [], []
-    for d in hai:
-        k = khoa(d)
-        (ca_hai if con[k] > 0 else le).append(d)
-        con[k] -= 1
-    du = Counter({k: n for k, n in con.items() if n > 0})
-    for d in reversed(mot):
-        if du[khoa(d)] > 0:
-            du[khoa(d)] -= 1
-            le.append(d)
-    return ca_hai, le
-
-
 def cung_trang(link: str, den: str) -> bool:
     """Có bị đưa sang trang khác không. So tên miền + đường dẫn: Facebook tự thêm ?id=… vào link."""
     a, b = urllib.parse.urlsplit(link), urllib.parse.urlsplit(den)
@@ -192,7 +178,26 @@ def doc(trang: Trang) -> list[str]:
         raise DocHong(f"{type(exc).__name__}: {exc}"[:200]) from exc
     if not cung_trang(trang.link, den):
         raise DocHong(f"bị chuyển sang {den[:120]}")
-    return cat(chu, trang)
+    phan = cat(chu, trang)
+    if time.monotonic() > han:  # đủ mỏ neo vẫn có thể thiếu mục gập chưa kịp mở
+        raise DocHong(f"trang chưa tải xong sau {HAN:.0f} giây")
+    return phan
+
+
+def giong(a: list[str], b: list[str]) -> bool:
+    return [khoa(d) for d in a] == [khoa(d) for d in b]
+
+
+def doc_chac(trang: Trang, cu: list[str] | None) -> list[str]:
+    """Chỉ tin bản đọc được 2 lần giống hệt nhau (hoặc lần đầu đã giống bản mốc).
+    Trang có lúc tải thiếu mục, có lúc chèn thêm dòng lạ: ghép 2 lần đọc lệch nhau thì dễ nuốt mất luật mới."""
+    da_doc: list[list[str]] = []
+    for _ in range(SO_LAN):
+        moi = doc(trang)
+        if (not da_doc and cu is not None and giong(moi, cu)) or any(giong(moi, x) for x in da_doc):
+            return moi
+        da_doc.append(moi)
+    raise DocHong(f"đọc {SO_LAN} lần mỗi lần một khác")
 
 
 # ---------- Bản mốc ----------
@@ -232,21 +237,15 @@ def kiem(trang: Trang) -> tuple[str, list[str]]:
     moc_file, moi_file = _file(trang, "moc"), _file(trang, "moi")
     try:
         cu = _lay(moc_file, trang)
-        moi = doc(trang)
+        moi = doc_chac(trang, cu)
         if cu is None:
             _ghi(moi_file, moi)
             vi = "bản cũ bị hỏng" if moc_file.exists() else "chưa có bản cũ để so"
             return "CHUA_CO_MOC", [f"CHUA_CO_MOC {trang.ten}: {vi}, phải đọc cả trang: {moi_file}"]
-        bot, them = khac(cu, _du_dai(moi, cu))
-        le: list[str] = []
-        if bot or them:  # trang có phần lúc hiện lúc không: chỉ tin chỗ khác ở cả 2 lần đọc
-            moi = _du_dai(doc(trang), cu)
-            bot2, them2 = khac(cu, moi)
-            (bot, le), (them, le2) = chung(bot, bot2), chung(them, them2)
-            le += le2
-        if not bot and not them:
+        if giong(moi, cu):
             _ghi(moi_file, cu)
-            return "KHONG_DOI", [f"KHONG_DOI {trang.ten}" + (f" ({len(le)} dòng chỉ lệch ở 1 lần đọc, bỏ qua)" if le else "")]
+            return "KHONG_DOI", [f"KHONG_DOI {trang.ten}"]
+        bot, them = khac(cu, _du_dai(moi, cu))
         _ghi(moi_file, moi)
     except (DocHong, OSError) as exc:
         try:
@@ -254,10 +253,10 @@ def kiem(trang: Trang) -> tuple[str, list[str]]:
         except OSError:
             pass
         return "DOC_HONG", [f"DOC_HONG {trang.ten}: {exc} · {trang.link}"]
-    ra = [f"  - {d}" for d in bot] + [f"  + {d}" for d in them] + [f"  ? {d}" for d in le]
+    ra = [f"  - {d}" for d in bot] + [f"  + {d}" for d in them]
     if len(ra) > TOI_DA:
         ra = ra[:TOI_DA] + [f"  … còn {len(ra) - TOI_DA} dòng, so 2 file {moc_file} và {moi_file}"]
-    return "DA_DOI", [f"DA_DOI {trang.ten}: mất {len(bot)} dòng, thêm {len(them)} dòng (? = chỉ thấy ở 1 lần đọc) · {trang.link}", *ra]
+    return "DA_DOI", [f"DA_DOI {trang.ten}: mất {len(bot)} dòng, thêm {len(them)} dòng · {trang.link}", *ra]
 
 
 def da_cap_nhat(trang: Trang) -> tuple[bool, str]:

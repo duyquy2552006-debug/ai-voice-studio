@@ -114,6 +114,8 @@ def test_doc_json() -> None:
         assert luat(hong) is None, f"hỏng hết thì không được báo «không thấy»: {hong}"
     assert luat({"khuyen": [], "dung_hinh": []}) == {"advice": [], "still": []}
     assert luat({"khuyen": [], "dung_hinh": "không"}) == {"advice": []}
+    assert luat({"dung_hinh": [{"tu": 3, "den": 3.4}, {"tu": 10, "den": 15}]}) == {"still": [{"from": 10, "to": 15}]}
+    assert luat({"dung_hinh": [{"tu": 3, "den": 3.4}]}) == {"still": []}, "chỉ có đoạn ngắn = không thấy đoạn nào đứng lâu"
     assert luat({"khuyen": [{"giay": 999, "cau": "x" * 900}, {"giay": 7, "cau": " Bạn phải   mua vàng "}, "rác"], "dung_hinh": [{"tu": 30, "den": 40.6}, {"tu": 5}]}) == {
         "advice": [{"sec": None, "what": "x" * review_text.MAX_TEXT + "…"}, {"sec": 7, "what": "Bạn phải mua vàng"}], "still": [{"from": 30, "to": 40.6}]}
     assert len(luat({"khuyen": [{"giay": 1, "cau": "a"}] * 99})["advice"]) == review_text.MAX_ISSUES

@@ -15,6 +15,7 @@ import vi_text
 
 
 MAX_DIFFS, MAX_ISSUES, MAX_TEXT = 30, 5, 400
+STILL_MIN = 5  # giây: ngắn hơn thì không tính là đứng hình (khớp câu dặn trong motion_review.py)
 SCORES = ("minh_hoa", "bo_cuc", "de_doc", "nhip", "khop_tieng")
 # Cùng một tiếng, hai cách nói/viết đều đúng.
 # Không gộp «lăm» với «năm»: «hai mươi năm» (20 năm) khác «hai mươi lăm» (25).
@@ -186,4 +187,7 @@ def _clean_luat(raw: Any, seconds: float) -> dict[str, Any]:
         "advice": [{"sec": x["giay"] if in_video(x.get("giay")) else None, "what": _cut(x.get("cau"))} for x in items.get("khuyen", []) if _cut(x.get("cau"))],
         "still": [{"from": x["tu"], "to": x["den"]} for x in items.get("dung_hinh", []) if in_video(x.get("tu")) and in_video(x.get("den")) and x["tu"] < x["den"]],
     }
-    return {k: good[k][:MAX_ISSUES] for k, src in (("advice", "khuyen"), ("still", "dung_hinh")) if src in items and (good[k] or not raw[src])}
+    out = {k: good[k][:MAX_ISSUES] for k, src in (("advice", "khuyen"), ("still", "dung_hinh")) if src in items and (good[k] or not raw[src])}
+    if "still" in out:  # AI hay kể cả đoạn ngắn
+        out["still"] = [x for x in out["still"] if x["to"] - x["from"] >= STILL_MIN]
+    return out
