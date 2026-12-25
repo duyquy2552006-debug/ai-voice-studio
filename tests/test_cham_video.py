@@ -133,6 +133,74 @@ def test_doc_hinh() -> None:
         assert "nhan_vat" not in cv.doc_hinh(_hinh(hon={"nhan_vat": o}), 10)["diem"], o
 
 
+def _tung(diem: list[Any], *tut: Any) -> dict[str, Any]:
+    return {"cau": [{"so": i, "cuon": d} for i, d in enumerate(diem, 1)], "tut": [{"so": s, "vi_sao": "kể đều"} for s in tut]}
+
+
+def test_tach_cau() -> None:
+    assert cv.tach_cau("Xong. Dọn đồ. Đổi tên.\nQua tỉnh khác sống.") == ["Xong. Dọn đồ. Đổi tên.", "Qua tỉnh khác sống."], "dòng ngắn giữ nguyên"
+    # bài dán thô 1 dòng dài: tách theo dấu câu, không cắt số thập phân, mảnh ngắn nhập vào câu trước
+    dai = "Bạn vẫy tay chào lại một người ở đầu kia đường. Xong. Chỉ có 3.5 giây thôi mà bạn nhớ tới già! Người ta nói “đi đâu vậy?” rồi quay lưng đi mất… Bạn có thấy không? Con vịt cũng hơi tự ái."
+    got = cv.tach_cau(dai)
+    assert got == ["Bạn vẫy tay chào lại một người ở đầu kia đường. Xong.", "Chỉ có 3.5 giây thôi mà bạn nhớ tới già!",
+                   "Người ta nói “đi đâu vậy?” rồi quay lưng đi mất…", "Bạn có thấy không?", "Con vịt cũng hơi tự ái."], got
+    assert " ".join(got) == dai, "không được mất chữ nào"
+    assert cv.tach_cau(cv.bo_ten_doan(BAI)) == ["Hai mươi ba người vào phòng.", "Có ai trùng sinh nhật không?", "Hỏi thử xem."], "CRLF, tên đoạn"
+    khong_dau = "chữ " * 100
+    assert cv.tach_cau(khong_dau) == [khong_dau.strip()]
+    assert len(cv.tach_cau((ROOT / "tests" / "mau_cham" / "tung_cau.txt").read_text(encoding="utf-8"))) == 5
+
+
+def test_doc_tung_cau() -> None:
+    assert cv.doc_tung_cau(_tung([4, 2, 3], 2), 3) == {"diem": [4, 2, 3], "tut": {2: "kể đều"}}
+    assert cv.doc_tung_cau({**_tung([4, 4]), "cau": _tung([5, 4])["cau"][::-1]}, 2) == {"diem": [5, 4], "tut": {}}, "đảo thứ tự vẫn đọc được"
+    for hong in (None, [], {}, {"cau": []}, _tung([4, 4]), _tung([4, 4, 4, 4]), _tung([4, 6, 4]), _tung([4, "4", 4]), _tung([4, True, 4]), _tung([4, 4, 4], 9),
+                 {**_tung([4, 4, 4]), "tut": "không"}, {"cau": [{"so": 1, "cuon": 4}, {"so": 1, "cuon": 4}, {"so": 3, "cuon": 4}], "tut": []}, {"cau": [5], "tut": []}):
+        assert cv.doc_tung_cau(hong, 3) is None, hong
+
+
+def test_gop_tung_cau() -> None:
+    cau = ["một", "hai", "ba", "bốn", "năm"]
+    def g(*luot: Any) -> dict[str, Any]:
+        return cv.gop_tung_cau([x and cv.doc_tung_cau(x, 5) for x in luot], cau)
+    k = g(_tung([4, 2, 4, 4, 4]), _tung([4, 2, 4, 4, 4]), _tung([4, 4, 4, 4, 4]))
+    assert list(k["chan"]) == [2] and "«hai»" in k["chan"][2], k
+    # điểm khá mà bị nêu tụt 2 lần vẫn chặn; 1 lần thì im
+    assert list(g(_tung([4] * 5, 3), _tung([4] * 5, 3), _tung([4] * 5))["chan"]) == [3]
+    assert g(_tung([4] * 5, 3), _tung([4] * 5), _tung([4] * 5)) == {"so_luot": 3, "chan": {}, "nhac": []}
+    assert list(g(_tung([2, 4, 4, 4, 4]), _tung([5, 4, 4, 4, 4]), None)["chan"]) == [1], "2 lượt thì lấy điểm thấp hơn"
+    assert g(_tung([1] * 5), None, None) == {"so_luot": 1, "chan": {}, "nhac": []}
+    k = g(*[_tung([4, 3, 3, 3, 4])] * 3)
+    assert not k["chan"] and len(k["nhac"]) == 1 and "câu 2–4" in k["nhac"][0], k
+    assert not g(*[_tung([3, 3, 4, 3, 3])] * 3)["nhac"]
+    assert "câu 3–5" in g(*[_tung([3, 4, 3, 3, 3])] * 3)["nhac"][0]
+
+
+def test_chay_tung_cau() -> None:
+    """Bài qua vòng chung mà có câu dở thì trượt và nêu đúng câu; soát không được thì không bao giờ ĐẠT."""
+    def ask(tra: Any) -> Any:
+        def ham(_agy: str, lenh: str, cho: Path, giay: float = 0) -> Any:
+            if '"cuon"' not in lenh:
+                return _loi(5)
+            assert len(list(cho.parent.glob("*/loi.txt"))) == 3, "đủ thư mục trước khi gọi"
+            assert (cho / "loi.txt").read_text(encoding="utf-8").splitlines()[1] == "2. Có ai trùng sinh nhật không?"
+            if isinstance(tra, Exception):
+                raise tra
+            return tra
+        return ham
+
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "a.txt"
+        f.write_bytes(BAI.encode("utf-8"))
+        ma, out = _chay("loi", [f], ask(_tung([4, 4, 4])))
+        assert ma == 0 and "a.txt: ĐẠT" in out, out
+        ma, out = _chay("loi", [f], ask(_tung([4, 2, 4], 2)))
+        assert ma == 1 and "CHƯA ĐẠT" in out and "tụt nhịp ở câu 2" in out and "«Có ai trùng sinh nhật không?»: kể đều" in out, out
+        for hong in (_tung([4, 4]), RuntimeError("quá 120 giây chưa xong")):
+            ma, out = _chay("loi", [f], ask(hong))
+            assert ma == 2 and "soát từng câu chỉ 0/3" in out, out
+
+
 def _chay(kieu: str, files: list[Path], ask: Any, **gia: Any) -> tuple[int, str]:
     out, err = (io.TextIOWrapper(io.BytesIO(), encoding="utf-8") for _ in range(2))  # main() đổi bảng mã nên cần luồng thật
     with contextlib.ExitStack() as st:
@@ -152,6 +220,8 @@ def test_chay_loi() -> None:
     goi: list[Path] = []
 
     def ask(_agy: str, _lenh: str, cho: Path, giay: float = 0) -> dict[str, Any]:
+        if '"cuon"' in _lenh:
+            return _tung([4] * len((cho / "loi.txt").read_text(encoding="utf-8").splitlines()))
         # rào chỉ kín khi thư mục của MỌI lượt đã có trước lượt đầu tiên
         assert len([d for d in cho.parent.iterdir() if d.is_dir()]) == 6, "tạo thư mục trễ thì rào hở"
         chu = (cho / "loi.txt").read_text(encoding="utf-8")

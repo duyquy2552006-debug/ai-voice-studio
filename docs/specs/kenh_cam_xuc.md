@@ -49,6 +49,8 @@ Trước khi làm tập nào thì mở nguồn gốc của tập đó kiểm l�
 | Hài | có chỗ cười có duyên không, chép đúng câu | **chỉ báo, không dùng để đậu hay trượt**: AI chấm hài kém |
 | Cờ trượt | giảng đạo, bi lụy, sáo rỗng, chế giễu, khuyên như chuyên gia, xin tim | ≥ 2/3 lần nêu thì trượt dù điểm cao |
 
+**Soát từng câu (từ 26/12/2026):** bài qua được bảng trên thì máy đánh số câu, Gemini chấm độ cuốn từng câu 3 lần. Câu dưới 3 điểm hoặc bị nêu tụt nhịp ≥ 2/3 lần thì viết lại; 3 câu liền toàn 3 điểm thì chỉ nhắc. Lý do: điểm cả bài che mất câu dở. Đạt rồi **người dùng đọc lời và gật** mới đọc giọng: AI không biết bài có buồn cười thật không.
+
 Hình thêm nhóm hồn: **nhân vật** (có biểu cảm, hành động gây cười hoặc chạm) · **khoảng nghỉ** (có nghỉ trước câu bất ngờ và sau câu chạm). Mọi điểm phải kèm câu hoặc giây làm bằng chứng. Không chấm chất giọng: đã thử, AI cho 2 video khác nhau điểm y hệt; giọng hay hay không do bạn nghe.
 **Bài kiểm bộ chấm:** bài sến, bài hài vô duyên và bài sách giáo khoa phải trượt; bài khô nhưng đúng («23 người trùng sinh nhật») phải thua rõ ở nhóm hồn.
 
