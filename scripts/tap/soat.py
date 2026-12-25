@@ -44,23 +44,33 @@ def _so_chu(s: str) -> int:
 
 
 # ---------- luật (hàm thuần, chạy được trên GitHub) ----------
-def cac_dot(khung: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Gom từng khung thành từng đợt chữ hiện: {"s", "tu", "o": [(giây, cỡ, ô chữ)]}. Mất quá 0,25 giây rồi hiện lại là đợt mới. Bỏ phụ đề."""
-    mo: dict[tuple[str, int], dict[str, Any]] = {}
+def cac_dot(khung: list[dict[str, Any]], ro: float = .5) -> list[dict[str, Any]]:
+    """Gom từng khung thành từng đợt chữ hiện: {"s", "tu", "o": [(giây, cỡ, ô chữ, tương phản)]}. Mất quá 0,25 giây rồi hiện lại là đợt mới.
+    Cùng 1 chữ hiện 2 chỗ là 2 đợt: mỗi khung nối vào đợt gần chỗ và gần cỡ nhất. Bỏ phụ đề và chữ mờ hơn `ro`."""
+    mo: dict[str, list[dict[str, Any]]] = {}
     ra = []
     for k in khung:
-        dem: Counter[str] = Counter()
         for c in k["chu"]:
-            if c["pd"] or c["ro"] < .5 or c["co"] < 8:
+            if c["pd"] or c["ro"] < ro or c["co"] < 8:
                 continue
-            dem[c["s"]] += 1
-            khoa = c["s"], dem[c["s"]]  # cùng 1 chữ hiện 2 chỗ (1 to, 1 nhỏ) thì soát từng chỗ
-            d = mo.get(khoa)
-            if not d or k["t"] - d["o"][-1][0] > .25:
-                d = mo[khoa] = {"s": c["s"], "tu": k["t"], "o": []}
+
+            def xa(d: dict[str, Any], c: dict[str, Any] = c) -> float:
+                _, co, o, _ = d["o"][-1]
+                return abs(co - c["co"]) + sum(abs(o[i] + o[i + 2] - c["o"][i] - c["o"][i + 2]) for i in (0, 1))
+
+            cho = [d for d in mo.get(c["s"], []) if 0 < k["t"] - d["o"][-1][0] <= .25]
+            if cho:
+                d = min(cho, key=xa)
+            else:
+                d = {"s": c["s"], "tu": k["t"], "o": []}
                 ra.append(d)
-            d["o"].append((k["t"], c["co"], c["o"]))
+                mo.setdefault(c["s"], []).append(d)
+            d["o"].append((k["t"], c["co"], c["o"], c["noi"]))
     return ra
+
+
+def _gio_doc(s: str) -> float:
+    return .3 + _so_chu(s) / 15
 
 
 def _dang_dem(d: dict[str, Any], cac: list[dict[str, Any]]) -> bool:
@@ -68,7 +78,7 @@ def _dang_dem(d: dict[str, Any], cac: list[dict[str, Any]]) -> bool:
     def la_so(s: str) -> bool:
         return any(c.isdigit() for c in s) and not any(c.isalpha() for c in s)
 
-    t, _, o = d["o"][-1]
+    t, _, o, _ = d["o"][-1]
     return la_so(d["s"]) and any(la_so(x["s"]) and x["s"] != d["s"] and 0 < x["tu"] - t < .25 and all(abs((x["o"][0][2][i] + x["o"][0][2][i + 2]) - (o[i] + o[i + 2])) < 80 for i in (0, 1)) for x in cac)
 
 
@@ -76,12 +86,12 @@ def luat_chu(khung: list[dict[str, Any]]) -> list[LoiSoat]:
     """Chữ quá nhỏ; không đủ giờ để đọc (chỉ tính lúc chữ đã gần đủ to và nằm trọn trong khung)."""
     ra, cac = [], cac_dot(khung)
     for d in cac:
-        s, to = d["s"], max(co for _, co, _ in d["o"])
+        s, to = d["s"], max(co for _, co, *_ in d["o"])
         if round(to) < CO_CHU and _so_chu(s) >= 2:
             ra.append({"ma": f"nho:{s}", "giay": d["tu"], "gi": f"chữ «{s}» nhỏ {to:.0f}px, cần {CO_CHU}"})
-        ro = [(t, o, .08 * (o[2] - o[0])) for t, co, o in d["o"] if co >= .6 * to]
+        ro = [(t, o, .08 * (o[2] - o[0])) for t, co, o, _ in d["o"] if co >= .6 * to]
         trong = [t for t, o, le in ro if o[0] >= -le and o[2] <= RONG + le and o[1] >= 0 and o[3] <= CAO]
-        thay, can = len(set(trong)) * BUOC, .3 + _so_chu(s) / 15
+        thay, can = len(set(trong)) * BUOC, _gio_doc(s)
         if thay < can - BUOC / 2 - .001 and not _dang_dem(d, cac):  # sai số nửa bước lấy mẫu
             ngoai = len(trong) < len(ro)
             ra.append({"ma": f"{'ngoai' if ngoai else 'ngan'}:{s}", "giay": d["tu"],
@@ -90,12 +100,16 @@ def luat_chu(khung: list[dict[str, Any]]) -> list[LoiSoat]:
 
 
 def luat_chim(khung: list[dict[str, Any]]) -> list[LoiSoat]:
-    """Màu chữ gần giống nền dưới nó từ 0,5 giây trở lên."""
-    lau: dict[str, list[float]] = {}
-    for k in khung:
-        for s in {c["s"] for c in k["chu"] if not c["pd"] and c["ro"] > .02 and c["co"] >= 8 and c["noi"] < NOI}:
-            lau.setdefault(s, []).append(k["t"])
-    return [{"ma": f"chim:{s}", "giay": t[0], "gi": f"chữ «{s}» chìm vào nền {len(t) * BUOC:.1f} giây"} for s, t in lau.items() if len(t) >= 5]
+    """Màu chữ gần giống nền dưới nó: chìm liền 1 giây, hoặc liền 0,5 giây mà lúc rõ cũng không đủ giờ đọc (hiện dần thì không tính)."""
+    ra = []
+    for d in cac_dot(khung, .02):
+        lien = dai = ro = 0
+        for *_, noi in d["o"]:
+            lien, ro = (lien + 1, ro) if noi < NOI else (0, ro + 1)
+            dai = max(dai, lien)
+        if dai * BUOC > .95 or dai * BUOC > .45 and ro * BUOC < _gio_doc(d["s"]):
+            ra.append({"ma": f"chim:{d['s']}", "giay": d["tu"], "gi": f"chữ «{d['s']}» chìm vào nền {dai * BUOC:.1f} giây"})
+    return ra
 
 
 def luat_de(khung: list[dict[str, Any]]) -> list[LoiSoat]:

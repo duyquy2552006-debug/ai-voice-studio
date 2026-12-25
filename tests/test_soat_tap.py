@@ -67,6 +67,8 @@ def test_chu_trung_va_so_dang_dem() -> None:
     # cùng 1 chữ hiện 2 chỗ: chữ to không được che chữ nhỏ, chữ trong khung không che chữ ngoài khung
     assert _ma(soat.luat_chu(_khung(_chu("Người Khác", 0, 3, co=80), _chu("Người Khác", 0, 3, co=20)))) == ["nho:Người Khác"]
     assert _ma(soat.luat_chu(_khung(_chu("BÁN", 0, 3), _chu("BÁN", 0, 3, o=(1100, 300, 1300, 360))))) == ["ngoai:BÁN"]
+    # bản vẽ trước mất trước: bản còn lại vẫn là đợt cũ của nó, không bị cắt đôi
+    assert soat.luat_chu(_khung(_chu("THẺ MỚI", 0, .9, co=90), _chu("THẺ MỚI", .5, 3, co=50, o=(200, 900, 500, 950)))) == []
     # số nhảy 0,1 giây một lần chỉ cần số cuối đủ giờ; chữ thường thay nhau thì vẫn bắt
     dem = [_chu(str(i), i * .1, (i + 1) * .1) for i in range(1, 20)]
     assert soat.luat_chu(_khung(*dem, _chu("20", 2, 4))) == []
@@ -82,6 +84,11 @@ def test_danh_so() -> None:
 
 def test_luat_chim() -> None:
     assert _ma(soat.luat_chim(_khung(_chu("Nguồn", 0, 3, noi=1.6), _chu("rõ", 0, 3, noi=2.4)))) == ["chim:Nguồn"]
+    hien_dan = [_chu("TẠP HÓA", i * .1, (i + 1) * .1, ro=.1 + i * .1, noi=1.2 + i * .1) for i in range(6)]
+    assert soat.luat_chim(_khung(*hien_dan, _chu("TẠP HÓA", .6, 3))) == [], "hiện dần rồi rõ thì không phải chìm"
+    assert _ma(soat.luat_chim(_khung(*hien_dan, _chu("TẠP HÓA", .6, .8)))) == ["chim:TẠP HÓA"]
+    lap = [_chu("BÁN", t, t + .2, noi=1.2) for t in (0, 2, 4)] + [_chu("BÁN", t + .2, t + 1.5) for t in (0, 2, 4)]
+    assert soat.luat_chim(_khung(*lap)) == [], "mờ vào mờ ra nhiều lần không được cộng dồn"
     assert soat.luat_chim(_khung(_chu("thoáng", 0, .4, noi=1.1), _chu("phụ", 0, 3, noi=1, pd=True))) == []
 
 
@@ -230,7 +237,7 @@ def test_do_hinh_that() -> None:
         (noi / "canh.js").write_text(canh, encoding="utf-8")
         h = soat.do_hinh(noi, {**DU, "dai": 13.0})
     assert sorted(_ma(soat.luat_chu(h["khung"]))) == ["ngan:chữ dài mà lướt nhanh quá", "ngoai:LÒI RA NGOÀI", "nho:chữ bé tí"], soat.luat_chu(h["khung"])
-    assert _ma(soat.luat_chim(h["khung"])) == ["chim:chìm nghỉm", "chim:mờ như sương"], soat.luat_chim(h["khung"])
+    assert sorted(_ma(soat.luat_chim(h["khung"]))) == ["chim:chìm nghỉm", "chim:mờ như sương"], soat.luat_chim(h["khung"])
     assert {x.split("|")[1] for x in _ma(soat.luat_de(h["khung"]))} == {"phụ đề"}, soat.luat_de(h["khung"])
     assert h["doi"][0] == 0 and 5.9 <= h["doi"][1] <= 6.1 and abs(h["doi"][-1] - 9) < .11 and _ma(soat.luat_dung_hinh(h["doi"], DU | {"dai": 13.0})) == ["dung:K1"], h["doi"]
 
