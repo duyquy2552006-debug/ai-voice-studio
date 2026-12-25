@@ -16,6 +16,8 @@ Chỉ chủ dự án tự dùng (Windows, máy không GPU). Không làm cài đ�
 1. **⭐ Hình** và **⭐ Giọng**: bạn chấm 1–5 mỗi video (mục A của [BUOI_THU.md](BUOI_THU.md)). Điểm quan trọng nhất.
 2. **Số phút làm 1 video** (kịch bản → MP4). Mục tiêu ≤ 30 phút cho video 1–2 phút.
 3. **Tiền/video = 0đ** (không gọi API trả tiền; gói Pro thì được). Ngoại lệ duy nhất: bạn tự bấm 🔊, giá ước tính ghi trên nút (≈ 230đ/phút, từ 1/1/2027 ≈ 470đ/phút).
+**Đường tùy chọn khi chưa muốn thu giọng ngay** (25/12/2026): lời đạt cổng 4 sao → 🔊 máy đọc → video đạt cổng 4 sao và bạn cho ≥ 4 → mới tự thu, hoặc đăng luôn bản máy đọc có nhãn AI. Tốn thêm ≈ 230đ/phút (từ 1/1/2027 ≈ 470đ) và 1 lần xuất; mặc định vẫn là tự thu, 0đ.
+
 Không cải thiện được thước đo nào → ghi `docs/ideas.md`, chưa làm.
 
 ## Loại video ưu tiên
