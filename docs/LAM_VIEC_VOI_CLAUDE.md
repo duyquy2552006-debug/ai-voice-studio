@@ -47,6 +47,7 @@ Quy tắc chi tiết (kế hoạch, nhánh, commit, merge) nằm trong [AGENTS.m
 | `bỏ nhánh này` | hỏi xác nhận rồi quay về `main`, xóa nhánh |
 | `lưu làm sau` | đặt file kế hoạch ở trạng thái **Hoãn** + ghi Nhật ký |
 | `làm tiếp kế hoạch <tên file>` | đọc Nhật ký trong file rồi làm tiếp từ đó |
+| `/cap-nhat-luat` | đọc lại 8 trang luật kiếm tiền + luật nội dung AI, tra luật mới, sửa `docs/KIEM_TIEN.md` và bảng «Trước khi đăng». Mỗi 30 ngày tự nhắc |
 | `/kiem-tra` | mọi `tests/test_*.py` + quét key + build lại VSIX |
 | `review và merge PR #N` | (phiên mới sau `/clear`) `/code-review` → sửa → `pr.py xong` |
 | `/verify` | chạy app thật ở port 8799 và kiểm chứng thay đổi |
