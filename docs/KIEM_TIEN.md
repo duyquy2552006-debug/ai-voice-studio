@@ -39,8 +39,10 @@ Giọng tự thu bằng micro thì không cần nhãn cho phần giọng.
 - Nội dung AI trông/nghe **như thật** (hình, tiếng) phải gắn nhãn. Trang không nói riêng về giọng nhân bản của chính mình → giọng máy đọc thì nên bật nhãn; TikTok nói nhãn không làm giảm lượt phát. [Nguồn](https://www.tiktok.com/support/faq_detail?id=7636670084747893268)
 
 ## Facebook
-- Không kiếm tiền: **video tĩnh**, thăm dò bằng ảnh tĩnh. [Nguồn](https://www.facebook.com/business/help/1348682518563619?locale=en_US)
-- Phải là nội dung gốc, không đăng hàng loạt nội dung lặp lại, và ở nước được hỗ trợ. [Nguồn](https://www.facebook.com/business/help/169845596919485?locale=en_US)
+- **Định dạng không kiếm được tiền:** 1 ảnh tĩnh gần như không chuyển động; trình chiếu ảnh tĩnh; **«text montage»: chủ yếu là hình tĩnh hoặc động có chữ đè lên**; video lặp lại 1 đoạn; thăm dò bằng ảnh tĩnh; tự chèn quảng cáo vào video. [Nguồn](https://www.facebook.com/business/help/1348682518563619?locale=en_US)
+- **App dễ dính nhất ở «text montage»** (video chữ + hình). Trang không nói rõ video đồ họa có lời giảng thì tính sao → Facebook là nguồn rủi ro, không trông chờ như YouTube. Giảm rủi ro: hình và biểu đồ kể chuyện là chính, chữ chỉ là phụ; có lời giảng suốt bài; có hình quay thật nếu được.
+- Bị giảm hoặc hạn chế tiền: vấn đề xã hội, chính trị gây tranh cãi; chết chóc, bệnh tật, bạo lực (cùng trang trên). Mồi tương tác («bấm like nếu…») không kiếm được tiền.
+- Phải là nội dung gốc và ở nước được hỗ trợ. **Đăng nhiều nội dung làm theo khuôn, công thức hoặc quy trình tự động mà không cần ý riêng của người làm thì mất quyền kiếm tiền.** Được dùng mọi công cụ, kể cả AI, nếu bài vẫn thể hiện ý riêng của bạn. [Nguồn](https://www.facebook.com/business/help/169845596919485?locale=en_US)
 - **Âm thanh nghe như thật, ảnh và video như thật do AI tạo thì bắt buộc khai báo**; không khai thì video và tài khoản có thể không được đề xuất. Hoạt hình, hình vẽ không phải khai. [Nguồn](https://transparency.meta.com/enforcement/taking-action/transparency-for-ai-generated-media/)
 - Chưa rõ: Việt Nam có được bật chưa (báo chí và blog nói khác nhau). Cách chắc nhất: người dùng xem mục Kiếm tiền trong Bảng điều khiển chuyên nghiệp của mình.
 
@@ -51,4 +53,4 @@ Giọng tự thu bằng micro thì không cần nhãn cho phần giọng.
 ## Suy ra cho app (nhận định của Claude, không phải luật)
 - Video dài trên YouTube là nguồn chính; video ngắn để kéo người xem. Cùng 1 kịch bản nên ra được cả hai, nhưng bản ngắn phải viết lại phần mở, không cắt máy móc.
 - Bản ngắn cho TikTok nên dài hơn 1 phút.
-- App dùng khuôn vẽ nên rủi ro lớn nhất là «giống nhau hàng loạt»: cần nhiều kiểu hình, nhiều bố cục, và kịch bản có ý riêng. Không làm nút «tạo hàng loạt».
+- App dùng khuôn vẽ nên rủi ro lớn nhất là «giống nhau hàng loạt» (YouTube, Facebook) và «chỉ là chữ trên hình» (Facebook): cần nhiều kiểu hình, nhiều bố cục, và kịch bản có ý riêng. Không làm nút «tạo hàng loạt».

@@ -25,7 +25,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 import server
-from routes import common, guard, motion, motion_read, motion_store, polish, system, video_input
+from routes import common, guard, motion, motion_export, motion_luat, motion_read, motion_store, motion_voice, polish, system, video_input
 
 
 def _drive_coro(coro: Any) -> Any:
@@ -229,6 +229,7 @@ EXPECTED_ROUTES = {
     ("POST", "/api/motion/projects/{project_id}/export/chunk"), ("POST", "/api/motion/projects/{project_id}/export/finish"),
     ("DELETE", "/api/motion/projects/{project_id}/export/{job}"), ("GET", "/api/motion/projects/{project_id}/exports/{name}"),
     ("GET", "/api/motion/projects/{project_id}/review"), ("POST", "/api/motion/projects/{project_id}/review"),
+    ("GET", "/api/motion/projects/{project_id}/luat"),
 }
 
 
@@ -249,7 +250,7 @@ def test_server_structure() -> None:
         for c in t.get_children():
             yield from scopes(c)
 
-    for mod in (server, common, guard, motion, motion_read, motion_store, polish, system, video_input):
+    for mod in (server, common, guard, motion, motion_export, motion_luat, motion_read, motion_store, motion_voice, polish, system, video_input):
         table = symtable.symtable(Path(mod.__file__).read_text(encoding="utf-8"), mod.__file__, "exec")
         missing = sorted({
             s.get_name() for t in scopes(table) for s in t.get_symbols()

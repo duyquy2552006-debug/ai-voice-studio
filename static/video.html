@@ -47,6 +47,9 @@
     .mo-done p { overflow-wrap: anywhere; }
     .mo-done h4 { margin: 12px 0 4px; }
     .mo-rv { margin: 6px 0; }
+    #moLuatHan:not([hidden]) { margin: 0 0 12px; }
+    #moLuat[hidden], #moMoTa[hidden], #moMoTaChep[hidden] { display: none; }
+    #moMoTa { display: block; width: 100%; margin: 8px 0; resize: vertical; }
     #moProgress { flex: 1 1 auto; min-width: 0; }
     #moVoiceBar { flex-wrap: wrap; }
     .mo-scene-voice { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--text-muted); }
@@ -99,6 +102,7 @@
       </div>
     </header>
 
+    <p id="moLuatHan" class="mo-warn" role="status" hidden></p>
     <div class="mo-bar">
       <select id="moProject" aria-label="Chọn dự án"></select>
       <button id="moNew" class="btn btn-sm" type="button">Dự án mới</button>
@@ -126,6 +130,7 @@
           </div>
         </div>
         <textarea id="moScript" maxlength="100000" spellcheck="false" aria-label="Kịch bản"></textarea>
+        <p id="moChuDe" class="mo-warn" role="status" hidden></p>
         <details class="mo-help">
           <summary>✨ Nhờ AI viết kịch bản (Gemini hoặc Claude, 0đ)</summary>
           <label class="mo-ai">1. Dán bài viết hoặc vài ý chính
@@ -198,6 +203,13 @@
           <button id="moReview" class="btn btn-sm" type="button" title="Gửi video và kịch bản cho Gemini gói Pro của bạn, không tốn thêm tiền">🔎 AI chấm (0đ)</button>
           <p class="mo-say">File nằm ở: <span id="moPath"></span></p>
           <div id="moReviewOut" role="status"></div>
+          <div id="moLuat" hidden>
+            <h4>📋 Trước khi đăng</h4>
+            <div id="moLuatOut"></div>
+            <textarea id="moMoTa" rows="6" spellcheck="false" aria-label="Mô tả video để dán khi đăng"></textarea>
+            <button id="moMoTaChep" class="btn btn-sm" type="button">📋 Chép mô tả</button>
+            <span id="moMoTaNote" class="mo-say" role="status"></span>
+          </div>
         </div>
       </section>
       <section class="card">
@@ -268,6 +280,7 @@
   <script src="motion/mo_list.js"></script>
   <script src="motion/mo_export_ui.js"></script>
   <script src="motion/mo_review.js"></script>
+  <script src="motion/mo_luat.js"></script>
   <script src="motion/mo_timeline.js"></script>
   <script src="motion/mo_ai.js"></script>
   <script src="motion/mo_kho.js"></script>

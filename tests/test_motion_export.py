@@ -101,6 +101,8 @@ def test_xuat() -> None:
             takes.mkdir()
             _ban_thu(takes / T1, 3, 9000)
             _ban_thu(takes / T2, 2, 2500)
+            (takes / T1).with_suffix(".goc.webm").write_bytes(b"x")   # lượt 1 nạp từ file, lượt 2 máy đọc
+            (takes / T2).with_suffix(".may").touch()
             # Cảnh 1 (0–2 s, lượt 1) · im lặng (2–3 s) · cảnh 3 (3–5 s, lượt 2 nhỏ tiếng, bù to).
             parts = [{"take": T1, "in": 0.5, "out": 2.5, "gain": 1, "at": 0}, {"take": T2, "in": 0, "out": 2, "gain": 3.5, "at": 3}]
             exports = tmp / "motion" / pid / "exports"
@@ -118,7 +120,7 @@ def test_xuat() -> None:
                 job = f"{no:016x}"
                 nua = len(data) // 2
                 assert _khuc(pid, data[:nua], job, 0, codec)["next"] == 1 and _khuc(pid, data[nua:], job, 1, codec)["next"] == 2
-                got = finish(job, script="# Bài", mark="m1")
+                got = finish(job, script="# Bài", mark="m1", theme="kieu-moi", aspect="9:16")
                 ra = Path(got["path"])
                 v = _soi(ra)
                 assert ra.parent == exports and got["name"].startswith("3-meo-doc-nhanh-thu-") and motion_export.NAME_RE.fullmatch(got["name"])
@@ -129,7 +131,8 @@ def test_xuat() -> None:
                 assert abs(lufs + 14) < 1, f"am luong {lufs}"
                 assert _im_lang(ra, 2.1, 2.9) and not _im_lang(ra, 0.2, 1.8) and not _im_lang(ra, 3.2, 4.8), "tieng dat sai cho"
                 assert Path(motion_export.get_export(pid, got["name"]).path) == ra
-                assert json.loads(ra.with_suffix(".goc.json").read_text(encoding="utf-8")) == {"script": "# Bài", "mark": "m1"}
+                assert json.loads(ra.with_suffix(".goc.json").read_text(encoding="utf-8")) == {
+                    "script": "# Bài", "mark": "m1", "theme": "kieu-moi", "aspect": "9:16", "giay": 5.0, "giong": {"may": 2.0, "mic": 0.0, "khong_ro": 2.0}}
                 ra.with_suffix(".goc.json").unlink()
                 ra.unlink()
             assert not list(exports.iterdir()), "khong duoc de lai file tam"

@@ -56,9 +56,9 @@ def luat_qua_han(text: str, today: dt.date) -> str:
     except ValueError:
         ngay = None
     if ngay is None or ngay > today + dt.timedelta(days=1):
-        return "[LUẬT KIẾM TIỀN] không rõ ngày tra ở docs/KIEM_TIEN.md → tra lại 4 nơi rồi ghi «Tra ngày dd/mm/yyyy»"
+        return "[LUẬT KIẾM TIỀN] không rõ ngày tra ở docs/KIEM_TIEN.md → làm /cap-nhat-luat rồi ghi «Tra ngày dd/mm/yyyy»"
     tuoi = (today - ngay).days
-    return f"[LUẬT KIẾM TIỀN QUÁ HẠN] tra lần cuối {tuoi} ngày trước → tra lại trước khi nhận việc mới" if tuoi > HAN_LUAT else ""
+    return f"[LUẬT KIẾM TIỀN QUÁ HẠN] tra lần cuối {tuoi} ngày trước → làm /cap-nhat-luat trước khi nhận việc mới" if tuoi > HAN_LUAT else ""
 
 
 def main() -> int:
