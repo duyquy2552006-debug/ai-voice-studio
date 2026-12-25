@@ -91,4 +91,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="replace")  # test đỏ in chữ lạ: cp1258 không được làm văng script, che mất tên test hỏng
     sys.exit(main())

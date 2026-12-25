@@ -60,12 +60,16 @@ def cac_muc(nhom: Nhom) -> dict[str, str]:
     return {k: ten for muc in nhom.values() for k, ten in muc.items()}
 
 
-def doc_co(raw: Any) -> list[str] | None:
-    """[{"loai", "cau"}] → ["giảng đạo: «câu»"]. Có mục mà đọc không ra mục nào → None, không được hiểu là «không phạm»."""
+def doc_co(raw: Any, bai: str | None = None) -> list[str] | None:
+    """[{"loai", "cau"}] → ["giảng đạo: «câu»"]. Có mục mà đọc không ra mục nào → None, không được hiểu là «không phạm».
+    Bỏ mục điền cho có («không có») và, khi có `bai`, câu không nằm trong bài: không đánh trượt vì câu AI bịa."""
     if not isinstance(raw, list):
         return None
     tot = [x for x in raw if isinstance(x, dict) and isinstance(x.get("cau"), str) and x["cau"].strip()]
-    return [f"{CO.get(str(x.get('loai')), 'cờ khác')}: «{x['cau'].strip()}»" for x in tot] if tot or not raw else None
+    if raw and not tot:
+        return None
+    that = [x for x in tot if _tieng(x["cau"]) not in ("  ", " không ", " không có ") and (bai is None or _tieng(x["cau"]) in _tieng(bai))]
+    return [f"{CO.get(str(x.get('loai')), 'cờ khác')}: «{x['cau'].strip()}»" for x in that]
 
 
 def bo_ten_doan(text: str) -> str:
@@ -79,14 +83,15 @@ def _tieng(text: str) -> str:
 
 
 def doc_loi(raw: Any, bai: str) -> Luot:
-    """Câu trả lời chấm lời → Luot. Điểm nào không kèm câu có thật trong bài thì bỏ: AI phải chỉ ra được bằng chứng."""
+    """Câu trả lời chấm lời → Luot. Điểm nào không kèm câu có thật trong bài thì bỏ: AI phải chỉ ra được bằng chứng.
+    Riêng điểm 1 (= không có) thì không có gì để chép nên nhận luôn."""
     raw = raw if isinstance(raw, dict) else {}
     diem, co = raw.get("diem") if isinstance(raw.get("diem"), dict) else {}, _tieng(bai)
-    out: Luot = {"diem": {}, "luat": doc_co(raw.get("co")), "loi": []}
+    out: Luot = {"diem": {}, "luat": doc_co(raw.get("co"), bai), "loi": []}
     for k in cac_muc(LOI):
         o = diem.get(k) if isinstance(diem.get(k), dict) else {}
         cau = _tieng(o["cau"]) if isinstance(o.get("cau"), str) else " "
-        if type(o.get("diem")) is int and 1 <= o["diem"] <= 5 and cau.strip() and cau in co:
+        if type(o.get("diem")) is int and 1 <= o["diem"] <= 5 and (o["diem"] == 1 or (cau.strip() and cau in co)):
             out["diem"][k] = o["diem"]
     for x in raw.get("loi") if isinstance(raw.get("loi"), list) else []:
         if isinstance(x, dict) and all(isinstance(x.get(k), str) for k in ("cau", "gi", "sua")):
@@ -96,13 +101,14 @@ def doc_loi(raw: Any, bai: str) -> Luot:
 
 def doc_hinh(raw: Any, giay: float) -> Luot:
     """Câu trả lời chấm hình → Luot. Nhóm nền và 2 câu về luật dùng chung cách đọc với app; nhóm hồn và cờ đọc ở đây.
-    Điểm hồn phải kèm giây có thật trong video. Thiếu câu nào về luật hay cờ thì coi như chưa trả lời phần đó."""
+    Điểm hồn phải kèm giây có thật trong video, trừ điểm 1 (= không có). Thiếu câu nào về luật hay cờ thì coi như chưa trả lời phần đó."""
     raw = raw if isinstance(raw, dict) else {}
     got = review_text.clean_view(raw, giay)
     diem, hon = dict(got["scores"]), raw.get("hon") if isinstance(raw.get("hon"), dict) else {}
     for k in HINH["Hồn"]:
         o = hon.get(k) if isinstance(hon.get(k), dict) else {}
-        if type(o.get("diem")) is int and 1 <= o["diem"] <= 5 and type(o.get("giay")) in (int, float) and 0 <= o["giay"] <= giay + 1:
+        co_giay = type(o.get("giay")) in (int, float) and 0 <= o["giay"] <= giay + 1
+        if type(o.get("diem")) is int and 1 <= o["diem"] <= 5 and (o["diem"] == 1 or co_giay):
             diem[k] = o["diem"]
     luat, pham = got.get("luat") or {}, doc_co(raw.get("co"))
     if pham is not None and "advice" in luat and "still" in luat:
@@ -115,16 +121,18 @@ def doc_hinh(raw: Any, giay: float) -> Luot:
 
 
 def gop(luot: list[Luot | None], nhom: Nhom) -> dict[str, Any]:
-    """3 lượt → kết luận. Lượt thiếu mục hoặc thiếu phần cờ không được tính; dưới 2 lượt đủ thì không bao giờ là ĐẠT."""
-    muc = cac_muc(nhom)
-    du = [x for x in luot if x and set(x["diem"]) == set(muc) and x["luat"] is not None]
+    """3 lượt → kết luận. Lượt thiếu mục (trừ nhóm chỉ báo) hoặc thiếu phần cờ không được tính; dưới 2 lượt đủ thì không bao giờ là ĐẠT."""
+    can = set(cac_muc({ten: cac for ten, cac in nhom.items() if ten not in CHI_BAO}))
+    du = [x for x in luot if x and can <= set(x["diem"]) and x["luat"] is not None]
     out: dict[str, Any] = {"ket": "CHƯA CHẤM ĐƯỢC", "so_luot": len(du), "diem": {}, "tb": {}, "luat": [], "vi_sao": [], "loi": []}
     if len(du) < CAN:
         out["vi_sao"].append(f"chỉ {len(du)}/{len(luot)} lần trả lời đủ")
         return out
-    out["diem"] = {k: statistics.median_low([x["diem"][k] for x in du]) for k in muc}  # 2 lượt thì lấy điểm thấp hơn
+    out["diem"] = {k: statistics.median_low(d) for k in cac_muc(nhom) if (d := [x["diem"][k] for x in du if k in x["diem"]])}  # 2 lượt thì lấy điểm thấp hơn
     out["loi"] = min(du, key=lambda x: sum(x["diem"].values()))["loi"]  # 3 lượt nêu gần giống nhau: chỉ giữ lượt khó tính nhất
     for ten, cac in nhom.items():
+        if not set(cac) <= set(out["diem"]):  # chỉ xảy ra với nhóm chỉ báo
+            continue
         tb = out["tb"][ten] = round(statistics.mean(out["diem"][k] for k in cac), 2)
         if ten in CHI_BAO:
             continue

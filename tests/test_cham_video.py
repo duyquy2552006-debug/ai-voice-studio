@@ -53,9 +53,21 @@ def test_gop() -> None:
     assert k["ket"] == "CHƯA ĐẠT" and k["diem"]["mo_dau"] == 3 and k["so_luot"] == 2, k
 
 
+def test_hai_chi_bao() -> None:
+    """Hài thiếu ở vài lượt hay mọi lượt đều không được chặn kết luận."""
+    thieu = _luot(*[5] * 8)
+    k = cv.gop([thieu, thieu, _luot(*[5] * 8, 2)], cv.LOI)
+    assert k["ket"] == "ĐẠT" and k["tb"]["Hài"] == 2, k
+    k = cv.gop([thieu] * 3, cv.LOI)
+    assert k["ket"] == "ĐẠT" and "Hài" not in k["tb"], k
+    with contextlib.redirect_stdout(io.StringIO()) as ra:
+        cv.in_ket("x", k, cv.LOI)
+    assert "Hồn 5/5" in ra.getvalue() and "chỉ báo" not in ra.getvalue()
+
+
 def test_gop_khong_bao_gio_dat_khi_thieu() -> None:
     tot = _luot(*[5] * 9)
-    thieu_muc, thieu_co = _luot(*[5] * 8), _luot(*[5] * 9, luat=None)
+    thieu_muc, thieu_co = _luot(*[5] * 7), _luot(*[5] * 9, luat=None)
     for luot in ([None] * 3, [tot, None, None], [tot, thieu_muc, thieu_muc], [tot, thieu_co, thieu_co], []):
         k = cv.gop(luot, cv.LOI)
         assert k["ket"] == "CHƯA CHẤM ĐƯỢC" and k["tb"] == {} and k["vi_sao"] and cv.diem_xep(k) == 0, (luot, k)
@@ -73,6 +85,9 @@ def test_gop_co() -> None:
 def test_doc_co() -> None:
     assert cv.doc_co([]) == [] and cv.doc_co([{"loai": "moi", "cau": " Thả tim nha "}, 5]) == ["mồi tương tác: «Thả tim nha»"]
     assert cv.doc_co([{"loai": "la lam", "cau": "x"}, {"cau": "y"}]) == ["cờ khác: «x»", "cờ khác: «y»"], "loại lạ vẫn phải giữ"
+    # AI điền cho có, hoặc bịa câu không nằm trong bài: không phải cờ
+    assert cv.doc_co([{"loai": "moi", "cau": "Không có."}]) == [] and cv.doc_co([{"loai": "moi", "cau": "..."}]) == []
+    assert cv.doc_co([{"loai": "moi", "cau": "thả TIM nha"}, {"loai": "moi", "cau": "câu bịa"}], "Thả tim nha!") == ["mồi tương tác: «thả TIM nha»"]
     for hong in (None, "x", {}, [{"x": 1}], [" "], [{"loai": "moi", "cau": 3}]):
         assert cv.doc_co(hong) is None, hong  # đọc không ra thì không phải là «không phạm»
 
@@ -91,7 +106,8 @@ def test_doc_loi() -> None:
     for hong in (None, [], "x", {"diem": []}, {"diem": {"mo_dau": 4}}):
         got = cv.doc_loi(hong, bai)
         assert got["diem"] == {} and got["luat"] is None, hong
-    assert cv.doc_loi(_loi(co=[{"loai": "tri_lieu", "cau": "Hãy mua vàng"}]), bai)["luat"] == ["khuyên như chuyên gia: «Hãy mua vàng»"]
+    assert cv.doc_loi(_loi(co=[{"loai": "tri_lieu", "cau": "Hỏi thử xem"}, {"loai": "moi", "cau": "Hãy mua vàng"}]), bai)["luat"] == ["khuyên như chuyên gia: «Hỏi thử xem»"]
+    assert len(cv.doc_loi(_loi(1, cau=""), bai)["diem"]) == 9, "điểm 1 = không có, không có câu để chép"
     # chữ dấu rời (NFD) và thẻ đọc không được làm mất điểm oan
     roi = cv.bo_ten_doan(unicodedata.normalize("NFD", "Bạn chọn cửa số một <short pause> rồi đổi."))
     assert roi == "Bạn chọn cửa số một rồi đổi.", ascii(roi)
@@ -109,6 +125,9 @@ def test_doc_hinh() -> None:
     cu = {k: v for k, v in _hinh(5).items() if k not in ("hon", "co")}
     got = cv.doc_hinh(cu, 10)
     assert len(got["diem"]) == 5 and got["luat"] is None and cv.gop([got] * 3, cv.HINH)["ket"] == "CHƯA CHẤM ĐƯỢC", got
+    # không có nhân vật thì không có giây để chỉ: phải là CHƯA ĐẠT, không phải «chưa chấm được»
+    got = cv.doc_hinh(_hinh(5, hon={"nhan_vat": {"giay": None, "diem": 1}, "khoang_nghi": {"diem": 1}}), 10)
+    assert cv.gop([got] * 3, cv.HINH)["ket"] == "CHƯA ĐẠT", got
     # điểm hồn không kèm giây có thật thì bỏ
     for o in (4, {"diem": 4}, {"giay": 99, "diem": 4}, {"giay": True, "diem": 4}, {"giay": 3, "diem": 6}, None):
         assert "nhan_vat" not in cv.doc_hinh(_hinh(hon={"nhan_vat": o}), 10)["diem"], o
