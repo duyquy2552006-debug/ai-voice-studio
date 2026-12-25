@@ -6,6 +6,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 ## Đang có
 | Kế hoạch | Người làm | Trạng thái | Nhánh / PR |
 |---|---|---|---|
+| [2026-12-25-chore-kenh-cam-xuc](2026-12-25-chore-kenh-cam-xuc.md) | Claude | Xong | PR #49 |
 | [2026-11-26-chore-quy-trinh-v2](2026-11-26-chore-quy-trinh-v2.md) | Claude | Xong | PR #1 |
 | [2026-11-27-feat-loi-am-thanh-tts](2026-11-27-feat-loi-am-thanh-tts.md) | Gemini | Xong | PR #3 |
 | [2026-11-27-feat-nang-cap-loi-am-thanh](2026-11-27-feat-nang-cap-loi-am-thanh.md) | Gemini | Xong | PR #4 |

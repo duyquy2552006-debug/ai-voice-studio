@@ -22,54 +22,81 @@ BAI = "[1. MỞ ĐẦU]\r\nHai mươi ba người vào phòng.\r\n\r\n  Có ai t
 CAU = "Hai mươi ba người vào phòng."
 
 
-def _luot(*diem: int, luat: Any = (), muc: dict[str, str] = cv.LOI, loi: tuple[str, ...] = ()) -> cv.Luot:
-    return {"diem": dict(zip(muc, diem)), "luat": None if luat is None else list(luat), "loi": list(loi)}
+MUC = cv.cac_muc(cv.LOI)  # 4 nền + 4 hồn + 1 hài
 
 
-def _loi(diem: int = 4, cau: str = CAU, **them: Any) -> dict[str, Any]:
-    return {"diem": {k: {"cau": cau, "diem": diem} for k in cv.LOI}, "khuyen": [], "loi": [], **them}
+def _luot(*diem: int, luat: Any = (), loi: tuple[str, ...] = ()) -> cv.Luot:
+    return {"diem": dict(zip(MUC, diem)), "luat": None if luat is None else list(luat), "loi": list(loi)}
+
+
+def _loi(diem: Any = 4, cau: Any = CAU, **them: Any) -> dict[str, Any]:
+    return {"diem": {k: {"cau": cau, "diem": diem} for k in MUC}, "co": [], "loi": [], **them}
 
 
 def _hinh(diem: int = 4, **them: Any) -> dict[str, Any]:
-    return {"hinh": {k: diem for k in cv.HINH}, "loi": [], "luat": {"khuyen": [], "dung_hinh": []}, **them}
+    return {"hinh": {k: diem for k in cv.HINH["Nền"]}, "hon": {k: {"giay": 3, "diem": diem} for k in cv.HINH["Hồn"]},
+            "loi": [], "luat": {"khuyen": [], "dung_hinh": []}, "co": [], **them}
 
 
 def test_gop() -> None:
-    k = cv.gop([_luot(4, 4, 5, 3, 4), _luot(3, 4, 5, 4, 4), _luot(5, 4, 5, 4, 4)], cv.LOI)
-    assert k["ket"] == "ĐẠT" and k["tb"] == 4.2 and list(k["diem"].values()) == [4, 4, 5, 4, 4], k
+    k = cv.gop([_luot(4, 4, 5, 3, 4, 4, 4, 4, 1), _luot(4, 4, 5, 4, 4, 4, 5, 4, 1), _luot(5, 4, 5, 4, 4, 3, 4, 4, 2)], cv.LOI)
+    assert k["ket"] == "ĐẠT" and k["tb"] == {"Nền": 4.25, "Hồn": 4, "Hài": 1}, k  # hài thấp chỉ in ra, không đánh trượt
+    # nền rất cao không che được bài khô, và ngược lại
+    k = cv.gop([_luot(5, 5, 5, 5, 3, 3, 3, 3, 5)] * 3, cv.LOI)
+    assert k["ket"] == "CHƯA ĐẠT" and k["vi_sao"] == ["nhóm hồn 3 < 4"], k
+    assert cv.gop([_luot(4, 4, 4, 3, 5, 5, 5, 5, 5)] * 3, cv.LOI)["vi_sao"] == ["nhóm nền 3.75 < 4"]
     # trung bình cao mà 1 mục dưới 3 vẫn trượt, và nói đúng mục nào
-    k = cv.gop([_luot(5, 5, 5, 2, 5)] * 3, cv.LOI)
-    assert k["ket"] == "CHƯA ĐẠT" and k["tb"] == 4.4 and k["vi_sao"] == ["Ý riêng 2 < 3"], k
-    assert cv.gop([_luot(4, 4, 4, 4, 3)] * 3, cv.LOI)["ket"] == "CHƯA ĐẠT"  # 3,8
+    k = cv.gop([_luot(5, 5, 5, 2, 5, 5, 5, 5, 5)] * 3, cv.LOI)
+    assert k["ket"] == "CHƯA ĐẠT" and k["vi_sao"] == ["Ý riêng 2 < 3"], k
     # 2 lượt đủ: lấy điểm thấp hơn, không làm tròn lên
-    k = cv.gop([_luot(4, 4, 4, 4, 4), None, _luot(3, 4, 5, 4, 4)], cv.LOI)
+    k = cv.gop([_luot(*[4] * 9), None, _luot(3, 4, 5, 4, 4, 4, 4, 4, 4)], cv.LOI)
     assert k["ket"] == "CHƯA ĐẠT" and k["diem"]["mo_dau"] == 3 and k["so_luot"] == 2, k
 
 
+def test_hai_chi_bao() -> None:
+    """Hài thiếu ở vài lượt hay mọi lượt đều không được chặn kết luận."""
+    thieu = _luot(*[5] * 8)
+    k = cv.gop([thieu, thieu, _luot(*[5] * 8, 2)], cv.LOI)
+    assert k["ket"] == "ĐẠT" and k["tb"]["Hài"] == 2, k
+    k = cv.gop([thieu] * 3, cv.LOI)
+    assert k["ket"] == "ĐẠT" and "Hài" not in k["tb"], k
+    with contextlib.redirect_stdout(io.StringIO()) as ra:
+        cv.in_ket("x", k, cv.LOI)
+    assert "Hồn 5/5" in ra.getvalue() and "chỉ báo" not in ra.getvalue()
+
+
 def test_gop_khong_bao_gio_dat_khi_thieu() -> None:
-    tot = _luot(5, 5, 5, 5, 5)
-    thieu_muc, thieu_luat = _luot(5, 5, 5, 5), _luot(5, 5, 5, 5, 5, luat=None)
-    for luot in ([None] * 3, [tot, None, None], [tot, thieu_muc, thieu_muc], [tot, thieu_luat, thieu_luat], []):
+    tot = _luot(*[5] * 9)
+    thieu_muc, thieu_co = _luot(*[5] * 7), _luot(*[5] * 9, luat=None)
+    for luot in ([None] * 3, [tot, None, None], [tot, thieu_muc, thieu_muc], [tot, thieu_co, thieu_co], []):
         k = cv.gop(luot, cv.LOI)
-        assert k["ket"] == "CHƯA CHẤM ĐƯỢC" and k["tb"] is None and k["vi_sao"], (luot, k)
+        assert k["ket"] == "CHƯA CHẤM ĐƯỢC" and k["tb"] == {} and k["vi_sao"] and cv.diem_xep(k) == 0, (luot, k)
 
 
-def test_gop_luat() -> None:
-    tot, pham = _luot(5, 5, 5, 5, 5), _luot(5, 5, 5, 5, 5, luat=["khuyên như chuyên gia: «x»"])
+def test_gop_co() -> None:
+    tot, pham = _luot(*[5] * 9), _luot(*[5] * 9, luat=["giảng đạo: «x»"])
     k = cv.gop([tot, tot, pham], cv.LOI)
     assert k["ket"] == "ĐẠT" and k["luat"], "1 lần nêu thì chỉ in ra để xem lại"
-    # lượt thiếu điểm mà nêu luật thì vẫn đếm
-    k = cv.gop([tot, pham, _luot(5, 5, luat=["khuyên như chuyên gia: «x»"])], cv.LOI)
-    assert k["ket"] == "CHƯA ĐẠT" and k["vi_sao"] == ["dính luật kiếm tiền"] and len(k["luat"]) == 2, k
-    k = cv.gop([tot, pham, pham], cv.LOI)
-    assert k["ket"] == "CHƯA ĐẠT" and k["vi_sao"] == ["dính luật kiếm tiền"], k
+    # lượt thiếu điểm mà nêu cờ thì vẫn đếm
+    k = cv.gop([tot, tot, pham, _luot(5, 5, luat=["hình đứng im giây 2–9"])], cv.LOI)
+    assert k["ket"] == "CHƯA ĐẠT" and k["vi_sao"] == ["dính cờ: giảng đạo, hình đứng im"] and len(k["luat"]) == 2, k
+
+
+def test_doc_co() -> None:
+    assert cv.doc_co([]) == [] and cv.doc_co([{"loai": "moi", "cau": " Thả tim nha "}, 5]) == ["mồi tương tác: «Thả tim nha»"]
+    assert cv.doc_co([{"loai": "la lam", "cau": "x"}, {"cau": "y"}]) == ["cờ khác: «x»", "cờ khác: «y»"], "loại lạ vẫn phải giữ"
+    # AI điền cho có, hoặc bịa câu không nằm trong bài: không phải cờ
+    assert cv.doc_co([{"loai": "moi", "cau": "Không có."}]) == [] and cv.doc_co([{"loai": "moi", "cau": "..."}]) == []
+    assert cv.doc_co([{"loai": "moi", "cau": "thả TIM nha"}, {"loai": "moi", "cau": "câu bịa"}], "Thả tim nha!") == ["mồi tương tác: «thả TIM nha»"]
+    for hong in (None, "x", {}, [{"x": 1}], [" "], [{"loai": "moi", "cau": 3}]):
+        assert cv.doc_co(hong) is None, hong  # đọc không ra thì không phải là «không phạm»
 
 
 def test_doc_loi() -> None:
     bai = cv.bo_ten_doan(BAI)
     assert bai == "Hai mươi ba người vào phòng.\nCó ai trùng sinh nhật không?\nHỏi thử xem.", repr(bai)
     got = cv.doc_loi(_loi(4, cau="«hai mươi ba người, VÀO phòng»", loi=[{"cau": "a", "gi": "b", "sua": "c"}, {"cau": "a"}, 5]), bai)
-    assert set(got["diem"].values()) == {4} and len(got["diem"]) == 5 and got["luat"] == [] and got["loi"] == ["«a»: b → c"], got
+    assert set(got["diem"].values()) == {4} and len(got["diem"]) == 9 and got["luat"] == [] and got["loi"] == ["«a»: b → c"], got
     # câu bằng chứng bịa, rỗng, thiếu, chỉ dấu chấm → bỏ điểm
     for cau in ("Câu này không có trong bài.", "", "...", None):
         assert cv.doc_loi(_loi(5, cau=cau), bai)["diem"] == {}, cau
@@ -79,22 +106,31 @@ def test_doc_loi() -> None:
     for hong in (None, [], "x", {"diem": []}, {"diem": {"mo_dau": 4}}):
         got = cv.doc_loi(hong, bai)
         assert got["diem"] == {} and got["luat"] is None, hong
-    assert cv.doc_loi(_loi(khuyen=[{"cau": "Hãy mua vàng"}]), bai)["luat"] == ["khuyên như chuyên gia: «Hãy mua vàng»"]
-    assert cv.doc_loi(_loi(khuyen=[{"x": 1}, " "]), bai)["luat"] is None, "đọc không ra thì không phải là «không dính»"
+    assert cv.doc_loi(_loi(co=[{"loai": "tri_lieu", "cau": "Hỏi thử xem"}, {"loai": "moi", "cau": "Hãy mua vàng"}]), bai)["luat"] == ["khuyên như chuyên gia: «Hỏi thử xem»"]
+    assert len(cv.doc_loi(_loi(1, cau=""), bai)["diem"]) == 9, "điểm 1 = không có, không có câu để chép"
     # chữ dấu rời (NFD) và thẻ đọc không được làm mất điểm oan
     roi = cv.bo_ten_doan(unicodedata.normalize("NFD", "Bạn chọn cửa số một <short pause> rồi đổi."))
     assert roi == "Bạn chọn cửa số một rồi đổi.", ascii(roi)
-    assert len(cv.doc_loi(_loi(4, cau=unicodedata.normalize("NFD", roi)), roi)["diem"]) == 5
-    assert cv.doc_loi(_loi(khuyen=["Hãy mua vàng", " ", 3]), bai)["luat"] == ["khuyên như chuyên gia: «Hãy mua vàng»"]
+    assert len(cv.doc_loi(_loi(4, cau=unicodedata.normalize("NFD", roi)), roi)["diem"]) == 9
 
 
 def test_doc_hinh() -> None:
     got = cv.doc_hinh(_hinh(loi=[{"giay": 3, "muc": "nặng", "gi": "trống", "sua": "thêm hình"}, {"giay": 99, "gi": "mờ", "sua": "đậm"}]), 10)
-    assert len(got["diem"]) == 5 and got["luat"] == [] and got["loi"] == ["giây 3: trống → thêm hình", "mờ → đậm"], got
-    got = cv.doc_hinh(_hinh(luat={"khuyen": [{"giay": 1, "cau": "Hãy mua"}], "dung_hinh": [{"tu": 2, "den": 9}]}), 10)
-    assert got["luat"] == ["khuyên như chuyên gia: «Hãy mua»", "hình đứng im giây 2–9"], got
+    assert len(got["diem"]) == 7 and got["luat"] == [] and got["loi"] == ["giây 3: trống → thêm hình", "mờ → đậm"], got
+    got = cv.doc_hinh(_hinh(luat={"khuyen": [{"giay": 1, "cau": "Hãy mua"}], "dung_hinh": [{"tu": 2, "den": 9}]}, co=[{"loai": "bi_luy", "cau": "Mẹ già"}]), 10)
+    assert got["luat"] == ["bi lụy: «Mẹ già»", "khuyên như chuyên gia: «Hãy mua»", "hình đứng im giây 2–9"], got
     for luat in (None, {}, {"khuyen": []}, {"dung_hinh": []}):
         assert cv.doc_hinh(_hinh(luat=luat), 10)["luat"] is None, luat
+    # AI trả kiểu cũ (chưa có nhóm hồn, chưa có cờ): không văng lỗi và không bao giờ ĐẠT
+    cu = {k: v for k, v in _hinh(5).items() if k not in ("hon", "co")}
+    got = cv.doc_hinh(cu, 10)
+    assert len(got["diem"]) == 5 and got["luat"] is None and cv.gop([got] * 3, cv.HINH)["ket"] == "CHƯA CHẤM ĐƯỢC", got
+    # không có nhân vật thì không có giây để chỉ: phải là CHƯA ĐẠT, không phải «chưa chấm được»
+    got = cv.doc_hinh(_hinh(5, hon={"nhan_vat": {"giay": None, "diem": 1}, "khoang_nghi": {"diem": 1}}), 10)
+    assert cv.gop([got] * 3, cv.HINH)["ket"] == "CHƯA ĐẠT", got
+    # điểm hồn không kèm giây có thật thì bỏ
+    for o in (4, {"diem": 4}, {"giay": 99, "diem": 4}, {"giay": True, "diem": 4}, {"giay": 3, "diem": 6}, None):
+        assert "nhan_vat" not in cv.doc_hinh(_hinh(hon={"nhan_vat": o}), 10)["diem"], o
 
 
 def _chay(kieu: str, files: list[Path], ask: Any, **gia: Any) -> tuple[int, str]:
@@ -138,6 +174,16 @@ def test_chay_loi() -> None:
 
         ma, out = _chay("loi", [a], hong)
         assert ma == 2 and "CHƯA CHẤM ĐƯỢC" in out and "quá 60 giây chưa xong" in out, out
+        # hết lượt Gemini: bỏ các lượt chưa chạy, in nguyên câu có giờ mở lại
+        dem: list[int] = []
+
+        def can(*_: Any) -> Any:
+            dem.append(1)
+            raise RuntimeError("Gemini lỗi: Individual quota reached. Please upgrade your subscription to increase your limits. Resets in 34m31s.")
+
+        with patch.object(cv, "CUNG_LUC", 1):
+            ma, out = _chay("loi", [a, b], can)
+        assert ma == 2 and len(dem) == 1 and "Resets in 34m31s" in out, (dem, out)
         # bài rỗng, chỉ có tên đoạn, file không có → dừng trước khi gọi AI
         rong = Path(tmp) / "rong.txt"
         rong.write_text("[1]\n\n[2]\n", encoding="utf-8")
@@ -197,10 +243,12 @@ def test_lenh_va_mau() -> None:
     """Thêm tiêu chí mà quên sửa câu lệnh thì AI không bao giờ trả đủ mục."""
     for ten, muc in (("cham_loi.txt", cv.LOI), ("cham_hinh.txt", cv.HINH)):
         chu = (cv.PROMPTS / ten).read_text(encoding="utf-8")
-        for k in muc:
+        for k in cv.cac_muc(muc):
             assert f"- {k}:" in chu and f'"{k}":' in chu, (ten, k)
+        for co in cv.CO:
+            assert f'"{co}" (' in chu or (co, ten) == ("tri_lieu", "cham_hinh.txt"), (ten, co)  # hình: «khuyen» trong mục luat đã lo
     assert json.dumps(_hinh())  # mẫu dùng trong test là JSON thật
-    for ten in ("do", "vua", "hay"):
+    for ten in ("do", "vua", "hay", "sen", "vo_duyen", "cham"):
         assert cv.bo_ten_doan((ROOT / "tests" / "mau_cham" / f"{ten}.txt").read_text(encoding="utf-8"))
 
 

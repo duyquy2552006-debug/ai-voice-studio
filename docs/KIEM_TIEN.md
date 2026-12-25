@@ -54,6 +54,7 @@ Giọng tự thu bằng micro thì không cần nhãn cho phần giọng.
 - Nghị định không nói riêng về giọng nhân bản của chính mình → coi như phải gắn.
 
 ## Suy ra cho app (nhận định của Claude, không phải luật)
+- Kênh cảm xúc nói chuyện tâm lý đời thường (ngại, quê, nhớ nhà) thì kể và đo, không khuyên như người trị liệu, không ép người ta buồn, không xin tim hay bình luận.
 - Video dài trên YouTube là nguồn chính; video ngắn để kéo người xem. Cùng 1 kịch bản nên ra được cả hai, nhưng bản ngắn phải viết lại phần mở, không cắt máy móc.
 - Bản ngắn cho TikTok nên dài hơn 1 phút.
 - App dùng khuôn vẽ nên rủi ro lớn nhất là «giống nhau hàng loạt» (YouTube, Facebook) và «chỉ là chữ trên hình» (Facebook): cần nhiều kiểu hình, nhiều bố cục, và kịch bản có ý riêng. Không làm nút «tạo hàng loạt».

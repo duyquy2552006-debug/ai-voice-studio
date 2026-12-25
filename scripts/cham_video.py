@@ -6,7 +6,9 @@
 Lời / video được gửi cho Google: chỉ chạy cho video thuộc kế hoạch đã duyệt (docs/DECISIONS.md, 25/12/2026).
 Điểm AI chỉ để lọc, người dùng xem và cho ≥ 4 sao mới là đạt thật (docs/PRODUCT.md).
 Mã thoát: 0 = có bản ĐẠT · 1 = chưa bản nào đạt · 2 = chưa chấm được.
-Thêm tiêu chí: thêm 1 dòng ở LOI hoặc HINH và 1 dòng trong scripts/prompts/cham_*.txt.
+Mỗi nhóm tiêu chí (nền, hồn) phải đạt riêng, để bài đúng mà khô không qua được; «hài» chỉ in ra vì AI chấm hài kém
+(docs/specs/kenh_cam_xuc.md). Cờ (sến, giảng đạo, chế giễu, xin tim…) bị nêu ≥ 2 lần là trượt.
+Thêm tiêu chí: thêm 1 mục ở LOI hoặc HINH và 1 dòng trong scripts/prompts/cham_*.txt.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ import shutil
 import statistics
 import sys
 import tempfile
+import threading
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
@@ -32,17 +35,43 @@ import vi_text  # noqa: E402
 from routes import motion_review, review_text  # noqa: E402
 
 PROMPTS = ROOT / "scripts" / "prompts"
-LOI = {"mo_dau": "Mở đầu", "to_mo": "Tò mò", "de_hieu": "Dễ hiểu", "y_rieng": "Ý riêng", "dang_nho": "Đáng nhớ"}
-HINH = {"minh_hoa": "Minh họa", "bo_cuc": "Bố cục", "de_doc": "Dễ đọc", "nhip": "Nhịp", "khop_tieng": "Khớp tiếng"}
+Nhom = dict[str, dict[str, str]]  # {tên nhóm: {khóa: tên mục}}
+LOI: Nhom = {
+    "Nền": {"mo_dau": "Mở đầu", "to_mo": "Tò mò", "de_hieu": "Dễ hiểu", "y_rieng": "Ý riêng"},
+    "Hồn": {"dong_cam": "Đồng cảm", "cam_xuc": "Cảm xúc", "nhe_long": "Nhẹ lòng", "muon_gui": "Muốn gửi"},
+    "Hài": {"hai": "Hài"},
+}
+HINH: Nhom = {
+    "Nền": {"minh_hoa": "Minh họa", "bo_cuc": "Bố cục", "de_doc": "Dễ đọc", "nhip": "Nhịp", "khop_tieng": "Khớp tiếng"},
+    "Hồn": {"nhan_vat": "Nhân vật", "khoang_nghi": "Khoảng nghỉ"},
+}
+CHI_BAO = {"Hài"}  # nhóm chỉ in ra, không dùng để đậu hay trượt
+CO = {"giang_dao": "giảng đạo", "bi_luy": "bi lụy", "sao_rong": "sáo rỗng", "che_gieu": "chế giễu", "tri_lieu": "khuyên như chuyên gia", "moi": "mồi tương tác"}
 LAN, CAN = 3, 2  # chấm 3 lần, cần ít nhất 2 lần đủ mục
-MUC_DAT, SAN = 4.0, 3  # trung bình tối thiểu, điểm thấp nhất cho 1 mục
+MUC_DAT, SAN = 4.0, 3  # trung bình tối thiểu của mỗi nhóm, điểm thấp nhất cho 1 mục
 CUNG_LUC = 9  # số lượt agy chạy cùng lúc (3 bản × 3 lần); chủ yếu là chờ mạng
 MAX_LOI = 20_000  # ký tự
 
-Luot = dict[str, Any]  # {"diem": {mục: 1–5}, "luat": [câu/đoạn phạm luật], "loi": [chỗ nên sửa]}
+Luot = dict[str, Any]  # {"diem": {mục: 1–5}, "luat": [cờ trượt: câu/đoạn phạm] | None = chưa trả lời, "loi": [chỗ nên sửa]}
 
 
 # ---------- phần tính (hàm thuần) ----------
+def cac_muc(nhom: Nhom) -> dict[str, str]:
+    return {k: ten for muc in nhom.values() for k, ten in muc.items()}
+
+
+def doc_co(raw: Any, bai: str | None = None) -> list[str] | None:
+    """[{"loai", "cau"}] → ["giảng đạo: «câu»"]. Có mục mà đọc không ra mục nào → None, không được hiểu là «không phạm».
+    Bỏ mục điền cho có («không có») và, khi có `bai`, câu không nằm trong bài: không đánh trượt vì câu AI bịa."""
+    if not isinstance(raw, list):
+        return None
+    tot = [x for x in raw if isinstance(x, dict) and isinstance(x.get("cau"), str) and x["cau"].strip()]
+    if raw and not tot:
+        return None
+    that = [x for x in tot if _tieng(x["cau"]) not in ("  ", " không ", " không có ") and (bai is None or _tieng(x["cau"]) in _tieng(bai))]
+    return [f"{CO.get(str(x.get('loai')), 'cờ khác')}: «{x['cau'].strip()}»" for x in that]
+
+
 def bo_ten_doan(text: str) -> str:
     """Chỉ giữ lời đọc: bỏ dòng «[tên đoạn]» và thẻ <short pause>…; gộp dấu rời (chữ chép từ Mac, PDF) cho khớp chữ AI chép lại."""
     text = vi_text.INLINE_TAG_PATTERN.sub(" ", unicodedata.normalize("NFC", text))
@@ -54,20 +83,16 @@ def _tieng(text: str) -> str:
 
 
 def doc_loi(raw: Any, bai: str) -> Luot:
-    """Câu trả lời chấm lời → Luot. Điểm nào không kèm câu có thật trong bài thì bỏ: AI phải chỉ ra được bằng chứng."""
+    """Câu trả lời chấm lời → Luot. Điểm nào không kèm câu có thật trong bài thì bỏ: AI phải chỉ ra được bằng chứng.
+    Riêng điểm 1 (= không có) thì không có gì để chép nên nhận luôn."""
     raw = raw if isinstance(raw, dict) else {}
     diem, co = raw.get("diem") if isinstance(raw.get("diem"), dict) else {}, _tieng(bai)
-    out: Luot = {"diem": {}, "luat": None, "loi": []}
-    for k in LOI:
+    out: Luot = {"diem": {}, "luat": doc_co(raw.get("co"), bai), "loi": []}
+    for k in cac_muc(LOI):
         o = diem.get(k) if isinstance(diem.get(k), dict) else {}
         cau = _tieng(o["cau"]) if isinstance(o.get("cau"), str) else " "
-        if type(o.get("diem")) is int and 1 <= o["diem"] <= 5 and cau.strip() and cau in co:
+        if type(o.get("diem")) is int and 1 <= o["diem"] <= 5 and (o["diem"] == 1 or (cau.strip() and cau in co)):
             out["diem"][k] = o["diem"]
-    if isinstance(khuyen := raw.get("khuyen"), list):
-        cau = [c.get("cau") if isinstance(c, dict) else c for c in khuyen]
-        cau = [c for c in cau if isinstance(c, str) and c.strip()]
-        if cau or not khuyen:  # có mục mà đọc không ra thì không được hiểu là «không dính luật»
-            out["luat"] = [f"khuyên như chuyên gia: «{c}»" for c in cau]
     for x in raw.get("loi") if isinstance(raw.get("loi"), list) else []:
         if isinstance(x, dict) and all(isinstance(x.get(k), str) for k in ("cau", "gi", "sua")):
             out["loi"].append(f"«{x['cau']}»: {x['gi']} → {x['sua']}")
@@ -75,43 +100,69 @@ def doc_loi(raw: Any, bai: str) -> Luot:
 
 
 def doc_hinh(raw: Any, giay: float) -> Luot:
-    """Câu trả lời chấm hình → Luot. Thiếu câu nào về luật thì coi như chưa trả lời phần luật."""
-    got = review_text.clean_view(raw if isinstance(raw, dict) else {}, giay)
-    luat = got.get("luat") or {}
-    pham = None
-    if "advice" in luat and "still" in luat:
-        pham = [f"khuyên như chuyên gia: «{a['what']}»" for a in luat["advice"]]
+    """Câu trả lời chấm hình → Luot. Nhóm nền và 2 câu về luật dùng chung cách đọc với app; nhóm hồn và cờ đọc ở đây.
+    Điểm hồn phải kèm giây có thật trong video, trừ điểm 1 (= không có). Thiếu câu nào về luật hay cờ thì coi như chưa trả lời phần đó."""
+    raw = raw if isinstance(raw, dict) else {}
+    got = review_text.clean_view(raw, giay)
+    diem, hon = dict(got["scores"]), raw.get("hon") if isinstance(raw.get("hon"), dict) else {}
+    for k in HINH["Hồn"]:
+        o = hon.get(k) if isinstance(hon.get(k), dict) else {}
+        co_giay = type(o.get("giay")) in (int, float) and 0 <= o["giay"] <= giay + 1
+        if type(o.get("diem")) is int and 1 <= o["diem"] <= 5 and (o["diem"] == 1 or co_giay):
+            diem[k] = o["diem"]
+    luat, pham = got.get("luat") or {}, doc_co(raw.get("co"))
+    if pham is not None and "advice" in luat and "still" in luat:
+        pham += [f"khuyên như chuyên gia: «{a['what']}»" for a in luat["advice"]]
         pham += [f"hình đứng im giây {s['from']:g}–{s['to']:g}" for s in luat["still"]]
+    else:
+        pham = None
     loi = [(f"giây {i['sec']:g}: " if i["sec"] is not None else "") + f"{i['what']} → {i['fix']}" for i in got["issues"]]
-    return {"diem": got["scores"], "luat": pham, "loi": loi}
+    return {"diem": diem, "luat": pham, "loi": loi}
 
 
-def gop(luot: list[Luot | None], muc: dict[str, str]) -> dict[str, Any]:
-    """3 lượt → kết luận. Lượt thiếu mục hoặc thiếu phần luật không được tính; dưới 2 lượt đủ thì không bao giờ là ĐẠT."""
-    du = [x for x in luot if x and set(x["diem"]) == set(muc) and x["luat"] is not None]
-    out: dict[str, Any] = {"ket": "CHƯA CHẤM ĐƯỢC", "so_luot": len(du), "diem": {}, "tb": None, "luat": [], "vi_sao": [], "loi": []}
+def gop(luot: list[Luot | None], nhom: Nhom) -> dict[str, Any]:
+    """3 lượt → kết luận. Lượt thiếu mục (trừ nhóm chỉ báo) hoặc thiếu phần cờ không được tính; dưới 2 lượt đủ thì không bao giờ là ĐẠT."""
+    can = set(cac_muc({ten: cac for ten, cac in nhom.items() if ten not in CHI_BAO}))
+    du = [x for x in luot if x and can <= set(x["diem"]) and x["luat"] is not None]
+    out: dict[str, Any] = {"ket": "CHƯA CHẤM ĐƯỢC", "so_luot": len(du), "diem": {}, "tb": {}, "luat": [], "vi_sao": [], "loi": []}
     if len(du) < CAN:
         out["vi_sao"].append(f"chỉ {len(du)}/{len(luot)} lần trả lời đủ")
         return out
-    out["diem"] = {k: statistics.median_low([x["diem"][k] for x in du]) for k in muc}  # 2 lượt thì lấy điểm thấp hơn
-    out["tb"] = round(statistics.mean(out["diem"].values()), 2)
+    out["diem"] = {k: statistics.median_low(d) for k in cac_muc(nhom) if (d := [x["diem"][k] for x in du if k in x["diem"]])}  # 2 lượt thì lấy điểm thấp hơn
     out["loi"] = min(du, key=lambda x: sum(x["diem"].values()))["loi"]  # 3 lượt nêu gần giống nhau: chỉ giữ lượt khó tính nhất
-    if out["tb"] < MUC_DAT:
-        out["vi_sao"].append(f"trung bình {out['tb']:g} < {MUC_DAT:g}")
-    out["vi_sao"] += [f"{muc[k]} {d} < {SAN}" for k, d in out["diem"].items() if d < SAN]
-    neu = [x["luat"] for x in luot if x and x["luat"]]  # đếm cả lượt thiếu điểm: phần luật của nó vẫn trả lời đủ
+    for ten, cac in nhom.items():
+        if not set(cac) <= set(out["diem"]):  # chỉ xảy ra với nhóm chỉ báo
+            continue
+        tb = out["tb"][ten] = round(statistics.mean(out["diem"][k] for k in cac), 2)
+        if ten in CHI_BAO:
+            continue
+        if tb < MUC_DAT:
+            out["vi_sao"].append(f"nhóm {ten.lower()} {tb:g} < {MUC_DAT:g}")
+        out["vi_sao"] += [f"{cac[k]} {out['diem'][k]} < {SAN}" for k in cac if out["diem"][k] < SAN]
+    neu = [x["luat"] for x in luot if x and x["luat"]]  # đếm cả lượt thiếu điểm: phần cờ của nó vẫn trả lời đủ
     out["luat"] = [c for cac in neu for c in cac]
     if len(neu) >= CAN:
-        out["vi_sao"].append("dính luật kiếm tiền")
+        out["vi_sao"].append("dính cờ: " + ", ".join(dict.fromkeys(re.split(r":| giây", c)[0] for c in out["luat"])))
     out["ket"] = "CHƯA ĐẠT" if out["vi_sao"] else "ĐẠT"
     return out
 
 
+def diem_xep(k: dict[str, Any]) -> float:
+    """Xếp hạng theo trung bình các nhóm có tính điểm; chưa chấm được thì đứng cuối."""
+    tb = [v for ten, v in k["tb"].items() if ten not in CHI_BAO]
+    return statistics.mean(tb) if tb else 0.0
+
+
 # ---------- phần gọi AI ----------
-def _thu(viec: Callable[[], Any], loi: list[str]) -> Any:
+def _thu(viec: Callable[[], Any], loi: list[str], het: threading.Event) -> Any:
+    """Chạy 1 lượt, lỗi thì ghi lại. Gemini báo hết lượt dùng → bật `het`, các lượt chưa chạy thì bỏ luôn (lượt đang chạy vẫn chạy nốt)."""
+    if het.is_set():
+        return None
     try:
         return viec()
     except (RuntimeError, ValueError, OSError) as exc:
+        if "quota" in str(exc).lower():
+            het.set()
         loi.append(str(exc)[:200])
         return None
 
@@ -127,6 +178,7 @@ def cham(files: list[Path], kieu: str, agy: str) -> list[dict[str, Any]]:
         for d in [d for hang in cho for d in hang] + nghe:
             d.mkdir()
         hong: list[list[str]] = [[] for _ in files]
+        het = threading.Event()
         with ThreadPoolExecutor(CUNG_LUC) as pool:
             if kieu == "loi":
                 bai = [bo_ten_doan(f.read_text(encoding="utf-8-sig")) for f in files]
@@ -137,14 +189,14 @@ def cham(files: list[Path], kieu: str, agy: str) -> list[dict[str, Any]]:
                 def mot(i: int, n: int) -> Luot:
                     return doc_loi(motion_review._ask(agy, lenh, cho[i][n]), bai[i])
             else:
-                giay = list(pool.map(lambda i: _thu(lambda: _thu_nho(files[i], cho[i]), hong[i]), range(len(files))))
+                giay = list(pool.map(lambda i: _thu(lambda: _thu_nho(files[i], cho[i]), hong[i], het), range(len(files))))
 
                 def mot(i: int, n: int) -> Luot:
                     if giay[i] is None:
                         raise RuntimeError("không gửi được video này")
                     return doc_hinh(motion_review._ask(agy, lenh, cho[i][n], giay[i]), giay[i])
-            viec = [[pool.submit(_thu, lambda i=i, n=n: mot(i, n), hong[i]) for n in range(LAN)] for i in range(len(files))]
-            tai = [pool.submit(_thu, lambda i=i: motion_review._hear(agy, files[i], nghe[i], giay[i]), hong[i]) if giay[i] is not None else None
+            viec = [[pool.submit(_thu, lambda i=i, n=n: mot(i, n), hong[i], het) for n in range(LAN)] for i in range(len(files))]
+            tai = [pool.submit(_thu, lambda i=i: motion_review._hear(agy, files[i], nghe[i], giay[i]), hong[i], het) if giay[i] is not None else None
                    for i in range(len(nghe))]
             ket = [gop([v.result() for v in hang], LOI if kieu == "loi" else HINH) for hang in viec]
             for k, t in zip(ket, tai):
@@ -176,12 +228,12 @@ def _them_doc_sai(k: dict[str, Any], nghe: dict[str, Any] | None) -> None:
     k["nghe_lai"] = [f"giây {d['sec']:g}: phải là «{d['want']}», nghe thành «{d['got']}»" for d in nghe["diffs"]]
 
 
-def in_ket(ten: str, k: dict[str, Any], muc: dict[str, str]) -> None:
-    print(f"== {ten}: {k['ket']}" + (f" · {k['tb']:g}/5 ({k['so_luot']} lần)" if k["tb"] is not None else "")
-          + (" · " + "; ".join(k["vi_sao"]) if k["vi_sao"] else ""))
-    if k["diem"]:
-        print("   " + " · ".join(f"{muc[x]} {d}" for x, d in k["diem"].items()))
-    for nhan, khoa in (("luật", "luat"), ("nghe lại", "nghe_lai"), ("sửa", "loi"), ("lỗi chạy", "hong")):
+def in_ket(ten: str, k: dict[str, Any], nhom: Nhom) -> None:
+    print(f"== {ten}: {k['ket']}" + (f" ({k['so_luot']} lần)" if k["tb"] else "") + (" · " + "; ".join(k["vi_sao"]) if k["vi_sao"] else ""))
+    for n, cac in nhom.items():
+        if n in k["tb"]:
+            print(f"   {n} {k['tb'][n]:g}/5{' (chỉ báo)' if n in CHI_BAO else ''}: " + " · ".join(f"{cac[x]} {k['diem'][x]}" for x in cac))
+    for nhan, khoa in (("cờ", "luat"), ("nghe lại", "nghe_lai"), ("sửa", "loi"), ("lỗi chạy", "hong")):
         for c in dict.fromkeys(k.get(khoa) or []):
             print(f"   - {nhan}: {c}")
 
@@ -205,10 +257,10 @@ def main(argv: list[str] | None = None) -> int:
     if not agy:
         print("Không thấy agy: mở Antigravity và đăng nhập gói Google AI Pro.", file=sys.stderr)
         return 2
-    t0, muc = time.time(), LOI if a.kieu == "loi" else HINH
+    t0, nhom = time.time(), LOI if a.kieu == "loi" else HINH
     ket = cham(a.files, a.kieu, agy)
-    for f, k in sorted(zip(a.files, ket), key=lambda x: -(x[1]["tb"] or 0)):
-        in_ket(f.name, k, muc)
+    for f, k in sorted(zip(a.files, ket), key=lambda x: -diem_xep(x[1])):
+        in_ket(f.name, k, nhom)
     print(f"[{time.time() - t0:.0f} giây, 0đ]")
     ds = {k["ket"] for k in ket}
     return 0 if "ĐẠT" in ds else 1 if "CHƯA ĐẠT" in ds else 2
