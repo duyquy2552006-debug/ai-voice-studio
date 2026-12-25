@@ -305,7 +305,7 @@ MONG_DOI = {
     "chia_da_thu_huy": [["✓ Đã "], 1, True],
     "chia_da_thu_dong_y": [2, True],
     "luu_kieu_hinh": ["vo", "9:16"],
-    "du_an_rong": [True, "0:00 / 0:00", "bang"],
+    "du_an_rong": [True, "0:00 / 0:00", "sang"],
 }
 
 

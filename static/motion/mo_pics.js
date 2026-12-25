@@ -68,12 +68,35 @@
     ctx.stroke();
   }
 
+  /* Kiểu hình mới (th.look): hình màu bật ra trên ô nhạt màu, hoặc trên mảng màu lớn (o.quiet = false).
+     o: thêm {tone: màu ô, bare: không vẽ ô}. Máy không có hình màu: vẽ nét như cũ, đặt trên ô/mảng đó. */
+  function bright(ctx, icon, cx, cy, size, age, th, opt) {
+    const Look = global.MotionLook, meta = Lib.BY_ICON[icon], tone = opt.tone === undefined ? Look.toneOf(icon, th) : opt.tone;
+    let s = size * (opt.bare ? 0.92 : 0.62), color = opt.color || th.ink[tone % 4];
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (!opt.quiet) ({ size: s, color } = Look.slab(ctx, icon, size, age, th));
+    else if (!opt.bare) Look.tile(ctx, 0, 0, size, tone, th);
+    if (Look.glyph(icon)) {
+      const pop = lerp(0.5, 1, ease("outBack", progress(age, 0, 0.4)));
+      const move = meta && meta.move !== "lat" ? meta.move : "nay";   // lật chỉ hợp hình nét: hình màu bị bóp dẹt trông như lỗi
+      if (age > 0.5) (MOVES[move] || MOVES.nay)(ctx, s, age - 0.5, progress(age, 0.5, 0.6));
+      ctx.globalAlpha *= progress(age, 0, 0.12);
+      ctx.scale(pop, pop);
+      Look.emoji(ctx, icon, 0, 0, s);
+    } else strokes(ctx, icon, 0, 0, s, age, th, { ...opt, quiet: true, color });
+    ctx.restore();
+  }
+
   /* Vẽ hình icon, tâm (cx, cy), vừa ô size × size. age: giây từ lúc hiện (< 0 = chưa hiện).
      o: {color: màu nét, fill: màu tô phần kín, quiet: hình nhỏ cạnh chữ – không tia, chuyển động nhẹ} */
   function draw(ctx, icon, cx, cy, size, age, th, o) {
-    const shapes = shapesOf(icon);
-    if (age < 0 || !shapes.length || size <= 0) return;
-    const opt = o || {}, color = opt.color || th.accent, meta = Lib.BY_ICON[icon], n = shapes.length;
+    if (age < 0 || size <= 0 || !shapesOf(icon).length) return;
+    (th.look ? bright : strokes)(ctx, icon, cx, cy, size, age, th, o || {});
+  }
+
+  function strokes(ctx, icon, cx, cy, size, age, th, opt) {
+    const shapes = shapesOf(icon), color = opt.color || th.accent, meta = Lib.BY_ICON[icon], n = shapes.length;
     // Chừa mép: hình lắc, nảy, bung tia vẫn nằm trong ô.
     const s = size * (opt.quiet ? 0.9 : 0.78), k = s / BOX;
     ctx.save();

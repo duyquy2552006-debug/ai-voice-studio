@@ -33,7 +33,7 @@
       $("moDone").hidden = true;
       $("moTitle").value = project ? project.title : "";
       $("moAspect").value = project ? project.aspect : "16:9";
-      $("moTheme").value = project ? project.theme : "bang";
+      $("moTheme").value = project ? project.theme : "sang";
       $("moSubs").checked = !!project && !!project.subs;
       $("moScript").value = project ? project.script : "";
       clearTimeout(S.timer);

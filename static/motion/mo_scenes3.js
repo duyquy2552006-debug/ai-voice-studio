@@ -121,7 +121,7 @@
     const { ctx, F, th } = c;
     const area = kit.header(c), list = kit.page(c, c.items, c.pos, LAYERS), n = list.length;
     if (!n) return;
-    const pw = F.vertical ? area.w * 0.46 : Math.min(area.w * 0.46, area.h * 1.15), ph = Math.min(area.h, pw * (F.vertical ? 1.5 : 1)), top = area.y + (area.h - ph) / 2;
+    const pw = F.vertical ? area.w * 0.46 : Math.min(area.w * (th.look && area.w < 900 ? 0.36 : 0.46), area.h * 1.15), ph = Math.min(area.h, pw * (F.vertical ? 1.5 : 1)), top = area.y + (area.h - ph) / 2;
     const cx = area.x + pw / 2, each = ph / n, tx = area.x + pw + 40, tw = area.w - pw - 40, ps = list.some((it) => it.beat.pic) ? Math.min(each * 0.8, 120) : 0;
     const o = same(ctx, list.map((it) => it.beat.text), { size: 64, min: 26, maxW: tw - ps - (ps ? 20 : 0), maxH: each * 0.88, weight: 600 });
     list.forEach((it, k) => {
@@ -132,8 +132,9 @@
         ctx.beginPath();
         [[-half(y0), y0], [half(y0), y0], [half(y1), y1], [-half(y1), y1]].forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"](cx + x, y + drop));
         ctx.closePath();
-        ctx.fillStyle = on ? th.accent : th.box;
-        ctx.strokeStyle = on ? th.accent : th.muted;
+        const hot = th.look ? th.colors[it.k % 4] : th.accent;   // kiểu mới: mỗi tầng 1 màu
+        ctx.fillStyle = on ? hot : th.look ? th.soft[it.k % 4] : th.box;
+        ctx.strokeStyle = on || th.look ? hot : th.muted;
         ctx.lineWidth = 5;
         ctx.lineJoin = "round";
         ctx.fill();

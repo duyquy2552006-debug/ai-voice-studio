@@ -13,13 +13,14 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
 from test_studio_e2e import _find_js_runtime  # noqa: E402
 
 MOTION_JS = ROOT / "static" / "motion"
-MODULES = ["mo_core.js", "mo_types.js", "mo_lib.js", "mo_types2.js", "mo_draw.js", "mo_kinetic.js", "mo_subs.js", "mo_icons.js", "mo_pics.js",
-           "mo_stage.js", "mo_scenes.js", "mo_scenes2.js", "mo_scenes3.js"]
+MODULES = ["mo_core.js", "mo_types.js", "mo_lib.js", "mo_types2.js", "mo_draw.js", "mo_look.js", "mo_kinetic.js", "mo_subs.js", "mo_icons.js", "mo_pics.js",
+           "mo_stage.js", "mo_scenes.js", "mo_scenes2.js", "mo_scenes3.js", "mo_look_ve.js"]
 
 KHO = """# Tiêu đề video rất dài để thử xem chữ có tự thu nhỏ và xuống dòng mà không tràn ra ngoài khung hình hay không nhé
 ## Một tiêu đề phần khá dài để xem chữ có tự thu nhỏ và xuống dòng gọn gàng hay không
@@ -146,7 +147,8 @@ const images = new Map([["ngang.png", { img: {}, w: 1600, h: 900 }], ["doc.png",
 const model = (src, o) => S.buildModel(M.parseScript(src).scenes, { images, ...o });
 const ve = (m, t) => { const c = fake(); S.renderFrame(c.ctx, m, t); if (c.depth()) loi.push("save/restore lệch ở giây " + t); return c; };
 const seen = (c) => c.texts.filter((x) => x.alpha > 0.3).map((x) => x.s);
-const words = (s) => s.replace(/\*\*/g, " ").split(/[\s|]+/).filter(Boolean);
+const words = (s) => s.replace(/\*\*/g, " ").replace(/:(?=\s)/g, "")   // kiểu mới: "Thiết yếu: nhà" → 2 dòng, bỏ dấu hai chấm
+  .split(/[\s|]+/).filter(Boolean);
 let khung = 0;
 
 for (const src of [M.SAMPLE_SCRIPT, cfg.kho]) for (const aspect of ["16:9", "9:16"]) for (const theme of Object.keys(D.THEMES)) {
@@ -163,9 +165,14 @@ for (const src of [M.SAMPLE_SCRIPT, cfg.kho]) for (const aspect of ["16:9", "9:1
         loi.push(cho + ": '" + x.s + "' tràn khung " + [x.x0, x.y0, x.x1, x.y1].map(Math.round));
       if (x.size < 24) loi.push(cho + ": chữ quá nhỏ " + x.size);
     });
+    // Kiểu mới có thẻ, ô, cột: chữ đang hiện không được đè lên nhau.
+    if (D.THEMES[theme].look) {
+      const ro = c.texts.filter((x) => x.alpha > 0.5);
+      ro.forEach((a, n) => { const de = ro.slice(n + 1).find((b) => a.x0 < b.x1 - 2 && b.x0 < a.x1 - 2 && a.y0 < b.y1 - 2 && b.y0 < a.y1 - 2); if (de) loi.push(cho + ": '" + a.s + "' đè '" + de.s + "'"); });
+    }
     // Đọc xong nhịp nào thì chữ của nhịp đó phải đang hiện đủ.
     const hien = b.kind === "image" ? b.caption : b.kind === "focus" ? b.note : b.kind === "code" ? "" : b.text;
-    const co = seen(c), thieu = words(hien).filter((w) => !co.includes(w));
+    const co = seen(c), thieu = words(hien).filter((w) => !co.includes(w) && !co.includes(w + ":"));
     if (b.kind === "code" && b.code.replace(/\s/g, "") !== co.slice(-co.length + words(sc.title).length).join("").replace(/\s/g, "")) loi.push(cho + ": code hiện sai " + co);
     if (thieu.length) loi.push(cho + ": thiếu chữ " + thieu);
   }));
@@ -223,11 +230,53 @@ r.to_mau = S.tokens('if x == "a b": # ghi').filter((k) => k[1]).map((k) => k.joi
 r.khong_to_nham = S.tokens("notify = a#b + url//2").filter((k) => k[1] === 3).length;
 r.code_dong_dai = (() => { const m = model("```\n" + "x".repeat(300) + "\n```\nlời"), t = ve(m, 0.9).texts.pop(); return [t.s.endsWith("…"), t.x1 < m.frame.x + m.frame.w]; })();
 r.code_hien_dan = (() => { const m = model("```\na\nb\nc\nd\n```\nmột hai ba bốn năm sáu bảy tám"); return [0.3, 1.9].map((t) => seen(ve(m, t)).length); })();
+
+// ---------- 3 kiểu hình mới ----------
+const MOI = Object.keys(D.THEMES).filter((k) => D.THEMES[k].look), Look = ctx.window.MotionLook, Ve = ctx.window.MotionLookVe;
+r.kieu = Object.keys(D.THEMES).sort();
+r.du_khoa = Object.values(D.THEMES).filter((t) => t.look).every((t) => Object.keys(D.THEMES.bang).every((k) => k in t) && ["colors", "ink", "soft", "on"].every((k) => t[k].length === 4));
+r.vong_hay_thanh = ["A 50% | B 30% | C 20%", "A 50% | B 30%", "A 50 | B 50", "A 100%", "A 20% | B 20% | C 20% | D 10% | E 10% | F 10% | G 10%", "A 33,3% | B 66,7%"]
+  .map((s) => { const m = model("[biểu đồ] " + s, { theme: "toi" }); return lenh(ve(m, m.timing.total), "arc").length > 0 ? "vòng" : "thanh"; });
+r.cat_chu = ["50% Thiết yếu: nhà, ăn", "Lúc 10:30 đi ngủ", "**A: b** c", "20% Để dành", "50%"].map((s) => Object.values(Ve.cut(s)).join("/"));
+r.chia_trang = [[6, 5, 5], [6, 2, 5], [9, 8, 4], [4, 3, 5]].map(([n, pos, per]) => Ve.pageOf([...Array(n).keys()], pos, per).join(""));
+// Đang đọc tên phần thì khung đã có thẻ (loại vẽ lại: đủ số thẻ; loại cũ: 1 thẻ kín khung).
+r.ten_phan_co_the = MOI.map((theme) => ["- a\n- b\n- c", "[số] 5 | a\n[số] 6 | b", "[so sánh] a | b\n- 1 | 2", "[biểu đồ] a 1 | b 2", "> câu", "[sơ đồ] a -> b"].map((s) => {
+  const m = model("## Phần\n" + s, { theme }), c = ve(m, m.timing.scenes[0].beats[0].dur * 0.6); return lenh(c, "roundRect").length > 0 && seen(c).join("") === "Phần"; }).every(Boolean));
+r.khong_hinh_thi_so = seen(ve(model("- {não} a\n- b\n- c", { theme: "sang" }), 99)).filter((s) => /\d/.test(s));
+// Cột màu: đứng yên khi nội dung phóng to, nội dung bị cắt ở mép cột, {hình} nằm bên phải cột; cảnh sau cùng phần thì cột không tắt.
+r.cot_dung_yen = (() => {
+  const m = model("## Phần\n- Thiết yếu\nLời {phóng to} đọc về từng phần của thu nhập mỗi tháng nhé {tiền} các bạn\n[số] 5 | a", { theme: "khoi" }), st = m.stage[0], f = st.fx[0];
+  const cot = (t) => { const x = ve(m, t).texts.find((k) => k.s === "Phần"); return [Math.round(x.x0), Math.round(x.y0), x.size, x.alpha].join(); }, to = (t) => ve(m, t).texts.find((k) => k.s === "Thiết" && k.alpha > 0.5);
+  const cao = (x) => x.y1 - x.y0, cat = lenh(ve(m, f.start + 0.8), "rect").some((x) => x[1] === Look.SIDE), n = model("## Phần\n- Thiết yếu\nLời đọc về từng phần {tiền} của thu nhập", { theme: "khoi" }), hinh = ve(n, n.stage[0].pics[0].start + 1), mang = hinh.log.filter((x) => x[0] === "roundRect").every((x) => x[9] + x[1] * x[7] >= Look.SIDE - 1);
+  const s0 = m.timing.scenes[0];
+  return [cot(f.start - 0.1) === cot(f.start + 0.8), cao(to(f.start + 0.8)) > cao(to(f.start - 0.1)) * 1.2, cat, mang, cot(s0.start + s0.dur + 0.3) === cot(f.start)];
+})();
+// Hình màu: phông có màu → dán ảnh; phông thay thế (ra đúng màu chữ) hoặc hình không có emoji → vẽ nét. Xóa bộ nhớ thì vẽ sẵn lại.
+r.hinh_mau = (() => {
+  let xanh = false, tao = 0;
+  ctx.window.OffscreenCanvas = function (w, h) { tao++; const c = fake().ctx; this.width = w; this.height = h; this.getContext = () => new Proxy(c, { get: (o, k) => (k === "getImageData" ? () => {
+    const d = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < 4000; i++) d.set(xanh ? [0, 255, 0, 255] : [200, 90, 30, 255], (w * 60 + i) * 4); return { data: d }; } : o[k]), set: (o, k, v) => { o[k] = v; return true; } }); };
+  const dem = (icon) => { D.clearCache(); const c = fake(), n = ctx.window.MotionPics.draw(c.ctx, icon, 500, 500, 200, 2, D.THEMES.sang, { quiet: true }); return [lenh(c, "drawImage").length, lenh(c, "stroke").length > 0]; };
+  const co = dem("brain"), khong_emoji = dem("cpu"); xanh = true; const khong_phong = dem("brain"); xanh = false;
+  const m = model("- {não} a\n- b\n- c", { theme: "sang" }); D.clearCache(); ve(m, 1); const lan1 = tao; ve(m, 1); const lan2 = tao; D.clearCache(); ve(m, 1); const lan3 = tao;
+  const cu = lenh(ve(model("- {não} a", { theme: "bang" }), 1), "drawImage").length;
+  delete ctx.window.OffscreenCanvas; D.clearCache();
+  return [co, khong_emoji, khong_phong, lan2 === lan1, lan3 > lan2, cu];
+})();
+r.du_hinh_mau = (() => { const p = Object.values(ctx.window.MotionLib.BY_ICON), e = p.map((x) => x.emo).filter(Boolean); return [p.length, p.filter((x) => !x.emo).map((x) => x.icon), new Set(e).size === e.length, e.every((x) => /\p{Extended_Pictographic}/u.test(x))]; })();
 fs.writeFileSync(cfg.out, JSON.stringify({ loi: loi.slice(0, 12), so_loi: loi.length, r }));
 """
 
 MONG_DOI: dict[str, Any] = {
     "dau_vet": {"bang 16:9": "c5fe467b02f6fde5", "bang 9:16": "e1ecd1ee72f6e171", "vo 16:9": "a64821bf34e71723", "vo 9:16": "f2137c823ff60f4d"},
+    "kieu": ["bang", "khoi", "sang", "toi", "vo"], "du_khoa": True,
+    "vong_hay_thanh": ["vòng", "thanh", "thanh", "thanh", "thanh", "vòng"],
+    "cat_chu": ["50%/Thiết yếu/nhà, ăn", "/Lúc 10:30 đi ngủ/", "/**A: b** c/", "20%/Để dành/", "/50%/"],
+    "chia_trang": ["345", "012", "678", "0123"],
+    "ten_phan_co_the": [True, True, True], "khong_hinh_thi_so": ["2", "3"],
+    "cot_dung_yen": [True, True, True, True, True],
+    "hinh_mau": [[1, False], [0, True], [0, True], True, True, 0],
+    "du_hinh_mau": [118, ["cpu"], True, True],
     "chua_doc_chua_hien": [[True, False], [True, True]],
     "so_khong_am_giua_chung": "-5",
     "sang_trang": ["Sáu", "Chín"],
@@ -291,7 +340,26 @@ def test_khong_ngau_nhien() -> None:
     print("[OK] bo ve khong dung gio may / so ngau nhien")
 
 
+def test_may_chu_nhan_kieu() -> None:
+    """Máy chủ nhận đúng các kiểu mà trang có; dự án cũ thiếu khóa thì vẫn là «Bảng phấn»; tên lạ bị từ chối."""
+    from pydantic import ValidationError
+
+    from routes.motion_store import ProjectIn
+
+    assert ProjectIn().theme == "bang"
+    for ten in MONG_DOI["kieu"]:
+        assert ProjectIn(theme=ten).theme == ten
+    for la in ("neon", "", "Sang"):
+        try:
+            ProjectIn(theme=la)
+        except ValidationError:
+            continue
+        raise AssertionError(f"may chu nhan kieu la: {la!r}")
+    print("[OK] may chu nhan 5 kieu hinh, tu choi ten la")
+
+
 if __name__ == "__main__":
     test_bo_ve()
+    test_may_chu_nhan_kieu()
     test_khong_ngau_nhien()
     print("ALL TESTS PASSED")

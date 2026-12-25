@@ -14,6 +14,8 @@ module.exports = function fakeCanvas() {
     scale(x, y) { st.m[0] *= x; st.m[1] *= y; },
     measureText(s) { return { width: width(s) }; },
     createRadialGradient(...a) { log.push(["radial", ...a]); return gradient; },
+    createLinearGradient(...a) { log.push(["linear", ...a]); return gradient; },
+    getTransform() { return { a: st.m[0], b: 0, c: 0, d: st.m[1], e: st.m[2], f: st.m[3] }; },
     fillText(s, x, y) {
       const [a, d, e, f] = st.m, h = size();
       const box = { s, x0: x * a + e, x1: (x + width(s)) * a + e, y0: (y - h * 0.84) * d + f, y1: (y + h * 0.26) * d + f, alpha: st.globalAlpha, color: st.fillStyle, size: h };
