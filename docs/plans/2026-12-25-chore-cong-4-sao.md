@@ -1,5 +1,5 @@
 # Cổng 4 sao: máy đọc và AI chấm trước, đạt rồi mới tự thu giọng
-Trạng thái: Đang làm · Người làm: Claude
+Trạng thái: Xong #48 · Người làm: Claude
 Nhánh: chore/cong-4-sao (tách từ main, chỉ GĐ1 + quy tắc) · PR: #48 · Tạo: 2026-12-25 · Cập nhật: 2026-12-25
 
 ## Nhật ký
