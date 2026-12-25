@@ -25,6 +25,7 @@ MAX_TAKE_SEC = 20 * 60  # trang phải giải nén cả bản thu trong bộ nh�
 TAKE_RATE = 48000
 KEEP_UNUSED = 5
 TAKE_RE = re.compile(r"\d{8}-\d{6}-[0-9a-f]{6}\.wav")
+VOICE_SOURCES = ("may", "mic", "khong_ro")  # máy đọc · tự thu bằng micro · nạp file, không biết giọng ai
 CLEAN = {"low_cut": True, "denoise": True, "deess": True, "normalize_lufs": False}
 
 
@@ -48,6 +49,33 @@ def _prune(project_id: str, keep_recorded: bool = False) -> None:
                     pass
 
 
+def mark_source(wav: Path, source: str) -> None:
+    """File dấu rỗng <lượt>.may / <lượt>.mic: _prune xóa <lượt>.* nên tự dọn theo. Ghi hỏng thì thôi, tiếng mới là thứ phải giữ."""
+    try:
+        wav.with_suffix(f".{source}").touch()
+    except OSError:
+        pass
+
+
+def take_source(project_id: str, take: str) -> str:
+    """1 trong VOICE_SOURCES. Lượt cũ chưa có dấu: bản tự thu/nạp file luôn có .goc.*, tiếng máy đọc thì không."""
+    wav = _takes_dir(project_id) / take
+    if not TAKE_RE.fullmatch(take) or not wav.is_file():
+        return "khong_ro"
+    for source in ("may", "mic"):
+        if wav.with_suffix(f".{source}").is_file():
+            return source
+    return "khong_ro" if any(wav.parent.glob(f"{wav.stem}.goc.*")) else "may"
+
+
+def voice_seconds(project_id: str, parts: list[tuple[str, float]]) -> dict[str, float]:
+    """Cộng số giây từng nguồn giọng của các đoạn (lượt, số giây)."""
+    total = dict.fromkeys(VOICE_SOURCES, 0.0)
+    for take, seconds in parts:
+        total[take_source(project_id, take)] += max(0.0, seconds)
+    return {k: round(v, 2) for k, v in total.items()}
+
+
 def _clean(raw: Path, dest: Path) -> float:
     try:
         duration = float(dsp.probe_audio_info(raw)["duration_sec"])
@@ -61,8 +89,8 @@ def _clean(raw: Path, dest: Path) -> float:
 
 
 @router.post("/api/motion/projects/{project_id}/take")
-async def add_take(project_id: str, request: Request, ext: str = "wav") -> dict[str, Any]:
-    """Thân yêu cầu = nội dung file. Giữ cả bản gốc (<lượt>.goc.<đuôi>) lẫn bản sạch (<lượt>.wav, 48 kHz mono)."""
+async def add_take(project_id: str, request: Request, ext: str = "wav", nguon: str = "") -> dict[str, Any]:
+    """Thân yêu cầu = nội dung file, nguon=mic khi vừa thu trên trang. Giữ cả bản gốc (<lượt>.goc.<đuôi>) lẫn bản sạch (<lượt>.wav, 48 kHz mono)."""
     motion_store.load_project(project_id)
     suffix = "." + ext.lower().lstrip(".")
     if suffix not in AUDIO_EXTS + VIDEO_EXTS:
@@ -86,6 +114,8 @@ async def add_take(project_id: str, request: Request, ext: str = "wav") -> dict[
         raw.unlink(missing_ok=True)
         dest.unlink(missing_ok=True)
         raise
+    if nguon == "mic":
+        mark_source(dest, "mic")
     await run_in_threadpool(_prune, project_id)
     return {"take": dest.name, "duration_sec": duration}
 

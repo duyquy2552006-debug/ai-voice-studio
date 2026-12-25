@@ -111,7 +111,11 @@ def _loi(fn: Any) -> HTTPException:
 
 
 def _files(tmp: Path) -> list[str]:
-    return sorted(p.name for p in tmp.glob("motion/*/takes/*"))
+    """Mọi file tiếng; dấu .may thì kiểm luôn: có đúng 1 dấu cho mỗi lượt máy đọc, không sót dấu của lượt đã dọn."""
+    ten = {p.name for p in tmp.glob("motion/*/takes/*")}
+    dau = {t for t in ten if t.endswith(".may")}
+    assert dau == {t[:-4] + ".may" for t in ten if motion_voice.TAKE_RE.fullmatch(t) and not t.startswith("2020")}, ten
+    return sorted(ten - dau)
 
 
 def test_cau_hinh() -> None:

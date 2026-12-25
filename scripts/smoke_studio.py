@@ -180,8 +180,9 @@ def main() -> int:
         got = json.loads(raw)["project"] if code == 200 else {}
         beat = (got.get("scenes") or [{"beats": [{}]}])[0]["beats"][0]
         bad, _ = _http("GET", "/api/motion/projects/..%5Cx")
-        return got.get("script") == body["script"] and beat.get("line") == 1 and bad == 400, (
-            f"lưu/đọc {code} id lạ={bad}")
+        lcode, lraw = _http("GET", url + "/luat")
+        return lcode == 200 and json.loads(lraw)["video"] is None and got.get("script") == body["script"] and beat.get("line") == 1 and bad == 400, (
+            f"lưu/đọc {code} id lạ={bad} luật {lcode}")
 
     def f_edge() -> None:
         """Thêm mỗi bước 1 dòng kết quả (scripts/smoke_edge.py)."""

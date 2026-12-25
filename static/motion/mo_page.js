@@ -26,11 +26,14 @@
   const infoOf = (take) => { const i = voice.info(take); return i && i.sound; };   // chỗ lặng của lượt thu, để đặt phụ đề và hình đúng từ
   const assets = Assets.create((name) => Api.BASE + "/" + S.current.id + "/assets/" + name);
   const exportUi = window.MotionExportUi.create($, setStatus);
+  const luat = window.MotionLuat.create($, {   // bảng «📋 Trước khi đăng» và cảnh báo chủ đề lúc viết
+    isOpen: (id) => !!S.current && S.current.id === id, title: () => $("moTitle").value, total: () => S.model.timing.total
+  });
   const review = window.MotionReview.create($, {
     mark: () => JSON.stringify([$("moScript").value, S.segments.map((s) => s && [s.take, s.in, s.out, s.beats || []])]),   // lời hoặc giọng đổi thì số giây của video cũ hết đúng
     script: () => $("moScript").value,
     isOpen: (id) => !!S.current && S.current.id === id,
-    done: exportUi.done, setStatus,
+    done: (v) => { exportUi.done(v); luat.show(S.current.id, v.name); }, setStatus,
     seek: (t) => {
       if (S.busy || S.recording) return;
       player.seek(t);
@@ -85,6 +88,8 @@
     const voiced = timing.scenes.filter((s) => s.voice).length, n = S.parsed.scenes.length;
     $("moTotal").textContent = !n ? "" : n + " cảnh · " + (voiced === n ? "" : "ước tính ") + mmss(timing.total) + (voiced ? " · đã thu " + voiced + "/" + n : "");
     $("moWarnings").replaceChildren(...S.parsed.warnings.map((w) => el("div", "mo-warn", "Dòng " + w.line + ": " + w.msg)));
+
+    luat.viet($("moScript").value);
 
     const list = rows(S.parsed.scenes, timing, { play: (t) => { if (S.busy) return; player.seek(t); player.play(); }, record, ...giong.listHooks() });
     if (!list.length) list.push(el("p", "mo-say", "Chưa có cảnh nào. Gõ kịch bản ở bên trái, hoặc bấm “Kịch bản mẫu”."));
@@ -174,12 +179,13 @@
       if (miss && !window.confirm(miss + "Vẫn xuất?")) return;
       S.exporting = true;
       from = review.now();
-      job = { id: S.current.id, title: $("moTitle").value, model: S.model, parts: Align.audioParts(S.model.timing), srt: Subs.toSrt(cues), ...from };
+      job = { id: S.current.id, title: $("moTitle").value, model: S.model, parts: Align.audioParts(S.model.timing), srt: Subs.toSrt(cues), theme: $("moTheme").value, aspect: $("moAspect").value, ...from };
     });
     if (!job) return;
     player.pause();
     const video = await exportUi.run(job, () => (isDirty() ? " · còn thay đổi chưa lưu" : ""));
     if (video) review.offer({ id: job.id, name: video.name, ...from });
+    if (video) luat.show(job.id, video.name);
     S.exporting = false;
     syncButtons();
   }

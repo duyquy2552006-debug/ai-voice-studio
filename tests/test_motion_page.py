@@ -47,6 +47,7 @@ async function fetchFake(url, o) {
   const res = (status, data) => ({ ok: status < 400, status, json: async () => JSON.parse(JSON.stringify(data)) });
   if (hold && o.method === "GET" && id) await hold;
   if (force) return res(force[0], { detail: force[1] });
+  if (duong.endsWith("/luat")) return res(200, { video: { name: "v.mp4", script: db[id.split("/")[0]].script, theme: "bang", aspect: "9:16", giay: 5, uoc: false, giong: { may: 3, mic: 0, khong_ro: 0 } }, truoc: [] });
   if (hoi) { nhan.push([id, hoi, o.body]); return res(200, { take: "t" + nhan.length + ".wav" }); }
   if (o.method === "GET" && !id) return res(200, { projects: Object.values(db) });
   if (o.method === "GET") return res(200, { project: db[id] });
@@ -194,6 +195,8 @@ const status = () => $("moStatus").textContent;
   ctx.window.MotionExport.run = async (o) => { xin = o; o.onProgress(0.5, "Đang vẽ hình"); return { url: "/v.mp4", srt_url: "/v.srt", name: "v.mp4", path: "C:/v.mp4", duration_sec: 61 }; };
   await $("moExport").fire("click"); await wait();
   r.xuat = [status().slice(0, 17), $("moLink").href, $("moDownload").download, $("moPath").textContent, $("moDone").hidden, $("moExporting").hidden, xin.parts.length > 0, xin.id];
+  const noi = () => $("moLuatOut").kids.filter((k) => k.kids.length).map((k) => k.kids[0].textContent);
+  r.bang_luat = [$("moLuat").hidden, noi(), $("moMoTa").value.includes("tạo bằng AI từ giọng của chính tôi"), xin.theme, xin.aspect];
   r.xuat_phu_de = [db.p4.subs, xin.srt.split("\n")[2], xin.model.subs.length, $("moSrt").href, $("moSrt").download, $("moSrt").hidden];
   $("moSubs").checked = false; $("moSubs").fire("input"); await cho();
   await $("moExport").fire("click"); await wait(); r.xuat_tat_phu_de = [xin.model.subs, xin.srt.length > 20, db.p4.subs];
@@ -223,6 +226,10 @@ const status = () => $("moStatus").textContent;
   type("moScript", "[ảnh] mat.png | x"); await cho(); let hoiGi = ""; const cu = ctx.window.confirm; ctx.window.confirm = (s) => { hoiGi = s; return false; };
   xin = null; await $("moExport").fire("click"); await wait(); ctx.window.confirm = cu;
   r.xuat_thieu_anh = [hoiGi.includes("Chưa có ảnh: mat.png"), xin === null];
+  // Chủ đề nhạy cảm: hiện ngay lúc viết, sửa đi là hết.
+  type("moScript", "- một\n- Lãi suất ngân hàng"); await cho();
+  r.chu_de = [$("moChuDe").hidden, $("moChuDe").kids[0].includes("tiền bạc (dòng 2)")];
+  type("moScript", "[ảnh] mat.png | x"); await cho(); r.chu_de.push($("moChuDe").hidden, $("moChuDe").kids.length);
   // Nhờ AI: từ chối thì giữ kịch bản cũ, đồng ý thì thay và vẽ lại ngay.
   $("moAiAnswer").value = "Chào bạn\n```\n# Tên\n- ý\n```"; answer = false; $("moAiUse").fire("click"); const giu = $("moScript").value;
   answer = true; $("moAiUse").fire("click"); await cho();
@@ -270,7 +277,7 @@ MONG_DOI = {
     "het_thi_dung": ["▶ Phát", True, 0],
     "chua_co_canh": [True, True],
     "bo_luot_thu": ["Đã bỏ lượt thu", ["Chưa ", "Chưa "], False, 0, ["mèo con ngủ trưa", "chó con chạy"]],
-    "thu_ca_bai": [True, ["✓ Đã ", "✓ Đã "], "p4/take,ext=wav,WAV", ["t1.wav", "t1.wav"], 1, True],
+    "thu_ca_bai": [True, ["✓ Đã ", "✓ Đã "], "p4/take,ext=wav&nguon=mic,WAV", ["t1.wav", "t1.wav"], 1, True],
     "gui_hong": ["Lỗi: đĩa đầy", False, True],
     "nap_file_khong_mat_ban_cu": False,
     "dang_thu_khi_dang_phat": ["▶ Phát", True, "0"],
@@ -288,6 +295,8 @@ MONG_DOI = {
     "thu_im_lang": [True, ["✓ Đã ", "✓ Đã ", "✓ Đã "], True, True],
     "xuat_khi_hong_tieng": [True, True],
     "xuat": ["Đã xuất video 1:0", "/v.mp4", "v.mp4", "C:/v.mp4", False, True, True, "p4"],
+    "bang_luat": [False, ["YouTube: ", "YouTube: ", "Facebook: ", "Facebook: ", "Facebook: ", "TikTok: ", "TikTok: ", "TikTok: ", "Việt Nam: "], True, "bang", "16:9"],
+    "chu_de": [False, True, True, 0],
     "xuat_canh_cam": [1, True, False],
     "dang_xuat": [False, True, True, True, True, True],
     "luu_khi_xuat": "**viết tiếp lúc xuất**",
