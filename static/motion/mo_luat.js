@@ -12,6 +12,7 @@
   const YT_KHAI_AI = "https://support.google.com/youtube/answer/14328491?hl=en";
   const FB_KHAI_AI = "https://transparency.meta.com/enforcement/taking-action/transparency-for-ai-generated-media/";
   const FB_GOC = "https://www.facebook.com/business/help/169845596919485?locale=en_US";
+  const FB_TINH = "https://www.facebook.com/business/help/1348682518563619?locale=en_US";
   const TT_NHAN_AI = "https://www.tiktok.com/support/faq_detail?id=7636670084747893268";
   const TT_QUY = "https://www.tiktok.com/creator-academy/article/creator-rewards-program/?lang=en";
   const VN_NHAN_AI = "https://lsvn.vn/thong-bao-va-gan-nhan-nhan-biet-noi-dung-do-ai-tao-ra-the-nao-a172678.html";
@@ -26,6 +27,12 @@
     { noi: "YouTube", khi: "luon", link: YT_KIEM_TIEN, chu: "Phải có ý của riêng bạn. Chỉ đọc lại bài của người khác thì không kiếm được tiền." },
     { noi: "Facebook", khi: "may", phai: true, link: FB_KHAI_AI,
       chu: "Phải khai báo nội dung AI khi đăng, vì giọng máy đọc nghe như thật. Không khai thì video có thể không được đề xuất." },
+    { noi: "Facebook", khi: "giong_nhau", phai: true, link: FB_GOC,
+      chu: "Video này giống các video trước. Đăng nhiều video theo một khuôn mà không có ý riêng thì mất quyền kiếm tiền." },
+    { noi: "Facebook", khi: "toan_chu", phai: true, link: FB_TINH,
+      chu: "{toan_chu} cảnh chỉ có chữ. Video chủ yếu là chữ thì không được trả tiền: hãy bấm «✨ Tự ghép hình», thêm ảnh hoặc biểu đồ." },
+    { noi: "Facebook", khi: "du_hinh", link: FB_TINH,
+      chu: "Không trả tiền cho video chủ yếu là hình có chữ đè lên, hoặc trình chiếu ảnh tĩnh. Hãy để hình, biểu đồ và lời giảng là chính, chữ là phụ." },
     { noi: "Facebook", khi: "luon", link: FB_GOC, chu: "Phải là nội dung gốc, không đăng hàng loạt nội dung lặp lại." },
     { noi: "TikTok", khi: "may", phai: true, link: TT_NHAN_AI,
       chu: "Nên bật nhãn AI khi đăng, vì giọng máy đọc nghe như thật. TikTok nói nhãn không làm giảm lượt phát." },
@@ -152,23 +159,32 @@
     return { loi: loi.sort((a, b) => b.phan - a.phan), hinh: hinh.length >= 3 ? hinh : [] };
   }
 
+  // Quá nửa số cảnh (không tính cảnh tiêu đề) chỉ có chữ, không hình, ảnh, biểu đồ, số → "3/4", không thì "".
+  const LOAI_CHU = ["bullets", "quote", "kinetic", "compare", "code"];
+  function toanChu(scenes) {
+    const canh = scenes.filter((s) => s.type !== "title");
+    const chu = canh.filter((s) => LOAI_CHU.includes(s.type) && !s.beats.some((b) => b.pic || (b.cues || []).some((c) => c.pic)));
+    return chu.length * 2 > canh.length ? chu.length + "/" + canh.length : "";
+  }
+
   // ---------- gộp thành việc phải làm ----------
   const dongChu = (d) => "dòng " + d.slice(0, 5).join(", ") + (d.length > 5 ? "…" : "");
   const keNhom = (nhom) => nhom.map((n) => n.nhom + " (" + dongChu(n.dong) + ")").join(", ");
 
   // v: {script, theme, aspect, giay, giong: {may, mic, khong_ro} giây} → [{noi, chu, link, phai}]
   function soat(v, truoc) {
-    const g = v.giong || {}, co = (k) => g[k] > 0.05, nhom = chuDe(v.script), trung = giong(v, truoc), ke = [];
+    const g = v.giong || {}, co = (k) => g[k] > 0.05, nhom = chuDe(v.script), trung = giong(v, truoc), ke = [], canh = Core.parseScript(v.script).scenes, chu = toanChu(canh);
     if (trung.loi.length) ke.push("Lời trùng " + Math.round(trung.loi[0].phan * 100) + "% với video «" + trung.loi[0].title + "»");
     if (trung.hinh.length) ke.push((ke.length ? "kiểu hình và thứ tự cảnh" : "Kiểu hình và thứ tự cảnh") + " giống " + trung.hinh.length + " video trước");
     const dung = {
       luon: true, may: co("may"), khong_ro: co("khong_ro"), chi_mic: co("mic") && !co("may") && !co("khong_ro"),
       nhay_cam: nhom.length > 0, giong_nhau: ke.length > 0, doc_ngan: v.aspect === "9:16" && v.giay > 0 && v.giay <= 60,
-      anh: Core.parseScript(v.script).scenes.some((s) => s.beats.some((b) => b.kind === "image"))
+      toan_chu: !!chu, du_hinh: !chu,
+      anh: canh.some((s) => s.beats.some((b) => b.kind === "image"))
     };
     const dem = {};
     return LUAT.filter((l) => dung[l.khi] && (dem[l.noi] = (dem[l.noi] || 0) + 1) <= 3)
-      .map((l) => ({ noi: l.noi, link: l.link, phai: !!l.phai, chu: l.chu.replace("{nhom}", () => keNhom(nhom)).replace("{giong_nhau}", () => ke.join(", ")) }));
+      .map((l) => ({ noi: l.noi, link: l.link, phai: !!l.phai, chu: l.chu.replace("{nhom}", () => keNhom(nhom)).replace("{giong_nhau}", () => ke.join(", ")).replace("{toan_chu}", chu) }));
   }
 
   function moTa(title, v) {

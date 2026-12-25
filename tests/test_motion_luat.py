@@ -106,6 +106,9 @@ r.doc = [[60, "9:16"], [61, "9:16"], [30, "16:9"], [null, "9:16"]].map(([giay, a
 const het = L.soat({ script: A + "\n- Lãi suất $& $1", theme: "bang", aspect: "9:16", giay: 30, giong: may }, [v(A, "bang", "Tên $& <b>")]);
 r.toi_da_3 = Math.max(...["YouTube", "Facebook", "TikTok"].map((n) => het.filter((l) => l.noi === n).length));
 r.chu = het.filter((l) => l.noi === "YouTube").map((l) => l.chu);
+r.fb = [A, "- a\n> b", "- {sách} a\n> b", "- {sách} a\n> b\n**c**", "# T\n[số] 5 | a\n[biểu đồ] A 1 | B 2\n- c", "# Chỉ tiêu đề", "- a\n[hình] tiền | b\n> {khoanh tròn} c"].map((s) =>
+  L.soat({ script: s, giong: {}, theme: "bang" }).filter((l) => l.noi === "Facebook").map((l) => (l.phai ? l.chu.split(".")[0] : l.link === L.LUAT.find((x) => x.khi === "du_hinh").link ? "nhắc" : "gốc")));
+r.fb_giong = het.filter((l) => l.noi === "Facebook").map((l) => l.chu.split(".")[0]);
 r.con_ngoac = het.filter((l) => /\{|\}/.test(l.chu)).length;
 r.mo_ta = [L.moTa(" Tên ", { script: "- a", giong: may }), L.moTa("", { script: "[ảnh] a.png | x", giong: { may: 0, mic: 3, khong_ro: 3 } })];
 
@@ -120,12 +123,14 @@ MONG_DOI: dict[str, Any] = {
     "y_het": [[["cũ", 100]], []], "y_het_crlf": [[["cũ", 100]], []], "khac_han": [[], []],
     "cung_khuon": [[], ["x", "y", "z"]], "moi_2_video": [[], []], "kieu_la": [[], ["x", "y", "z"]], "khong_ro_kieu": [[], []],
     "it_canh": [[], []], "khong_video_nao": [[[], []], [[], []]],
-    "may": ["YouTube", "YouTube", "Facebook!", "Facebook", "TikTok!", "TikTok", "Việt Nam!"],
-    "mic": ["YouTube", "Facebook", "TikTok", "Giọng tự thu"],
-    "file": ["YouTube", "Facebook", "TikTok", "Giọng nạp từ file!"],
-    "lan": ["YouTube", "YouTube", "Facebook!", "Facebook", "TikTok!", "TikTok", "Việt Nam!", "Giọng nạp từ file!"],
-    "cam": ["YouTube", "Facebook", "TikTok"], "anh": ["YouTube", "Facebook", "TikTok", "Ảnh"],
+    "may": ["YouTube", "YouTube", "Facebook!", "Facebook!", "Facebook", "TikTok!", "TikTok", "Việt Nam!"],
+    "mic": ["YouTube", "Facebook!", "Facebook", "TikTok", "Giọng tự thu"],
+    "file": ["YouTube", "Facebook!", "Facebook", "TikTok", "Giọng nạp từ file!"],
+    "lan": ["YouTube", "YouTube", "Facebook!", "Facebook!", "Facebook", "TikTok!", "TikTok", "Việt Nam!", "Giọng nạp từ file!"],
+    "cam": ["YouTube", "Facebook!", "Facebook", "TikTok"], "anh": ["YouTube", "Facebook", "Facebook", "TikTok", "Ảnh"],
     "doc": [2, 1, 1, 1], "toi_da_3": 3, "con_ngoac": 0,
+    "fb": [["4/5 cảnh chỉ có chữ", "gốc"], ["2/2 cảnh chỉ có chữ", "gốc"], ["nhắc", "gốc"], ["2/3 cảnh chỉ có chữ", "gốc"], ["nhắc", "gốc"], ["nhắc", "gốc"], ["2/3 cảnh chỉ có chữ", "gốc"]],
+    "fb_giong": ["Phải khai báo nội dung AI khi đăng, vì giọng máy đọc nghe như thật", "Video này giống các video trước", "4/5 cảnh chỉ có chữ"],
     "mo_ta": ["Tên\n\nGiọng đọc trong video được tạo bằng AI từ giọng của chính tôi.\n\nNguồn tham khảo:\n- ",
               "Tên video\n\nNguồn tham khảo:\n- \n\nNguồn ảnh:\n- "],
     "han": ["", "", "", True, True],

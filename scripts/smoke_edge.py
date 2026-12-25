@@ -156,7 +156,7 @@ def kho(e: Edge) -> tuple[bool, str]:
 
 def chia(e: Edge) -> tuple[bool, str]:
     """Dán bài chữ thường → có cảnh báo hình đứng yên → «✂ Tự chia cảnh» ra nhiều cảnh, hết cảnh báo; Ctrl+Z về đúng bài đã dán."""
-    chu, canh, nhac = 'document.getElementById("moScript").value', 'document.querySelectorAll(".mo-scene").length', 'document.querySelectorAll(".mo-warn").length'
+    chu, canh, nhac = 'document.getElementById("moScript").value', 'document.querySelectorAll(".mo-scene").length', 'document.querySelectorAll("#moWarnings .mo-warn").length'
     goc, bai = e.js(chu), "\n".join(["Mỗi ngày ta tiêu tiền mà không để ý, và cuối tháng thì ví trống rỗng. Bạn có tự hỏi tiền đi đâu không?"] * 4)
     dan = "(() => {{ const s = document.getElementById('moScript'); s.focus(); s.select(); document.execCommand('insertText', false, {}); }})()"
     e.js(dan.format(json.dumps(bai)))
