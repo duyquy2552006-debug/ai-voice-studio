@@ -288,7 +288,7 @@ def luat(e: Edge, pid: str) -> tuple[bool, str]:
         return False, "không xuất lại được"
     e.cho(f'{bang}.includes("máy đọc")', 5)
     chu, mo_ta = str(e.js(bang)), str(e.js('document.getElementById("moMoTa").value'))
-    thieu = [x for x in ("Facebook: Phải khai báo", "TikTok: Nên bật nhãn", "Việt Nam: Đăng để kiếm tiền", "YouTube: Có nhắc tới tiền bạc") if x not in chu]
+    thieu = [x for x in ("Facebook: Phải khai báo", "TikTok: Phải bật nhãn", "Việt Nam: Đăng để kiếm tiền", "YouTube: Có nhắc tới tiền bạc") if x not in chu]
     hien = e.js('document.getElementById("moLuat").offsetHeight > 100')
     giu = "nguon-thu" in mo_ta
     return bool(mic and len(dau) == 1 and viet and hien and not thieu and "tạo bằng AI" in mo_ta and giu), f"tự thu {mic}, dấu micro {len(dau)}, cảnh báo lúc viết {viet}, giữ mô tả đã sửa {giu}, bảng hiện {hien}, thiếu {thieu}, {e.js(status)}"
