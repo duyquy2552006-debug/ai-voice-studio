@@ -155,7 +155,7 @@ def test_doc_tung_cau() -> None:
     assert cv.doc_tung_cau(_tung([4, 2, 3], 2), 3) == {"diem": [4, 2, 3], "tut": {2: "kể đều"}}
     assert cv.doc_tung_cau({**_tung([4, 4]), "cau": _tung([5, 4])["cau"][::-1]}, 2) == {"diem": [5, 4], "tut": {}}, "đảo thứ tự vẫn đọc được"
     for hong in (None, [], {}, {"cau": []}, _tung([4, 4]), _tung([4, 4, 4, 4]), _tung([4, 6, 4]), _tung([4, "4", 4]), _tung([4, True, 4]), _tung([4, 4, 4], 9),
-                 {**_tung([4, 4, 4]), "tut": "không"}, {"cau": [{"so": 1, "cuon": 4}, {"so": 1, "cuon": 4}, {"so": 3, "cuon": 4}], "tut": []}, {"cau": [5], "tut": []}):
+                 {**_tung([4, 4, 4]), "tut": "không"}, _tung([4, 4, 4], [2, 3]), _tung([4, 4, 4], True), {**_tung([4, 4, 4]), "tut": [2]}, {**_tung([4, 4, 4]), "tut": ["câu 2 kể đều"]}, {"cau": [{"so": 1, "cuon": 4}, {"so": 1, "cuon": 4}, {"so": 3, "cuon": 4}], "tut": []}, {"cau": [5], "tut": []}):
         assert cv.doc_tung_cau(hong, 3) is None, hong
 
 

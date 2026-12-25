@@ -174,7 +174,9 @@ def doc_tung_cau(raw: Any, so_cau: int) -> dict[str, Any] | None:
         if type(so) is not int or type(cuon) is not int or not 1 <= cuon <= 5 or so in diem:
             return None
         diem[so] = cuon
-    tut = {x.get("so"): str(x.get("vi_sao") or "").strip() for x in raw["tut"] if isinstance(x, dict)}
+    if not all(isinstance(x, dict) and type(x.get("so")) is int for x in raw["tut"]):
+        return None  # có nêu mà đọc không ra câu nào: bỏ lượt, không được hiểu là «không tụt»
+    tut = {x["so"]: str(x.get("vi_sao") or "").strip() for x in raw["tut"]}
     if set(diem) != set(range(1, so_cau + 1)) or not set(tut) <= set(diem):
         return None
     return {"diem": [diem[i] for i in range(1, so_cau + 1)], "tut": tut}
