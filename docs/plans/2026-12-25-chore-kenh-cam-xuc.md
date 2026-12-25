@@ -6,6 +6,7 @@ Nhánh: chore/kenh-cam-xuc (tách từ main) · PR: #49 · Tạo: 2026-12-25 · 
 - 2026-12-25: đã viết thiết kế kênh, chạy thử bộ chấm mới trên 11 bài. · Bước tiếp: GĐ1, đồng thời viết 3 bản lời của GĐ2.
 - 2026-12-25: người dùng duyệt; bộ chấm mới xong; 3 bản lời tập đầu đều ĐẠT (nền 4,3–4,5 · hồn 4,5–4,8 · hài 4–5), «ý riêng» lên 4 nhờ con vịt giấu trong đám đông để thử chính người xem. · Bước tiếp: người dùng chọn bản lời + góp 1 câu chuyện → đọc giọng, làm hình.
 - 2026-12-25: bộ chấm mới đã gộp vào main (#49). · Bước tiếp: chờ người dùng chọn 1 trong 3 bản lời ở `workspace_data/outputs/tap_ao_trai/` và góp 1 câu chuyện ngượng có thật; rồi mới đọc giọng, làm hình (nhánh feat/tap-ao-trai).
+- 2026-12-25: người dùng muốn xem cả 3 bản bằng video. Đã đọc giọng 1 lần (590đ, 3 bản dùng chung đoạn thí nghiệm, dự án `20261225-183941-c59ba5`) và xuất 3 video dọc ở `workspace_data/outputs/tap_ao_trai/video/`. AI chấm (nền · hồn): A 4,6 · 4,5; B 4,6 · 4,5; C 4,4 · 4,0; đều ĐẠT, 63–68 giây. Xuất lại: `tieng.py` → `dong.py` → `xuat3.py`. · Bước tiếp: người dùng chọn 1 bản và cho sao → sửa chỗ AI chê (nghỉ sau câu chạm, tua lại chậm hơn, chữ nguồn to hơn), nghe lại chữ «chào» giây 41 bản B, làm bản ngang.
 
 ## Bối cảnh
 Người dùng: kênh phải mang cảm xúc, hài, giá trị tinh thần; được đổi bộ AI chấm và mọi thứ liên quan. Thay cho bản nháp «khán giả khó tính», chỉ giữ lại vòng chê của nó, bỏ so mù.
