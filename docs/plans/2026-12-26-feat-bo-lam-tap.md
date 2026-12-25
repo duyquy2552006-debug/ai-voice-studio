@@ -1,6 +1,6 @@
 # Bộ làm tập video: AI khác soát lời trước, máy soát hình sau, lỗi cũ không quay lại
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/soat-loi-tung-cau → refactor/bo-do-nghe-tap → feat/may-soat-tap (chỉ PR cuối truyền `--ke-hoach`) · PR: · Tạo: 2026-12-26 · Cập nhật: 2026-12-26
+Nhánh: feat/soat-loi-tung-cau → refactor/bo-do-nghe-tap → feat/may-soat-tap (chỉ PR cuối truyền `--ke-hoach`) · PR: #52· Tạo: 2026-12-26 · Cập nhật: 2026-12-26
 
 ## Nhật ký
 - 2026-12-26: đã thử máy soát hình trên bản B, C và soát lời từng câu trên A, B, C. · Bước tiếp: người dùng duyệt → GĐ1.
