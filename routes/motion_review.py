@@ -48,8 +48,12 @@ VIEW = (
     "Bạn là người chấm khó tính. Điểm nguyên 1–5: 1 = hỏng, 3 = xem được nhưng nhàm, 5 = ngang kênh lớn. "
     "Lỗi thì nêu thứ người xem thấy được, nặng trước, tối đa 5 lỗi. Cách sửa phải làm được chỉ bằng cách sửa kịch bản theo cuphap.txt; "
     "phần mềm KHÔNG có nhạc nền, hiệu ứng âm thanh, video quay thật, nên đừng gợi ý các thứ đó. Viết ngắn, tiếng Việt đơn giản. "
+    "Mục luat chỉ ghi điều thấy hoặc nghe được, không đoán; không có thì để danh sách rỗng, tối đa 5 mỗi loại. "
+    "khuyen = câu nói giọng chuyên gia khuyên người xem phải làm gì về sức khỏe, pháp luật, tiền bạc hoặc chính trị (kể chuyện, giải thích thì không tính), chép đúng câu đó. "
+    "dung_hinh = đoạn cả khung hình đứng im hoàn toàn từ 5 giây trở lên. "
     'Chỉ trả về JSON: {"hinh": {"minh_hoa": n, "bo_cuc": n, "de_doc": n, "nhip": n, "khop_tieng": n}, '
-    '"loi": [{"giay": số giây, "muc": "nặng" hoặc "nhẹ", "gi": "lỗi gì", "sua": "sửa thế nào"}]}'
+    '"loi": [{"giay": số giây, "muc": "nặng" hoặc "nhẹ", "gi": "lỗi gì", "sua": "sửa thế nào"}], '
+    '"luat": {"khuyen": [{"giay": số giây, "cau": "câu nghe được"}], "dung_hinh": [{"tu": số giây, "den": số giây}]}}'
 )
 
 

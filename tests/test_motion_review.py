@@ -101,12 +101,23 @@ def test_doc_json() -> None:
     assert xem["scores"] == {"minh_hoa": 2} and len(xem["issues"]) == 5
     assert xem["issues"][0]["sec"] is None and len(xem["issues"][0]["what"]) <= review_text.MAX_TEXT + 1 and xem["issues"][0]["fix"] == ""
     assert xem["issues"][1] == {"sec": 1, "heavy": True, "what": "g", "fix": "s"}
-    for rong in ({}, {"hinh": [], "loi": {}}, {"loi": [{}]}):
+    for rong in ({}, {"hinh": [], "loi": {}}, {"loi": [{}]}, {"luat": {"khuyen": []}}):
         try:
             review_text.clean_view(rong, 40)
         except ValueError:
             continue
         raise AssertionError(f"phải báo lỗi: {rong}")
+    luat = lambda v: review_text.clean_view({"hinh": {"nhip": 3}, "luat": v}, 40).get("luat")  # noqa: E731
+    assert "luat" not in xem, "AI không trả lời thì không có khóa"
+    for hong in (None, [], "không", 3, {}, {"khuyen": "không có"}, {"khuyen": None, "dung_hinh": {"tu": 1, "den": 9}}, {"khuyen": ["rác", 5, {"giay": 3}, {"cau": ["x"]}]},
+                 {"dung_hinh": [{"tu": 9, "den": 3}, {"tu": "1", "den": 9}, {"tu": 1}, {"tu": 1, "den": 900}, {"tu": True, "den": 9}]}):
+        assert luat(hong) is None, f"hỏng hết thì không được báo «không thấy»: {hong}"
+    assert luat({"khuyen": [], "dung_hinh": []}) == {"advice": [], "still": []}
+    assert luat({"khuyen": [], "dung_hinh": "không"}) == {"advice": []}
+    assert luat({"khuyen": [{"giay": 999, "cau": "x" * 900}, {"giay": 7, "cau": " Bạn phải   mua vàng "}, "rác"], "dung_hinh": [{"tu": 30, "den": 40.6}, {"tu": 5}]}) == {
+        "advice": [{"sec": None, "what": "x" * review_text.MAX_TEXT + "…"}, {"sec": 7, "what": "Bạn phải mua vàng"}], "still": [{"from": 30, "to": 40.6}]}
+    assert len(luat({"khuyen": [{"giay": 1, "cau": "a"}] * 99})["advice"]) == review_text.MAX_ISSUES
+    assert '"luat"' in motion_review.VIEW and "ý riêng" not in motion_review.VIEW and "chép bài" not in motion_review.VIEW and "khuyen" not in motion_review.HEAR
     print("[OK] JSON cua AI: hong, cut, sai kieu, qua dai deu chiu duoc")
 
 
@@ -162,6 +173,11 @@ def test_duong_dan() -> None:
             assert not Path(thay["nghe"][-1]).parent.exists(), "phải dọn thư mục tạm"
             assert json.loads(video.with_suffix(".cham.json").read_text(encoding="utf-8")) == got
             assert {k: (exports / k).read_bytes() for k in truoc} == truoc, "video và phụ đề không được đổi"
+
+            assert "luat" not in got["view"]
+            got = _chay(td, pid, video.name, nghe=nghe, xem=ok({"hinh": {"nhip": 2}, "luat": {"khuyen": [{"giay": 1, "cau": "Bạn phải vay"}], "dung_hinh": []}}))
+            assert got["view"]["luat"] == {"advice": [{"sec": 1, "what": "Bạn phải vay"}], "still": []}, got
+            assert motion_review.last_export(pid)["review"] == got, "mở lại dự án vẫn thấy mục luật"
 
             got = _chay(td, pid, video.name, nghe=hong, xem=xem)
             assert got["voice"] is None and got["view"] and "hết hạn mức" in got["errors"]["voice"], got
@@ -279,6 +295,12 @@ const tim = (n, t) => (n.tag === t ? [n] : []).concat(...(n.kids || []).filter((
   kq.chu = o.textContent; kq.the = tim(o, "script").length; kq.mo = nut.disabled;
   tim(o, "button").forEach((b) => b.fire("click")); kq.nhay = nhay;
   kq.chuaLech = !bao.some((s) => s.includes("lệch"));
+  // Mục luật: bản chấm cũ không có thì không hiện; AI bỏ 1 câu thì chỉ hiện câu kia; chữ của AI không thành thẻ.
+  const luat = (l) => { const h = el0(); h.append(...ctx.MotionReview.show({ errors: {}, voice: { diffs: [] }, view: { scores: {}, issues: [], ...(l === undefined ? {} : { luat: l }) } }, (t) => nhay2.push(t))); return h; };
+  const nhay2 = [], el0 = () => node("div"), co = luat({ advice: [{ sec: 12, what: "<img src=x>Bạn phải vay" }, { sec: null, what: "b" }], still: [{ from: 20, to: 31.4 }] });
+  tim(co, "button").forEach((b) => b.fire("click"));
+  kq.luat = { cu: [undefined, null, {}, [], { advice: "x", still: 3 }].map((l) => luat(l).textContent.includes("Luật kiếm tiền")), co: co.textContent, img: tim(co, "img").length, nhay: nhay2,
+    sach: luat({ advice: [], still: [] }).textContent, mot: luat({ still: [] }).textContent, trong_cu: kq.chu.includes("Luật kiếm tiền") };
   dau = "b"; tim(o, "button")[0].fire("click"); kq.lech = bao[bao.length - 1];   // thu lại giọng sau khi chấm: bấm giây phải báo
   tra = () => ({ errors: { view: "quá 120 giây" }, voice: { diffs: [] }, view: null });
   await nut.fire("click"); kq.hong1 = o.textContent;
@@ -323,6 +345,11 @@ def test_trang() -> None:
     for chu in ("sau «hai mươi»: phải là «phẩy tám», nghe thành «vịu»", "không nghe thấy «tiêu trước»", "thừa «ờ»", "Minh họa 2/5 · Dễ đọc 4/5", "<script>x</script> → sửa"):
         assert chu in k["chu"], (chu, k["chu"])
     assert k["the"] == 0 and k["nhay"][:4] == [31, 33, 40, 9], k
+    luat = k["luat"]
+    assert luat["cu"] == [False] * 5 and luat["trong_cu"] is False and luat["img"] == 0 and luat["nhay"] == [12, 20], luat
+    assert "Nghe như chuyên gia khuyên: «<img src=x>Bạn phải vay»" in luat["co"] and "Hình đứng im 11 giây" in luat["co"] and "không nghe thấy" not in luat["co"], luat
+    assert "không nghe thấy câu nào khuyên" in luat["sach"] and "không thấy đoạn nào" in luat["sach"] and "có thể sót" in luat["sach"], luat
+    assert "không thấy đoạn nào" in luat["mot"] and "khuyên" not in luat["mot"], luat
     assert k["chuaLech"] and "có thể lệch" in k["lech"], k
     assert "số giây có thể lệch" in k["hong1"] and "Không thấy chỗ nào" in k["hong1"] and "quá 120 giây" in k["hong1"], k
     assert k["loi"] == "Lỗi: Đang chấm" and "video khác" in k["hai"] and k["cu"][0] == "" and "video trước" in k["cu"][1], k

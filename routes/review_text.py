@@ -172,4 +172,18 @@ def clean_view(data: dict[str, Any], seconds: float) -> dict[str, Any]:
         issues.append({"sec": sec if ok else None, "heavy": item.get("muc") == "nặng", "what": _cut(item.get("gi")), "fix": _cut(item.get("sua"))})
     if not scores and not issues:
         raise ValueError("không có điểm hay lỗi nào")
-    return {"scores": scores, "issues": issues[:MAX_ISSUES]}
+    luat = _clean_luat(data.get("luat"), seconds)
+    return {"scores": scores, "issues": issues[:MAX_ISSUES], **({"luat": luat} if luat else {})}
+
+
+def _clean_luat(raw: Any, seconds: float) -> dict[str, Any]:
+    """2 câu về luật kiếm tiền: {advice: [{sec, what}], still: [{from, to}]}. Danh sách rỗng = AI không thấy.
+    Câu nào AI không trả lời hoặc trả lời hỏng hết thì không có khóa đó, để trang không báo nhầm là «không thấy»."""
+    raw = raw if isinstance(raw, dict) else {}
+    in_video = lambda v: type(v) in (int, float) and 0 <= v <= seconds + 1  # noqa: E731  AI hay làm tròn giây cuối lên
+    items = {k: [x for x in raw[k] if isinstance(x, dict)] for k in ("khuyen", "dung_hinh") if isinstance(raw.get(k), list)}
+    good = {
+        "advice": [{"sec": x["giay"] if in_video(x.get("giay")) else None, "what": _cut(x.get("cau"))} for x in items.get("khuyen", []) if _cut(x.get("cau"))],
+        "still": [{"from": x["tu"], "to": x["den"]} for x in items.get("dung_hinh", []) if in_video(x.get("tu")) and in_video(x.get("den")) and x["tu"] < x["den"]],
+    }
+    return {k: good[k][:MAX_ISSUES] for k, src in (("advice", "khuyen"), ("still", "dung_hinh")) if src in items and (good[k] or not raw[src])}

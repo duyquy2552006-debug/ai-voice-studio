@@ -27,6 +27,9 @@ cfg.files.forEach((f) => vm.runInContext(fs.readFileSync(f, "utf8"), ctx));
 const { MotionCore: M, MotionAi: A } = window;
 const r = {}, p = A.buildPrompt("  Ý thô của tôi  "), loai = (s) => M.parseScript(s).scenes.map((x) => x.type);
 r.du_luat = [M.SCENE_TYPES.length, M.SCENE_TYPES.every((t) => p.includes(t.rule)), p.endsWith("NỘI DUNG:\nÝ thô của tôi"), p.includes(M.SAMPLE_SCRIPT)];
+// Luật kiếm tiền nằm trong phần yêu cầu (trước ví dụ), không hỏi AI «có ý riêng không» vì nó không biết được.
+const yeu_cau = p.slice(p.indexOf("YÊU CẦU:"), p.indexOf("VÍ DỤ:"));
+r.luat = ["Sức khỏe, pháp luật, tiền bạc, chính trị", "Không khuyên như chuyên gia", "Không tự nghĩ ra nguồn", "Giữ trải nghiệm", "không chép nguyên câu"].map((s) => yeu_cau.includes(s));
 // Ví dụ trong prompt, đi hết một vòng dọn câu trả lời, phải ra đúng kịch bản mẫu.
 r.vong_mau = A.cleanAnswer("Chào bạn, đây là kịch bản:\n\n````text\n" + M.SAMPLE_SCRIPT + "\n````\n\nBạn muốn sửa gì không?") === M.SAMPLE_SCRIPT;
 const kb = "# Tên\nlời\n```python\n# in ra\nprint(1)\n```\ngiải thích\n**Hết**";
@@ -60,6 +63,7 @@ const bam = (id) => $(id).h.click(), ghi = () => $("moAiNote").textContent;
 
 MONG_DOI: dict[str, Any] = {
     "du_luat": [14, True, True, True],
+    "luat": [True] * 5,
     "vong_mau": True,
     "boc_3_dau": [[True, "title,code,kinetic"], [True, "title,code,kinetic"]],
     "khong_boc": True,
