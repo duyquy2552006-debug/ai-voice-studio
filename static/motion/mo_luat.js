@@ -37,7 +37,7 @@
       chu: "Không trả tiền cho video chủ yếu là hình có chữ đè lên, hoặc trình chiếu ảnh tĩnh. Hãy để hình, biểu đồ và lời giảng là chính, chữ là phụ." },
     { noi: "Facebook", khi: "luon", link: FB_GOC, chu: "Phải là nội dung gốc, không đăng hàng loạt nội dung lặp lại." },
     { noi: "TikTok", khi: "may", phai: true, link: TT_NHAN_AI,
-      chu: "Nên bật nhãn AI khi đăng, vì giọng máy đọc nghe như thật. TikTok nói nhãn không làm giảm lượt phát." },
+      chu: "Phải bật nhãn AI khi đăng, vì giọng máy đọc nghe như thật. TikTok nói nhãn không làm giảm lượt phát." },
     { noi: "TikTok", khi: "doc_ngan", link: TT_QUY,
       chu: "Video dọc này chưa dài hơn 1 phút nên không vào được quỹ thưởng. Quỹ này hiện cũng chưa mở cho Việt Nam." },
     { noi: "TikTok", khi: "luon", link: TT_QUY, chu: "Video kiểu trình chiếu bị coi là chất lượng thấp: hình cần chuyển động theo lời." },
@@ -45,7 +45,7 @@
       chu: "Đăng để kiếm tiền thì phải ghi rõ giọng do AI tạo. Ghi ở mô tả là được: bấm «Chép mô tả» bên dưới." },
     { noi: "Giọng không rõ nguồn", khi: "khong_ro", phai: true, link: VN_NHAN_AI,
       chu: "Có đoạn không rõ là giọng thật hay giọng AI (nạp từ file, hoặc thu bằng bản app cũ). Nếu là giọng AI thì bật nhãn ở Facebook, TikTok và ghi vào mô tả. Bạn tự thu thì không cần." },
-    { noi: "Giọng tự thu", khi: "chi_mic", link: VN_NHAN_AI, chu: "Không cần nhãn AI cho phần giọng." },
+    { noi: "Giọng tự thu", khi: "chi_mic", link: VN_NHAN_AI, chu: "Không cần nhãn AI cho phần giọng. Video không dùng AI thì đừng bật nhãn AI trên TikTok: gắn sai cũng là vi phạm." },
     { noi: "Ảnh", khi: "anh", link: YT_KHAI_AI, chu: "Có phải ảnh của bạn hoặc ảnh được phép dùng không? Nhớ ghi nguồn. Ảnh AI trông như thật thì phải khai báo khi đăng." }
   ];
 

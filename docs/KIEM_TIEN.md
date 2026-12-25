@@ -15,7 +15,7 @@ Tra ngày 25/12/2026. Luật hay đổi: kế hoạch dựa vào dòng nào ở 
 |---|---|
 | YouTube | không phải khai, vì là giọng của chính bạn |
 | Facebook | **phải khai** |
-| TikTok | **nên bật** (tiếng AI nghe như thật phải có nhãn) |
+| TikTok | **phải bật** (tiếng AI nghe như thật bắt buộc có nhãn) |
 | Việt Nam | **phải gắn** khi đăng để kiếm tiền; ghi ở mô tả là được |
 
 Giọng tự thu bằng micro thì không cần nhãn cho phần giọng.
@@ -27,16 +27,19 @@ Giọng tự thu bằng micro thì không cần nhãn cho phần giọng.
 ## YouTube
 - Không kiếm tiền: trình chiếu ảnh, cốt truyện theo khuôn, chữ cuộn ít lời kể; nội dung AI theo khuôn chung chung như làm hàng loạt; chỉ đọc lại chữ của người khác. Được: đoạn mở/kết giống nhau, phần chính khác nhau. [Nguồn](https://support.google.com/youtube/answer/1311392?hl=en)
 - **Cấm kiếm tiền cả kênh: nhân vật AI đưa thông tin chủ đề nhạy cảm**, kể cả đóng vai chuyên gia khuyên về sức khỏe, pháp luật, tài chính, chính trị (cùng trang trên). Đụng thẳng ý «người 3D dẫn chuyện tiền bạc».
-- Nhân bản giọng **của chính mình** để lồng tiếng: không phải khai báo AI. Cảnh giả trông như thật: phải khai báo. Khai báo không làm giảm quyền kiếm tiền. [Nguồn](https://support.google.com/youtube/answer/14328491?hl=en)
+- Nhân bản giọng **của chính mình** để lồng tiếng: không phải khai báo AI. Cảnh giả trông như thật: phải khai báo. **Nhạc do AI tạo phải khai báo.** Khai báo không làm giảm quyền kiếm tiền; cố tình không khai nhiều lần có thể bị gỡ video hoặc mất quyền kiếm tiền. [Nguồn](https://support.google.com/youtube/answer/14328491?hl=en)
 - Mốc xin kiếm tiền: 1.000 người đăng ký, kèm 4.000 giờ xem/365 ngày hoặc 10 triệu lượt xem Shorts/90 ngày. **Từ 1/2/2027 người xin mới cần 8.000 giờ hoặc 20 triệu lượt**; ai đã vào trước thì không bị ảnh hưởng. [Nguồn](https://support.google.com/youtube/answer/12843009?hl=en)
 - Mốc nhỏ (người xem ủng hộ, bán hàng) không đổi: 500 người đăng ký, kèm 3.000 giờ/năm hoặc 3 triệu lượt Shorts/90 ngày (cùng trang trên). Giờ xem Shorts không tính vào giờ xem video dài.
 - **Từ 1/2/2027 muốn có tiền quảng cáo Shorts mỗi tháng phải giữ 10 triệu lượt xem Shorts/90 ngày**; dưới mốc vẫn kiếm được từ video dài (cùng trang trên). → Video dài là nguồn chắc hơn.
 - Từ 1/2/2027 kênh được coi là còn hoạt động khi có 2 video dài hoặc 5 Shorts mỗi 90 ngày (hoặc đủ 1.000 giờ / 1 triệu lượt Shorts).
 
+- Người đã được bật kiếm tiền phải bấm nhận điều khoản mới trong YouTube Studio trước 31/1/2027, không thì ngừng có tiền từ 1/2/2027 cho tới khi nhận.
+- Người xét duyệt đọc cả mô tả video, mô tả kênh để biết bạn làm nội dung thế nào → nên ghi rõ tự viết kịch bản, tự làm hình (cùng trang luật kiếm tiền ở trên).
+
 ## TikTok
 - Quỹ thưởng (Creator Rewards): video gốc **trên 1 phút**, từ 1080p, 10.000 người theo dõi và 100.000 lượt xem/30 ngày. **Việt Nam chưa có trong 8 nước được tham gia**; lượt xem cũng chỉ tính từ 8 nước đó. [Nguồn](https://www.tiktok.com/creator-academy/article/creator-rewards-program/?lang=en)
 - Bị loại vì chất lượng thấp: ảnh xấu, **video dạng trình chiếu**, chia đôi màn hình (cùng trang trên).
-- Nội dung AI trông/nghe **như thật** (hình, tiếng) phải gắn nhãn. Trang không nói riêng về giọng nhân bản của chính mình → giọng máy đọc thì nên bật nhãn; TikTok nói nhãn không làm giảm lượt phát. [Nguồn](https://www.tiktok.com/support/faq_detail?id=7636670084747893268)
+- Nội dung AI trông/nghe **như thật** (hình, tiếng) phải gắn nhãn. Trang không nói riêng về giọng nhân bản của chính mình, nhưng tiếng nghe như thật là thuộc diện bắt buộc → giọng máy đọc thì phải bật nhãn; TikTok nói nhãn không làm giảm lượt phát. **Video không dùng AI mà bật nhãn này cũng là vi phạm**, có thể bị gỡ. [Nguồn](https://www.tiktok.com/support/faq_detail?id=7636670084747893268)
 
 ## Facebook
 - **Định dạng không kiếm được tiền:** 1 ảnh tĩnh gần như không chuyển động; trình chiếu ảnh tĩnh; **«text montage»: chủ yếu là hình tĩnh hoặc động có chữ đè lên**; video lặp lại 1 đoạn; thăm dò bằng ảnh tĩnh; tự chèn quảng cáo vào video. [Nguồn](https://www.facebook.com/business/help/1348682518563619?locale=en_US)
