@@ -40,7 +40,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | [2026-12-24-feat-doc-bang-giong-cua-toi](2026-12-24-feat-doc-bang-giong-cua-toi.md) | Claude | Xong | PR #37 |
 | [2026-12-24-refactor-mot-giong-doc](2026-12-24-refactor-mot-giong-doc.md) | Claude | Xong | PR #40 |
 | [2026-12-25-feat-ai-cham-video](2026-12-25-feat-ai-cham-video.md) | Claude | Xong | PR #41 |
-| [2026-12-25-feat-an-toan-kiem-tien](2026-12-25-feat-an-toan-kiem-tien.md) | Claude | Đang làm | GĐ1: PR #44 |
+| [2026-12-25-feat-an-toan-kiem-tien](2026-12-25-feat-an-toan-kiem-tien.md) | Claude | Đang làm | PR #45 |
 | [2026-12-25-feat-ba-kieu-hinh](2026-12-25-feat-ba-kieu-hinh.md) | Claude | Nháp (đã duyệt, chờ việc trên) | |
 | [2026-12-24-chore-bot-gemini-soat-code](2026-12-24-chore-bot-gemini-soat-code.md) | Claude | Xong | PR #35 |
 
