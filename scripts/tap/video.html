@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="vi"><meta charset="utf-8"><title>Tập video</title>
+<style>@font-face{font-family:BVN;font-weight:600;src:url(../../static/fonts/BeVietnamPro-SemiBold.ttf)}@font-face{font-family:BVN;font-weight:800;src:url(../../static/fonts/BeVietnamPro-ExtraBold.ttf)}body{margin:0;background:#222}canvas{max-height:98vh}</style>
+<!-- Trang vẽ, do chung.mo_trang() mở: nạp canh.js của tập (khai báo CANH = {khóa câu: (t, u) => vẽ}) rồi gọi datMoc. -->
+<canvas id="cv"></canvas><script src="ve.js"></script><script>
+"use strict";
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d"), tam = new OffscreenCanvas(1080, 1920), tg = tam.getContext("2d");
+const W = 1080, H = 1920;
+let CUE = [];   // phụ đề: mỗi cụm ngắn {tu, den, chu, k}
+function datMoc(du) {
+  DU = du; BANG = {}; CUE = [];
+  DU.cau.forEach((c) => { BANG[c.k] = c; if (!CANH[c.k]) throw new Error("canh.js chưa vẽ câu " + c.k); });
+  DU.cau.forEach((c) => {
+    let d = [];
+    const xong = () => { if (d.length) CUE.push({ tu: d[0][1], chu: d, k: c.k }); d = []; };
+    c.chu.forEach((x, i) => { d.push(x); const het = /[.?!,:]$/.test(x[0]); if (het && d.length >= 3 || /[.?!]$/.test(x[0]) || (d.length >= 6 && c.chu.length - i - 1 > 2)) xong(); });
+    xong();
+  });
+  CUE.forEach((q, i) => { q.den = Math.min(i + 1 < CUE.length ? CUE[i + 1].tu : DU.dai, (CUE[i + 1] && CUE[i + 1].k === q.k ? CUE[i + 1].tu : BANG[q.k].den + .25)); });
+  return { ket: DU.dai };
+}
+function size() { cv.width = W; cv.height = H; }
+function phuDe(t) {
+  const q = CUE.find((c) => t >= c.tu - .04 && t < c.den), dong = [[]], cach = 17;
+  if (!q) return;
+  ctx.font = "800 62px BVN";
+  let w = 0;
+  for (const x of q.chu) { const l = ctx.measureText(x[0]).width; if (w + l > 900 && dong[dong.length - 1].length) { dong.push([]); w = 0; } dong[dong.length - 1].push([x[0], x[1], l]); w += l + cach; }
+  dong.forEach((d, n) => {
+    const tong = d.reduce((a, x) => a + x[2] + cach, -cach), y = 1545 + n * 84;
+    let x = 540 - tong / 2, v = x;
+    ctx.textAlign = "left"; ctx.lineJoin = "round"; ctx.lineWidth = 30; ctx.strokeStyle = "#a79fd6";
+    for (const [s, , l] of d) { ctx.strokeText(s, v, y); v += l + cach; }
+    for (const [s, tu, l] of d) { ctx.lineWidth = 20; ctx.strokeStyle = "#2b2440"; ctx.strokeText(s, x, y); ctx.fillStyle = t >= tu - .03 ? "#ffd75e" : "#fff"; ctx.fillText(s, x, y); x += l + cach; }
+  });
+}
+/* Tô kín trước khi vẽ: chỗ cảnh để hở mà trong suốt thì khung trước hằn lại lúc xuất. */
+function mot(c, i, t) { g = c; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); const k = DU.cau[i].k; CANH[k](t, t - DU.cau[i].tu); }
+function render(t) {   // vẽ khung ở giây t; 0,16 giây đầu mỗi câu mờ dần từ cảnh trước
+  const d = DU.cau;
+  let i = 0;
+  while (i + 1 < d.length && t >= d[i + 1].tu - .08) i++;
+  mot(ctx, i, t);
+  const p = (t - d[i].tu + .08) / .16;
+  if (i > 0 && p < 1) { mot(tg, i - 1, t); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - clamp(p); ctx.drawImage(tam, 0, 0); ctx.globalAlpha = 1; }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  phuDe(t);
+}
+Promise.all([document.fonts.load("600 40px BVN", "ạ"), document.fonts.load("800 40px BVN", "ạ")]).then((f) => { size(); window.READY = f.every((x) => x.length > 0); });
+</script></html>

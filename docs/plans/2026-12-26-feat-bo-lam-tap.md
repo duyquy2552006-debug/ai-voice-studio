@@ -5,6 +5,7 @@ Nhánh: feat/soat-loi-tung-cau → refactor/bo-do-nghe-tap → feat/may-soat-tap
 ## Nhật ký
 - 2026-12-26: đã thử máy soát hình trên bản B, C và soát lời từng câu trên A, B, C. · Bước tiếp: người dùng duyệt → GĐ1.
 - 2026-12-26: người dùng duyệt cả kế hoạch và lời C mới. Xong code GĐ1. Câu lệnh soát phải giữ giọng khó tính: bản viết lại nhẹ hơn để lọt câu dở của bản A 3/6 lần, bản cuối bắt 6/6 và không chặn lời C mới lần nào (6 lần). · Bước tiếp: gộp PR 1 → GĐ2 dời đồ nghề.
+- 2026-12-26: PR 1 đã gộp (#50). GĐ2 xong: bản C cũ làm lại bằng `scripts/tap/` giống hệt (25/25 khung, tiếng từng byte, 2006 khung). `tap.json` khai báo giọng, quãng nghỉ, tiếng động nên tập sau không phải viết Python. · Bước tiếp: gộp PR 2 → GĐ3 máy soát.
 
 ## Bối cảnh
 Người dùng: «muốn cách sửa lâu dài cho lần sau, sửa vậy lần sau bị lại thì cũng sửa tiếp vậy à».
