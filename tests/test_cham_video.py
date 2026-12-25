@@ -7,6 +7,7 @@ import io
 import json
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -57,6 +58,9 @@ def test_gop_luat() -> None:
     tot, pham = _luot(5, 5, 5, 5, 5), _luot(5, 5, 5, 5, 5, luat=["khuyên như chuyên gia: «x»"])
     k = cv.gop([tot, tot, pham], cv.LOI)
     assert k["ket"] == "ĐẠT" and k["luat"], "1 lần nêu thì chỉ in ra để xem lại"
+    # lượt thiếu điểm mà nêu luật thì vẫn đếm
+    k = cv.gop([tot, pham, _luot(5, 5, luat=["khuyên như chuyên gia: «x»"])], cv.LOI)
+    assert k["ket"] == "CHƯA ĐẠT" and k["vi_sao"] == ["dính luật kiếm tiền"] and len(k["luat"]) == 2, k
     k = cv.gop([tot, pham, pham], cv.LOI)
     assert k["ket"] == "CHƯA ĐẠT" and k["vi_sao"] == ["dính luật kiếm tiền"], k
 
@@ -75,6 +79,12 @@ def test_doc_loi() -> None:
     for hong in (None, [], "x", {"diem": []}, {"diem": {"mo_dau": 4}}):
         got = cv.doc_loi(hong, bai)
         assert got["diem"] == {} and got["luat"] is None, hong
+    assert cv.doc_loi(_loi(khuyen=[{"cau": "Hãy mua vàng"}]), bai)["luat"] == ["khuyên như chuyên gia: «Hãy mua vàng»"]
+    assert cv.doc_loi(_loi(khuyen=[{"x": 1}, " "]), bai)["luat"] is None, "đọc không ra thì không phải là «không dính»"
+    # chữ dấu rời (NFD) và thẻ đọc không được làm mất điểm oan
+    roi = cv.bo_ten_doan(unicodedata.normalize("NFD", "Bạn chọn cửa số một <short pause> rồi đổi."))
+    assert roi == "Bạn chọn cửa số một rồi đổi.", ascii(roi)
+    assert len(cv.doc_loi(_loi(4, cau=unicodedata.normalize("NFD", roi)), roi)["diem"]) == 5
     assert cv.doc_loi(_loi(khuyen=["Hãy mua vàng", " ", 3]), bai)["luat"] == ["khuyên như chuyên gia: «Hãy mua vàng»"]
 
 
@@ -131,7 +141,9 @@ def test_chay_loi() -> None:
         # bài rỗng, chỉ có tên đoạn, file không có → dừng trước khi gọi AI
         rong = Path(tmp) / "rong.txt"
         rong.write_text("[1]\n\n[2]\n", encoding="utf-8")
-        for f in (rong, Path(tmp) / "khong-co.txt"):
+        la = Path(tmp) / "la.txt"
+        la.write_bytes("Người lạ".encode("utf-16"))
+        for f in (rong, la, Path(tmp) / "khong-co.txt"):
             try:
                 _chay("loi", [f], hong)
             except SystemExit as e:
@@ -164,6 +176,21 @@ def test_chay_video() -> None:
         assert ma == 2 and "chưa so được lời" in out and "không có phụ đề" in out, out
         ma, out = _chay("video", [v], ask, shrink=loi("video quá nặng"), _hear=lambda *_: nghe, **dai)
         assert ma == 2 and "video quá nặng" in out, out
+
+        # 1 file hỏng không kéo file kia theo; file quá dài không được gửi đi
+        x = Path(tmp) / "hong.mp4"
+        x.write_bytes(b"do")
+
+        def do(f: Path) -> dict[str, float]:
+            if f == x:
+                raise RuntimeError("ffprobe không đọc được")
+            return {"duration_sec": 12}
+
+        ma, out = _chay("video", [x, v], ask, shrink=nho, _hear=lambda *_: nghe, probe_audio_info=do)
+        assert ma == 0 and "a.mp4: ĐẠT" in out and "hong.mp4: CHƯA CHẤM ĐƯỢC" in out and "ffprobe không đọc được" in out, out
+        cam = loi("không được gọi")
+        ma, out = _chay("video", [v], cam, shrink=cam, _hear=cam, probe_audio_info=lambda _f: {"duration_sec": 1500})
+        assert ma == 2 and "dài quá 15 phút" in out and "không được gọi" not in out, out
 
 
 def test_lenh_va_mau() -> None:

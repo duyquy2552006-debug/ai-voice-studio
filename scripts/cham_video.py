@@ -18,6 +18,7 @@ import statistics
 import sys
 import tempfile
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
@@ -27,6 +28,7 @@ sys.path.insert(0, str(ROOT))
 
 import agy_cli  # noqa: E402
 import dsp  # noqa: E402
+import vi_text  # noqa: E402
 from routes import motion_review, review_text  # noqa: E402
 
 PROMPTS = ROOT / "scripts" / "prompts"
@@ -42,12 +44,13 @@ Luot = dict[str, Any]  # {"diem": {mục: 1–5}, "luat": [câu/đoạn phạm l
 
 # ---------- phần tính (hàm thuần) ----------
 def bo_ten_doan(text: str) -> str:
-    """Bỏ dòng chỉ có «[tên đoạn]»: đó là ghi chú, không phải lời đọc."""
-    return "\n".join(ln.strip() for ln in text.splitlines() if ln.strip() and not re.fullmatch(r"\[[^\]]*\]", ln.strip()))
+    """Chỉ giữ lời đọc: bỏ dòng «[tên đoạn]» và thẻ <short pause>…; gộp dấu rời (chữ chép từ Mac, PDF) cho khớp chữ AI chép lại."""
+    text = vi_text.INLINE_TAG_PATTERN.sub(" ", unicodedata.normalize("NFC", text))
+    return "\n".join(" ".join(ln.split()) for ln in text.splitlines() if ln.strip() and not re.fullmatch(r"\[[^\]]*\]", ln.strip()))
 
 
 def _tieng(text: str) -> str:
-    return " " + " ".join(re.findall(r"\w+", text.lower())) + " "
+    return " " + " ".join(re.findall(r"\w+", unicodedata.normalize("NFC", text).lower())) + " "
 
 
 def doc_loi(raw: Any, bai: str) -> Luot:
@@ -61,7 +64,10 @@ def doc_loi(raw: Any, bai: str) -> Luot:
         if type(o.get("diem")) is int and 1 <= o["diem"] <= 5 and cau.strip() and cau in co:
             out["diem"][k] = o["diem"]
     if isinstance(khuyen := raw.get("khuyen"), list):
-        out["luat"] = [f"khuyên như chuyên gia: «{c}»" for c in khuyen if isinstance(c, str) and c.strip()]
+        cau = [c.get("cau") if isinstance(c, dict) else c for c in khuyen]
+        cau = [c for c in cau if isinstance(c, str) and c.strip()]
+        if cau or not khuyen:  # có mục mà đọc không ra thì không được hiểu là «không dính luật»
+            out["luat"] = [f"khuyên như chuyên gia: «{c}»" for c in cau]
     for x in raw.get("loi") if isinstance(raw.get("loi"), list) else []:
         if isinstance(x, dict) and all(isinstance(x.get(k), str) for k in ("cau", "gi", "sua")):
             out["loi"].append(f"«{x['cau']}»: {x['gi']} → {x['sua']}")
@@ -90,11 +96,12 @@ def gop(luot: list[Luot | None], muc: dict[str, str]) -> dict[str, Any]:
     out["diem"] = {k: statistics.median_low([x["diem"][k] for x in du]) for k in muc}  # 2 lượt thì lấy điểm thấp hơn
     out["tb"] = round(statistics.mean(out["diem"].values()), 2)
     out["loi"] = min(du, key=lambda x: sum(x["diem"].values()))["loi"]  # 3 lượt nêu gần giống nhau: chỉ giữ lượt khó tính nhất
-    out["luat"] = [c for x in du for c in x["luat"]]
     if out["tb"] < MUC_DAT:
         out["vi_sao"].append(f"trung bình {out['tb']:g} < {MUC_DAT:g}")
     out["vi_sao"] += [f"{muc[k]} {d} < {SAN}" for k, d in out["diem"].items() if d < SAN]
-    if sum(bool(x["luat"]) for x in du) >= CAN:
+    neu = [x["luat"] for x in luot if x and x["luat"]]  # đếm cả lượt thiếu điểm: phần luật của nó vẫn trả lời đủ
+    out["luat"] = [c for cac in neu for c in cac]
+    if len(neu) >= CAN:
         out["vi_sao"].append("dính luật kiếm tiền")
     out["ket"] = "CHƯA ĐẠT" if out["vi_sao"] else "ĐẠT"
     return out
@@ -130,18 +137,18 @@ def cham(files: list[Path], kieu: str, agy: str) -> list[dict[str, Any]]:
                 def mot(i: int, n: int) -> Luot:
                     return doc_loi(motion_review._ask(agy, lenh, cho[i][n]), bai[i])
             else:
-                giay = [float(dsp.probe_audio_info(f)["duration_sec"]) for f in files]
-                list(pool.map(lambda i: _thu(lambda: _thu_nho(files[i], cho[i], giay[i]), hong[i]), range(len(files))))
+                giay = list(pool.map(lambda i: _thu(lambda: _thu_nho(files[i], cho[i]), hong[i]), range(len(files))))
 
                 def mot(i: int, n: int) -> Luot:
-                    if not (cho[i][n] / "video.mp4").is_file():
-                        raise RuntimeError("không tạo được bản video nhỏ để gửi")
+                    if giay[i] is None:
+                        raise RuntimeError("không gửi được video này")
                     return doc_hinh(motion_review._ask(agy, lenh, cho[i][n], giay[i]), giay[i])
             viec = [[pool.submit(_thu, lambda i=i, n=n: mot(i, n), hong[i]) for n in range(LAN)] for i in range(len(files))]
-            tai = [pool.submit(_thu, lambda i=i: motion_review._hear(agy, files[i], nghe[i], giay[i]), hong[i]) for i in range(len(nghe))]
+            tai = [pool.submit(_thu, lambda i=i: motion_review._hear(agy, files[i], nghe[i], giay[i]), hong[i]) if giay[i] is not None else None
+                   for i in range(len(nghe))]
             ket = [gop([v.result() for v in hang], LOI if kieu == "loi" else HINH) for hang in viec]
             for k, t in zip(ket, tai):
-                _them_doc_sai(k, t.result())
+                _them_doc_sai(k, t.result() if t else None)
         for k, h in zip(ket, hong):
             k["hong"] = sorted(set(h))
         return ket
@@ -149,11 +156,15 @@ def cham(files: list[Path], kieu: str, agy: str) -> list[dict[str, Any]]:
         shutil.rmtree(root, ignore_errors=True)
 
 
-def _thu_nho(video: Path, cho: list[Path], giay: float) -> None:
-    """1 bản 720p nhẹ, chép cho từng lượt (AI chỉ xem 1 khung/giây)."""
+def _thu_nho(video: Path, cho: list[Path]) -> float:
+    """1 bản 720p nhẹ, chép cho từng lượt → số giây. File hỏng hoặc quá dài → lỗi, không gửi gì."""
+    giay = float(dsp.probe_audio_info(video)["duration_sec"])
+    if giay > motion_review.MAX_SECONDS:
+        raise RuntimeError(f"video dài quá {motion_review.MAX_SECONDS // 60} phút, AI chấm chưa làm được")
     motion_review.shrink(video, cho[0] / "video.mp4", giay)
     for d in cho[1:]:
         shutil.copyfile(cho[0] / "video.mp4", d / "video.mp4")
+    return giay
 
 
 def _them_doc_sai(k: dict[str, Any], nghe: dict[str, Any] | None) -> None:
@@ -185,8 +196,11 @@ def main(argv: list[str] | None = None) -> int:
     for f in a.files:
         if not f.is_file():
             ap.error(f"không thấy file: {f}")
-        if a.kieu == "loi" and not 1 <= len(bo_ten_doan(f.read_text(encoding="utf-8-sig"))) <= MAX_LOI:
-            ap.error(f"lời rỗng hoặc dài quá {MAX_LOI} ký tự: {f}")
+        try:
+            if a.kieu == "loi" and not 1 <= len(bo_ten_doan(f.read_text(encoding="utf-8-sig"))) <= MAX_LOI:
+                ap.error(f"lời rỗng hoặc dài quá {MAX_LOI} ký tự: {f}")
+        except UnicodeDecodeError:
+            ap.error(f"file lời không phải kiểu chữ UTF-8, hãy lưu lại: {f}")
     agy = agy_cli.find_agy()
     if not agy:
         print("Không thấy agy: mở Antigravity và đăng nhập gói Google AI Pro.", file=sys.stderr)
