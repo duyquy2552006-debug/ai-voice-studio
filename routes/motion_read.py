@@ -27,7 +27,7 @@ import vi_text
 from routes import motion_store
 from routes.abbr_store import _load_abbreviations
 from routes.common import _CHAT_CONFIG_LOCK, _load_chat_config, _retry_locked, _save_chat_config
-from routes.motion_voice import KEEP_UNUSED, TAKE_RATE, _prune, _takes_dir
+from routes.motion_voice import KEEP_UNUSED, TAKE_RATE, _prune, _takes_dir, mark_source
 
 
 router = APIRouter()
@@ -186,6 +186,7 @@ async def _speak(project_id: str, text: str, api_key: str, voice_id: str) -> dic
         raise HTTPException(
             status_code=500, detail="Đã đọc xong nhưng FFmpeg không xử lý được file tiếng. Kiểm tra FFmpeg và ổ đĩa." + keep
         ) from None
+    mark_source(dest, "may")
     # Tiếng mua dở của lần khác (đã sửa lời nên không khớp nữa): chỉ giữ vài file mới nhất.
     old = sorted((p for p in folder.glob("mua-*.wav") if p != raw), key=lambda p: p.stat().st_mtime, reverse=True)
     for path in [raw, *old[KEEP_UNUSED:]]:

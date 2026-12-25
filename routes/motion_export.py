@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 import dsp
 from routes import motion_store
 from routes.common import _atomic_write_json
-from routes.motion_voice import TAKE_RATE, TAKE_RE, _takes_dir
+from routes.motion_voice import TAKE_RATE, TAKE_RE, _takes_dir, voice_seconds
 
 
 router = APIRouter()
@@ -69,6 +69,8 @@ class FinishRequest(BaseModel):
     srt: str = Field(default="", max_length=2_000_000)  # phụ đề do trang dựng, cất cạnh video cùng tên
     script: str = Field(default="", max_length=motion_store.MAX_SCRIPT)  # kịch bản đã tạo ra video: «AI chấm» cần đúng bản này
     mark: str = Field(default="", max_length=2_000_000)  # dấu của lời + giọng lúc xuất: trang so để biết dự án đã sửa chưa
+    theme: str = Field(default="", max_length=32, pattern=r"^[A-Za-z0-9_-]*$")  # kiểu hình và khung lúc xuất, cho bảng «Trước khi đăng»
+    aspect: str = Field(default="", max_length=8, pattern=r"^[0-9:]*$")
 
 
 def _exports_dir(project_id: str) -> Path:
@@ -216,6 +218,7 @@ def export_finish(project_id: str, req: FinishRequest) -> dict[str, Any]:
     track, loud, out = tmp.with_suffix(".goc.wav"), tmp.with_suffix(".wav"), tmp.with_suffix(".mp4")
     try:
         _voice_track(project_id, req.parts, seconds, track)
+        giong = voice_seconds(project_id, [(p.take, min(p.out - p.in_, seconds - p.at)) for p in req.parts])
         if req.parts:  # chuẩn âm lượng 1 lần cho cả bài; bài câm thì không có gì để chuẩn
             dsp._apply_two_pass_loudnorm(track, loud, TARGET_LUFS, TAKE_RATE)
         video, encode = _video_args(cur)
@@ -235,9 +238,10 @@ def export_finish(project_id: str, req: FinishRequest) -> dict[str, Any]:
             tmp.with_suffix(".srt").replace(final.with_suffix(".srt"))
         if req.script:
             try:
-                _atomic_write_json(final.with_suffix(".goc.json"), {"script": req.script, "mark": req.mark})
+                _atomic_write_json(final.with_suffix(".goc.json"), {"script": req.script, "mark": req.mark, "theme": req.theme,
+                                                                    "aspect": req.aspect, "giay": seconds, "giong": giong})
             except OSError:
-                pass  # chỉ để «AI chấm» biết bản gốc: thiếu nó thì video vẫn dùng được
+                pass  # chỉ để «AI chấm» và bảng «Trước khi đăng» biết bản gốc: thiếu nó thì video vẫn dùng được
     except (RuntimeError, OSError) as exc:
         raise HTTPException(status_code=500, detail=f"Không ghép được video: {str(exc)[-300:]}") from exc
     finally:

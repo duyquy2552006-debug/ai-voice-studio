@@ -11,6 +11,20 @@
     return Core.SCENE_TYPES.map((t) => "- " + t.label + ": " + t.rule).join("\n");
   }
 
+  // 2 điều dễ mất kiếm tiền mà AI nhìn/nghe được. Bản chấm cũ chưa có mục này, hoặc AI bỏ câu nào thì không hiện câu đó.
+  function rulesPart(luat, row) {
+    const out = [], { advice, still } = luat || {};
+    if (Array.isArray(advice)) {
+      for (const a of advice) out.push(row(a.sec, el("strong", "", "Nghe như chuyên gia khuyên: "), "«" + a.what + "» → kể trải nghiệm của bạn hoặc giải thích có nguồn."));
+      if (!advice.length) out.push(el("p", "mo-say", "AI không nghe thấy câu nào khuyên như chuyên gia."));
+    }
+    if (Array.isArray(still)) {
+      for (const s of still) out.push(row(s.from, el("strong", "", "Hình đứng im "), Math.round(s.to - s.from) + " giây → thêm hình hoặc chia cảnh."));
+      if (!still.length) out.push(el("p", "mo-say", "AI không thấy đoạn nào hình đứng im lâu."));
+    }
+    return out.length ? [el("h4", "", "Luật kiếm tiền"), ...out, el("p", "mo-say", "AI có thể sót, bạn vẫn nên tự xem lại trước khi đăng.")] : [];
+  }
+
   // got: câu trả lời của máy chủ · jump(giây) → danh sách phần tử để hiện
   function show(got, jump) {
     const row = (sec, ...parts) => {
@@ -41,7 +55,7 @@
     const marks = Object.keys(SCORES).filter((k) => got.view.scores[k]).map((k) => SCORES[k] + " " + got.view.scores[k] + "/5");
     if (marks.length) out.push(el("p", "", marks.join(" · ")), el("p", "mo-say", "AI chấm khó và có thể lệch 1 điểm mỗi lần, chỉ để tham khảo."));
     for (const i of got.view.issues) out.push(row(i.sec, el("strong", "", (i.heavy ? "Nặng: " : "Nhẹ: ")), i.what + (i.fix ? " → " + i.fix : "")));
-    return out;
+    return out.concat(rulesPart(got.view.luat, row));
   }
 
   // hooks: seek(giây) · mark() dấu của lời + giọng đang mở · script() · isOpen(id dự án) · done(video) hiện khung «đã xuất» · setStatus(chữ)

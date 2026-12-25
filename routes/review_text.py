@@ -15,6 +15,7 @@ import vi_text
 
 
 MAX_DIFFS, MAX_ISSUES, MAX_TEXT = 30, 5, 400
+STILL_MIN = 5  # giây: ngắn hơn thì không tính là đứng hình (khớp câu dặn trong motion_review.py)
 SCORES = ("minh_hoa", "bo_cuc", "de_doc", "nhip", "khop_tieng")
 # Cùng một tiếng, hai cách nói/viết đều đúng.
 # Không gộp «lăm» với «năm»: «hai mươi năm» (20 năm) khác «hai mươi lăm» (25).
@@ -172,4 +173,24 @@ def clean_view(data: dict[str, Any], seconds: float) -> dict[str, Any]:
         issues.append({"sec": sec if ok else None, "heavy": item.get("muc") == "nặng", "what": _cut(item.get("gi")), "fix": _cut(item.get("sua"))})
     if not scores and not issues:
         raise ValueError("không có điểm hay lỗi nào")
-    return {"scores": scores, "issues": issues[:MAX_ISSUES]}
+    luat = _clean_luat(data.get("luat"), seconds)
+    return {"scores": scores, "issues": issues[:MAX_ISSUES], **({"luat": luat} if luat else {})}
+
+
+def _clean_luat(raw: Any, seconds: float) -> dict[str, Any]:
+    """2 câu về luật kiếm tiền: {advice: [{sec, what}], still: [{from, to}]}. Danh sách rỗng = AI không thấy.
+    Câu nào AI không trả lời hoặc trả lời hỏng hết thì không có khóa đó, để trang không báo nhầm là «không thấy»."""
+    raw = raw if isinstance(raw, dict) else {}
+    in_video = lambda v: type(v) in (int, float) and 0 <= v <= seconds + 1  # noqa: E731  AI hay làm tròn giây cuối lên
+    out: dict[str, Any] = {}
+    if isinstance(khuyen := raw.get("khuyen"), list):
+        good = [{"sec": x["giay"] if in_video(x.get("giay")) else None, "what": _cut(x.get("cau"))} for x in khuyen if isinstance(x, dict) and _cut(x.get("cau"))]
+        if good or not khuyen:
+            out["advice"] = good[:MAX_ISSUES]
+    if isinstance(dung := raw.get("dung_hinh"), list):
+        ro = [{"from": x["tu"], "to": x["den"]} for x in dung
+              if isinstance(x, dict) and in_video(x.get("tu")) and in_video(x.get("den")) and x["tu"] < x["den"]]
+        lau = [x for x in ro if x["to"] - x["from"] >= STILL_MIN]  # AI hay kể cả đoạn ngắn: lọc trước rồi mới cắt bớt
+        if lau or len(ro) == len(dung):  # còn mục đọc không ra thì không được nói «không thấy»
+            out["still"] = lau[:MAX_ISSUES]
+    return out

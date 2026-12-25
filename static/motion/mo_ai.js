@@ -22,6 +22,11 @@
       "- Chữ trên hình thật ngắn; lời đọc tự nhiên như đang nói chuyện, mỗi câu dưới 20 chữ.",
       "- Mỗi phần 2 đến 5 dòng, đổi loại cảnh cho đỡ chán.",
       "- Không bịa số liệu, câu trích dẫn hay tên ảnh. Nội dung không có thì không dùng loại cảnh đó.",
+      // Luật kiếm tiền (docs/KIEM_TIEN.md): kênh bị tắt vì giọng chuyên gia ở chủ đề nhạy cảm, và vì đọc lại bài người khác.
+      "- Sức khỏe, pháp luật, tiền bạc, chính trị: chỉ kể chuyện hoặc giải thích, nói rõ nguồn nếu NỘI DUNG có ghi. Không khuyên như chuyên gia, không bảo người xem phải làm gì, không hứa kết quả.",
+      "- Không tự nghĩ ra nguồn. Ý quan trọng chưa có nguồn thì nói là theo người viết.",
+      "- Giữ trải nghiệm, ý kiến và cách nói của người viết NỘI DUNG; không bịa thêm trải nghiệm.",
+      "- Kể lại bằng lời mới, không chép nguyên câu của bài nguồn, trừ câu trích ngắn có ghi tên người nói.",
       "- Chỉ trả về kịch bản, không lời chào, không giải thích. Đặt cả kịch bản trong một khối mã mở và đóng bằng 4 dấu ````.",
       "",
       "VÍ DỤ:",
