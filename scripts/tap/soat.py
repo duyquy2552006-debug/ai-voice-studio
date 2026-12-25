@@ -1,0 +1,232 @@
+"""Máy soát 1 tập trước khi xuất: bắt lỗi đo được, khỏi phải xuất xong mới thấy. xuat.py tự gọi, còn lỗi thì không xuất.
+
+  soat.py <tên tập>               hình + tiếng (khoảng 10 giây; lần đầu của mỗi bản tiếng nhờ Gemini nghe thêm khoảng 1 phút, 0đ)
+  soat.py <tên tập> --chi-tieng   chỉ tiếng, làm trước khi vẽ cảnh
+
+Lỗi cố ý thì ghi vào bo_qua.json của tập: {"mã lỗi": "lý do"} (thiếu lý do thì không nhận).
+Thêm luật: viết 1 hàm trả [{"ma", "giay", "gi"}], gọi trong soat(), thêm test cài lỗi cố ý, ghi 1 dòng vào sổ lỗi ở
+docs/specs/kenh_cam_xuc.md. Máy không biết video có nhạt hay buồn cười không: chỗ đó vẫn cần người xem.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import sys
+import tempfile
+from array import array
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
+
+import tieng
+from chung import DAY, Loi, chay, doc_cau, doc_tap, js, mo_trang
+
+import agy_cli
+from routes import motion_review
+
+RONG, CAO, BUOC = 1080, 1920, .1
+# Ngưỡng là của mình (không thấy nguồn chính thức nào), chỉnh theo số người xem thật. Hiện chỉ có video ngắn dọc.
+CO_CHU = 44  # px nhỏ nhất đọc được trên điện thoại
+NOI = 2.0  # độ tương phản chữ / nền tối thiểu (1 = chìm hẳn, 21 = đen trên trắng)
+DOI_HINH, HINH_DUNG = .25, 5.0  # hình «đã khác» khi > 25% số điểm đổi; không được đứng lâu hơn 5 giây
+DAI = (61, 80)  # giây; TikTok chỉ trả tiền cho video trên 1 phút
+LAN_NGHE = 2  # chỉ báo lỗi đọc có ở cả 2 lượt: 1 lượt hay báo nhầm
+
+LoiSoat = dict[str, Any]  # {"ma": mã để ghi bo_qua.json, "giay": lúc nào, "gi": lỗi gì}
+
+
+def _so_chu(s: str) -> int:
+    return sum(c.isalnum() for c in s)
+
+
+# ---------- luật (hàm thuần, chạy được trên GitHub) ----------
+def cac_dot(khung: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Gom từng khung thành từng đợt chữ hiện: {"s", "tu", "o": [(giây, cỡ, ô chữ)]}. Mất quá 0,25 giây rồi hiện lại là đợt mới. Bỏ phụ đề."""
+    mo: dict[str, dict[str, Any]] = {}
+    ra = []
+    for k in khung:
+        for c in k["chu"]:
+            if c["pd"] or c["ro"] < .5 or c["co"] < 8:
+                continue
+            d = mo.get(c["s"])
+            if not d or k["t"] - d["o"][-1][0] > .25:
+                d = mo[c["s"]] = {"s": c["s"], "tu": k["t"], "o": []}
+                ra.append(d)
+            d["o"].append((k["t"], c["co"], c["o"]))
+    return ra
+
+
+def luat_chu(khung: list[dict[str, Any]]) -> list[LoiSoat]:
+    """Chữ quá nhỏ; không đủ giờ để đọc (chỉ tính lúc chữ đã gần đủ to và nằm trọn trong khung)."""
+    ra = []
+    for d in cac_dot(khung):
+        s, to = d["s"], max(co for _, co, _ in d["o"])
+        if round(to) < CO_CHU and _so_chu(s) >= 2:
+            ra.append({"ma": f"nho:{s}", "giay": d["tu"], "gi": f"chữ «{s}» nhỏ {to:.0f}px, cần {CO_CHU}"})
+        ro = [(t, o, .08 * (o[2] - o[0])) for t, co, o in d["o"] if co >= .6 * to]
+        trong = [t for t, o, le in ro if o[0] >= -le and o[2] <= RONG + le and o[1] >= 0 and o[3] <= CAO]
+        thay, can = len(set(trong)) * BUOC, .3 + _so_chu(s) / 15
+        if thay < can - BUOC / 2 - .001:  # sai số nửa bước lấy mẫu
+            ngoai = len(trong) < len(ro)
+            ra.append({"ma": f"{'ngoai' if ngoai else 'ngan'}:{s}", "giay": d["tu"],
+                       "gi": f"chữ «{s}» đọc được {thay:.1f} giây, cần {can:.1f}" + (" (bị ra ngoài khung)" if ngoai else "")})
+    return ra
+
+
+def luat_chim(khung: list[dict[str, Any]]) -> list[LoiSoat]:
+    """Màu chữ gần giống nền dưới nó từ 0,5 giây trở lên."""
+    lau: dict[str, list[float]] = {}
+    for k in khung:
+        for s in {c["s"] for c in k["chu"] if not c["pd"] and c["ro"] >= .5 and c["co"] >= 8 and c["noi"] < NOI}:
+            lau.setdefault(s, []).append(k["t"])
+    return [{"ma": f"chim:{s}", "giay": t[0], "gi": f"chữ «{s}» chìm vào nền {len(t) * BUOC:.1f} giây"} for s, t in lau.items() if len(t) >= 5]
+
+
+def luat_de(khung: list[dict[str, Any]]) -> list[LoiSoat]:
+    """Hai chữ (kể cả phụ đề) đè lên nhau từ 0,3 giây trở lên."""
+    lau: dict[tuple[str, str], list[float]] = {}
+    for k in khung:
+        chu, thay = [c for c in k["chu"] if c["ro"] >= .5 and c["co"] >= 8], set()
+        for i, a in enumerate(chu):
+            for b in chu[i + 1:]:
+                if a["s"] == b["s"] or (a["pd"] and b["pd"]):
+                    continue
+                p, q = a["o"], b["o"]
+                chung = max(0, min(p[2], q[2]) - max(p[0], q[0])) * max(0, min(p[3], q[3]) - max(p[1], q[1]))
+                nho = min((o[2] - o[0]) * (o[3] - o[1]) for o in (p, q))
+                if nho > 0 and chung > .15 * nho:
+                    thay.add((a["s"], "phụ đề" if b["pd"] else b["s"]))
+        for cap in thay:
+            lau.setdefault(cap, []).append(k["t"])
+    return [{"ma": f"de:{a}|{b}", "giay": t[0], "gi": f"chữ «{a}» và «{b}» đè nhau {len(t) * BUOC:.1f} giây"} for (a, b), t in lau.items() if len(t) >= 3]
+
+
+def luat_dung_hinh(doi: list[float], du: dict[str, Any]) -> list[LoiSoat]:
+    """Hình gần như không khác quá 5 giây. Mã lỗi theo câu đang đọc để không lệch khi giờ xê dịch."""
+    ra = []
+    for a, b in zip(doi, [*doi[1:], du["dai"]]):
+        if b - a > HINH_DUNG:
+            cau = [c["k"] for c in du["cau"] if c["tu"] <= a + .1] or [du["cau"][0]["k"]]
+            ra.append({"ma": f"dung:{cau[-1]}", "giay": a, "gi": f"hình ít đổi {b - a:.1f} giây ({a:.1f}–{b:.1f}), tối đa {HINH_DUNG:g}"})
+    return ra
+
+
+def luat_do_dai(du: dict[str, Any]) -> list[LoiSoat]:
+    a, b = DAI
+    return [] if a <= du["dai"] <= b else [{"ma": "dai", "giay": du["dai"], "gi": f"video dài {du['dai']:.1f} giây, cần {a}–{b}"}]
+
+
+def luat_tieng_dong(giong: array[int], tron: array[int], hz: int, du: dict[str, Any]) -> list[LoiSoat]:
+    """Tiếng động to hơn nửa giọng đọc suốt ≥ 0,12 giây trong lúc đang đọc chữ → chữ đó khó nghe."""
+    b, ra = int(hz * .04), []
+    for c in du["cau"]:
+        for (chu, tu), den in zip(c["chu"], [*(t for _, t in c["chu"][1:]), c["den"]]):
+            lien = nhieu = 0
+            for i in range(int(tu * hz), min(int(den * hz), len(giong)), b):
+                g = giong[i:i + b:4]
+                gg, dd = sum(x * x for x in g), sum((y - x) ** 2 for x, y in zip(g, tron[i:i + b:4]))
+                lien = lien + 1 if gg > len(g) * 400 ** 2 and dd > .25 * gg else 0
+                nhieu = max(nhieu, lien)
+            if nhieu >= 3:
+                ra.append({"ma": f"dong:{c['k']}:{chu}", "giay": tu, "gi": f"tiếng động át chữ «{chu}» trong câu {c['k']} ({nhieu * .04:.2f} giây)"})
+    return ra
+
+
+def luat_nghe(luot: list[list[dict[str, Any]]]) -> list[LoiSoat]:
+    """Chỗ nghe khác lời ở MỌI lượt: cùng chữ phải đọc (hoặc cùng 1 tiếng thừa), lệch nhau dưới 1 giây."""
+    dau, *con = luot
+    ra = []
+    for x in dau:
+        trung = [next((y for y in kia if y["want"] == x["want"] and (x["want"] or y["got"] == x["got"]) and abs(y["sec"] - x["sec"]) < 1), None) for kia in con]
+        if all(trung):
+            got = ", ".join(dict.fromkeys(f"«{y['got']}»" for y in (x, *trung)))
+            ra.append({"ma": f"nghe:{x['want']}" if x["want"] else f"nghe:+{x['got']}", "giay": x["sec"],
+                       "gi": f"phải là «{x['want']}», AI nghe thành {got}" if x["want"] else f"AI nghe thừa tiếng {got}"})
+    return ra
+
+
+def bo_qua(loi: list[LoiSoat], bang: Any) -> tuple[list[LoiSoat], list[str]]:
+    """Trừ các lỗi cố ý → (lỗi còn lại, ghi chú để in)."""
+    if not isinstance(bang, dict) or not all(isinstance(v, str) and len(v.split()) >= 3 for v in bang.values()):
+        raise Loi('bo_qua.json phải là {"mã lỗi": "lý do"}, lý do ít nhất 3 chữ')
+    co = {x["ma"] for x in loi}
+    ghi = [f"bỏ qua {k}: {v}" for k, v in bang.items() if k in co] + [f"bo_qua.json thừa: {k}" for k in bang if k not in co]
+    return [x for x in loi if x["ma"] not in bang], ghi
+
+
+# ---------- đo ----------
+def do_hinh(noi: Path, du: dict[str, Any]) -> dict[str, Any]:
+    with mo_trang(noi, du) as e:
+        js(e, (DAY / "soat.js").read_text(encoding="utf-8") + "\n;0")
+        return json.loads(js(e, f"soatTap({BUOC}, {DOI_HINH})"))
+
+
+def nghe(noi: Path, du: dict[str, Any]) -> list[LoiSoat]:
+    """Gemini nghe cả bài 2 lượt (0đ). Nhớ kết quả theo đúng bản tiếng + lời; chưa nghe được thì là 1 lỗi, không cho qua im lặng."""
+    cues = [(c["tu"], c["den"], c["loi"]) for c in du["cau"]]
+    dau = hashlib.sha256((noi / "tron.wav").read_bytes() + json.dumps(cues).encode()).hexdigest()[:16]
+    nho = noi / "nghe.json"
+    try:
+        cu = json.loads(nho.read_text(encoding="utf-8"))
+        if cu["dau"] == dau:
+            return cu["loi"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    ket: list[list[dict[str, Any]]] = []
+    hong: list[str] = []
+    if agy := agy_cli.find_agy():
+        root = Path(tempfile.mkdtemp(prefix="avs_nghetap_"))
+        try:
+            cho = [root / str(i) for i in range(LAN_NGHE)]
+            for d in cho:  # tạo đủ trước: rào của lượt này phải thấy thư mục của lượt kia
+                d.mkdir()
+            with ThreadPoolExecutor(LAN_NGHE) as pool:
+                for v in [pool.submit(motion_review.hear_audio, agy, noi / "tron.wav", cues, d, du["dai"]) for d in cho]:
+                    try:
+                        ket.append(v.result()["diffs"])
+                    except (RuntimeError, OSError, ValueError) as exc:
+                        hong.append(str(exc)[:200])
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+    else:
+        hong.append("không thấy Antigravity trên máy")
+    if len(ket) < LAN_NGHE:
+        return [{"ma": "chua-nghe", "giay": 0, "gi": "AI chưa nghe được bản tiếng này: " + "; ".join(dict.fromkeys(hong))}]
+    loi = luat_nghe(ket)
+    nho.write_text(json.dumps({"dau": dau, "loi": loi}, ensure_ascii=False, indent=1), encoding="utf-8")
+    return loi
+
+
+def soat(noi: Path, du: dict[str, Any], chi_tieng: bool = False) -> list[LoiSoat]:
+    """Chạy mọi luật, in kết quả → các lỗi còn lại (rỗng = sạch)."""
+    with ThreadPoolExecutor(1) as pool:
+        tai = pool.submit(nghe, noi, du)
+        loi = luat_do_dai(du) + luat_tieng_dong(tieng.doc_wav(noi / "giong.wav"), tieng.doc_wav(noi / "tron.wav"), tieng.HZ, du)
+        if not chi_tieng:
+            h = do_hinh(noi, du)
+            loi += luat_chu(h["khung"]) + luat_chim(h["khung"]) + luat_de(h["khung"]) + luat_dung_hinh(h["doi"], du)
+        loi += tai.result()
+    f = noi / "bo_qua.json"
+    try:
+        bang = json.loads(f.read_text(encoding="utf-8-sig")) if f.is_file() else {}
+    except ValueError as exc:
+        raise Loi(f"bo_qua.json hỏng: {exc}") from exc
+    con, ghi = bo_qua(loi, bang)
+    for x in sorted(con, key=lambda x: x["giay"]):
+        print(f"  - giây {x['giay']:.1f}: {x['gi']}   [{x['ma']}]")
+    for g in ghi:
+        if not (chi_tieng and "thừa" in g):
+            print(f"  · {g}")
+    print(f"SOAT {noi.name}: " + (f"CÒN {len(con)} LỖI" if con else "SẠCH") + (" (chỉ soát tiếng)" if chi_tieng else ""), flush=True)
+    return con
+
+
+def lam(ds: list[str]) -> int:
+    noi, _ = doc_tap(ds[0])
+    return 1 if soat(noi, doc_cau(noi), "--chi-tieng" in ds) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(chay(lam, __doc__ or ""))

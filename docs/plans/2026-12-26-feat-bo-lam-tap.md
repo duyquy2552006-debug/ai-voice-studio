@@ -6,6 +6,7 @@ Nhánh: feat/soat-loi-tung-cau → refactor/bo-do-nghe-tap → feat/may-soat-tap
 - 2026-12-26: đã thử máy soát hình trên bản B, C và soát lời từng câu trên A, B, C. · Bước tiếp: người dùng duyệt → GĐ1.
 - 2026-12-26: người dùng duyệt cả kế hoạch và lời C mới. Xong code GĐ1. Câu lệnh soát phải giữ giọng khó tính: bản viết lại nhẹ hơn để lọt câu dở của bản A 3/6 lần, bản cuối bắt 6/6 và không chặn lời C mới lần nào (6 lần). · Bước tiếp: gộp PR 1 → GĐ2 dời đồ nghề.
 - 2026-12-26: PR 1 đã gộp (#50). GĐ2 xong: bản C cũ làm lại bằng `scripts/tap/` giống hệt (25/25 khung, tiếng từng byte, 2006 khung). `tap.json` khai báo giọng, quãng nghỉ, tiếng động nên tập sau không phải viết Python. · Bước tiếp: gộp PR 2 → GĐ3 máy soát.
+- 2026-12-26: PR 2 đã gộp (#51). GĐ3, GĐ4 xong. GĐ5: đọc giọng 1 lần ≈ 130đ (ước 110đ), xuất đúng 1 lần, 69,4 giây. Máy soát bắt 6 lỗi trước khi xuất; thêm luật «chữ chìm vào nền» vì nhìn tờ ảnh mới thấy. `cham_video.py video` → ĐẠT (nền 4,6 · hồn 4). So mù với bản cũ: 5/6 lượt chọn bản mới. 6/6 lượt hỏi «muốn lướt» trả lời không có, nhưng bản cũ cũng từng vậy nên không tính là bằng chứng. Chỗ còn yếu theo Gemini: đoạn vào thí nghiệm (giây 16–25), 3 ví dụ cuối hơi dài. Giọng đọc «Ở Mỹ á», «Không tin à» khác lời, giữ. · Bước tiếp: người dùng xem và cho sao.
 
 ## Bối cảnh
 Người dùng: «muốn cách sửa lâu dài cho lần sau, sửa vậy lần sau bị lại thì cũng sửa tiếp vậy à».

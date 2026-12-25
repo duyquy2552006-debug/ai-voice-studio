@@ -23,7 +23,7 @@ Mỗi tập lấy một nỗi lo nhỏ đời thường, cười với nó, đem
 
 **Nhân vật quen mặt:** đám đông có một nhân vật áo vàng luôn là người bị quê, có mắt, miệng, biết giật mình, đỏ mặt, nhìn trộm. Là hình vẽ, không phải người giả như thật, không đóng vai chuyên gia.
 
-**Bài học tập đầu (25/12/2026):** đoạn thí nghiệm giữa bài là chỗ muốn lướt trong hầu hết lượt Gemini xem (cả 3 bản), rút 2 giây vẫn bị chê vì giọng kể đều và hình phòng họp đứng lâu. Tập sau: thí nghiệm ≤ 10 giây, kể bằng chính nhân vật đang quê (không mở bằng «Có nhóm nghiên cứu…»), đổi hình mỗi 2–3 giây. Tình huống ai cũng từng dính (vẫy nhầm người) giữ người xem 3 giây đầu tốt hơn tình huống lạ (mặc áo trái).
+**Bài học tập đầu (25/12/2026):** đoạn thí nghiệm giữa bài là chỗ muốn lướt trong hầu hết lượt Gemini xem (cả 3 bản), rút 2 giây vẫn bị chê vì giọng kể đều và hình phòng họp đứng lâu. Tập sau: kể bằng chính nhân vật đang quê (không mở bằng «Có nhóm nghiên cứu…»), đổi hình mỗi 2–3 giây, qua đủ soát từng câu và máy soát (mục 4). Tình huống ai cũng từng dính (vẫy nhầm người) giữ người xem 3 giây đầu tốt hơn tình huống lạ (mặc áo trái).
 
 ## 3. Kho chủ đề (không theo tin nóng)
 | # | Tập | Dạng | Bất ngờ | Nguồn |
@@ -69,6 +69,21 @@ Hình thêm nhóm hồn: **nhân vật** (có biểu cảm, hành động gây c
 
 Đọc ra: bộ mới tách được bài khô và bài sến; **chưa bài nào đạt cả hai nhóm**. Chỗ hụt chung là «ý riêng» (áo trái, ví rơi, tin nhắn chỉ được 2): kể lại nghiên cứu nổi tiếng thì ai cũng làm được, phải có chuyện hoặc góc nhìn thật của người dùng.
 Lưu ý: bài và câu lệnh chấm đều do Claude viết nên điểm này có thể thiên vị; chỉ tầng 2 và 3 dưới đây mới xác nhận được.
+
+### Sổ lỗi: lỗi đã bị chê thì máy phải bắt được
+**Luật:** lỗi mới có thật mà đo được → thêm luật + test trước, sửa video sau. Lỗi không đo được (nhạt, không buồn cười, dễ hiểu nhầm) → ghi vào hàng cuối để người xem lại.
+
+| Lỗi bị chê | Bằng chứng | Luật bắt |
+|---|---|---|
+| Câu kể đều, câu đệm làm chững nhịp | «Họ cho một sinh viên…», «Mắt bạn tinh thật» ở cả 3 bản tập đầu | soát từng câu (`cham_video.py loi`) |
+| Chữ lướt nhanh quá | thẻ căn cước giây 7: «Người Khác» 0,6 giây, cần 0,9 | `ngan` |
+| Hình đứng lâu | phòng họp giây 21–30, cảnh cuối 11,3 giây | `dung` (> 5 giây) |
+| Chữ nhỏ | «bạn ấy đoán» 36 px | `nho` (< 44 px) |
+| Chữ đè nhau, đè phụ đề, ra ngoài khung | ảnh nhỏ tua lại đè phụ đề (bản vẫy nhầm mới) | `de`, `ngoai` |
+| Chữ chìm vào nền | dòng nguồn trên nền tối (bản vẫy nhầm mới) | `chim` (tương phản < 2) |
+| Giọng đọc sai chữ, tiếng động át chữ | câu con vịt của bản cú té phải đọc lại | `nghe` (2 lượt), `dong` |
+| Video dưới 1 phút | TikTok không trả tiền | `dai` (61–80 giây) |
+| **Máy không bắt được** | bàn tay chỉ lên dễ hiểu nhầm là cử chỉ tục; nhân vật đổi màu áo; nhạt, không buồn cười | xem tờ ảnh `soi.py` + người dùng xem |
 
 ## 5. AI không phải người quyết định cuối
 AI chấm hài chỉ khớp người ở mức vừa phải, thích cái lạ trong khi người thích đồng cảm (https://arxiv.org/pdf/2511.09133, https://arxiv.org/pdf/2604.08757). Vì vậy có 3 tầng, tầng sau thắng tầng trước:
