@@ -1,6 +1,6 @@
 # Ba kiểu hình mới cho video: Sáng, Tối rực, Khối màu
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: feat/ba-kieu-hinh · PR: · Tạo: 2026-12-25 · Cập nhật: 2026-12-25
+Nhánh: feat/ba-kieu-hinh · PR: #47· Tạo: 2026-12-25 · Cập nhật: 2026-12-25
 
 ## Nhật ký
 - 2026-12-25: người dùng xem video thử, chê hình xấu; xem 3 mẫu vẽ thử và chọn «lấy hết, video nào dùng kiểu nào thì chọn». · Bước tiếp: đã duyệt 25/12, làm sau khi xong docs/plans/2026-12-25-feat-an-toan-kiem-tien.md.
