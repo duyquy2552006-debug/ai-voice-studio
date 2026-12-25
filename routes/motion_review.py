@@ -117,13 +117,17 @@ def _hear(agy: str, video: Path, folder: Path, seconds: float) -> dict[str, Any]
     return {"diffs": review_text.compare(cues, heard, _load_abbreviations(for_tts=True)), "heard": heard}
 
 
-def _view(agy: str, video: Path, folder: Path, seconds: float, req: ReviewRequest) -> dict[str, Any]:
-    small = folder / "video.mp4"  # AI chỉ xem 1 khung/giây: bản 720p nhẹ gấp nhiều lần, gửi nhanh và không chạm trần dung lượng
+def shrink(video: Path, small: Path, seconds: float) -> None:
+    """Bản 720p để gửi: AI chỉ xem 1 khung/giây, nhẹ gấp nhiều lần nên gửi nhanh và không chạm trần dung lượng."""
     _join(["-y", "-hide_banner", "-loglevel", "error", "-i", str(video),
            "-vf", "scale='if(gt(iw,ih),-2,720)':'if(gt(iw,ih),720,-2)',fps=10", "-c:v", "libx264", "-preset", "veryfast",
            "-crf", "28", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ac", "1", "-b:a", "64k", str(small)], seconds)
     if small.stat().st_size > MAX_BYTES:
         raise RuntimeError("video quá nặng để gửi cho AI")
+
+
+def _view(agy: str, video: Path, folder: Path, seconds: float, req: ReviewRequest) -> dict[str, Any]:
+    shrink(video, folder / "video.mp4", seconds)
     (folder / "kichban.txt").write_text(req.script, encoding="utf-8")
     (folder / "cuphap.txt").write_text(req.rules, encoding="utf-8")
     try:
