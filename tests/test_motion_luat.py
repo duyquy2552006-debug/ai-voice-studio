@@ -108,7 +108,11 @@ r.cam = soat({ giong: { may: 0, mic: 0, khong_ro: 0 } });
 r.anh = soat({ script: "[ảnh] a.png | x", giong: {} });
 r.doc = [[60, "9:16"], [61, "9:16"], [30, "16:9"], [null, "9:16"]].map(([giay, aspect]) => soat({ giay, aspect, giong: {} }).filter((n) => n === "TikTok").length);
 const het = L.soat({ script: A + "\n- Lãi suất $& $1", theme: "bang", aspect: "9:16", giay: 30, giong: may }, [v(A, "bang", "Tên $& <b>")]);
-r.toi_da_3 = Math.max(...["YouTube", "Facebook", "TikTok"].map((n) => het.filter((l) => l.noi === n).length));
+r.toi_da_3 = Math.max(...["YouTube", "Facebook", "TikTok"].map((n) => het.filter((l) => l.noi === n && (!l.phai || n !== "Facebook")).length));
+r.fb_chu_de = ["- Bầu cử tổng thống\n- {sách} a", "- Người bị ung thư", "- Lãi suất ngân hàng"].map((s) => L.soat({ script: s, giong: may, theme: "bang" }).filter((l) => l.noi === "Facebook" && l.chu.startsWith("Có nhắc")).map((l) => l.chu.split(" (")[0]));
+r.fb_du = L.soat({ script: A + "\n- Người bị ung thư", giong: may, theme: "bang" }, [v(A, "bang", "cũ")]).filter((l) => l.noi === "Facebook" && l.phai).length;
+const AI = "Giọng đọc trong video được tạo bằng AI từ giọng của chính tôi.", mic = { giong: { may: 0, mic: 3, khong_ro: 0 } }, coMay = { giong: may };
+r.giu = [L.giuMoTa("Tên\n\n" + AI + "\n\nNguồn:\n- https://a", coMay), L.giuMoTa("Tên\n\n" + AI + "\n\nNguồn:\n- https://a", mic), L.giuMoTa("Tên\n\nNguồn:\n- https://a", coMay), L.giuMoTa("Tên\nNguồn", coMay), L.giuMoTa("Tên", mic)];
 r.chu = het.filter((l) => l.noi === "YouTube").map((l) => l.chu);
 r.fb = [A, "- a\n> b", "- {sách} a\n> b", "- {sách} a\n> b\n**c**", "# T\n[số] 5 | a\n[biểu đồ] A 1 | B 2\n- c", "# Chỉ tiêu đề", "- a\n[hình] tiền | b\n> {khoanh tròn} c"].map((s) =>
   L.soat({ script: s, giong: {}, theme: "bang" }).filter((l) => l.noi === "Facebook").map((l) => (l.phai ? l.chu.split(".")[0] : l.link === L.LUAT.find((x) => x.khi === "du_hinh").link ? "nhắc" : "gốc")));
@@ -129,8 +133,8 @@ MONG_DOI: dict[str, Any] = {
     "it_canh": [[], []], "khong_video_nao": [[[], []], [[], []]],
     "may": ["YouTube", "YouTube", "Facebook!", "Facebook!", "Facebook", "TikTok!", "TikTok", "Việt Nam!"],
     "mic": ["YouTube", "Facebook!", "Facebook", "TikTok", "Giọng tự thu"],
-    "file": ["YouTube", "Facebook!", "Facebook", "TikTok", "Giọng nạp từ file!"],
-    "lan": ["YouTube", "YouTube", "Facebook!", "Facebook!", "Facebook", "TikTok!", "TikTok", "Việt Nam!", "Giọng nạp từ file!"],
+    "file": ["YouTube", "Facebook!", "Facebook", "TikTok", "Giọng không rõ nguồn!"],
+    "lan": ["YouTube", "YouTube", "Facebook!", "Facebook!", "Facebook", "TikTok!", "TikTok", "Việt Nam!", "Giọng không rõ nguồn!"],
     "cam": ["YouTube", "Facebook!", "Facebook", "TikTok"], "anh": ["YouTube", "Facebook", "Facebook", "TikTok", "Ảnh"],
     "doc": [2, 1, 1, 1], "toi_da_3": 3, "con_ngoac": 0,
     "fb": [["4/5 cảnh chỉ có chữ", "gốc"], ["2/2 cảnh chỉ có chữ", "gốc"], ["nhắc", "gốc"], ["2/3 cảnh chỉ có chữ", "gốc"], ["nhắc", "gốc"], ["nhắc", "gốc"], ["2/3 cảnh chỉ có chữ", "gốc"]],
@@ -138,6 +142,10 @@ MONG_DOI: dict[str, Any] = {
     "mo_ta": ["Tên\n\nGiọng đọc trong video được tạo bằng AI từ giọng của chính tôi.\n\nNguồn tham khảo:\n- ",
               "Tên video\n\nNguồn tham khảo:\n- \n\nNguồn ảnh:\n- "],
     "han": ["", "", "", True, True],
+    "fb_chu_de": [["Có nhắc tới chính trị"], ["Có nhắc tới sức khỏe"], []], "fb_du": 4,
+    "giu": ["Tên\n\nGiọng đọc trong video được tạo bằng AI từ giọng của chính tôi.\n\nNguồn:\n- https://a", "Tên\n\nNguồn:\n- https://a",
+            "Tên\n\nGiọng đọc trong video được tạo bằng AI từ giọng của chính tôi.\n\nNguồn:\n- https://a",
+            "Tên\n\nGiọng đọc trong video được tạo bằng AI từ giọng của chính tôi.\n\nNguồn", "Tên"],
 }
 
 
@@ -280,6 +288,8 @@ def test_api() -> None:
         (Path(td) / khac[11] / "project.json").write_text("{hỏng", encoding="utf-8")  # dự án hỏng → vẫn có kịch bản lúc xuất
         (Path(td) / khac[10] / "project.json").write_text("{hỏng", encoding="utf-8")
         video(khac[10], "b", 5010, "[]")                                          # hỏng cả hai → bỏ qua
+        assert {t["script"] for t in motion_luat.get_luat(pid)["truoc"]} == {"- bản xuất trước"}, "video lam SAU khong duoc tinh la video truoc"
+        video(pid, "moi", 6000)
         truoc = motion_luat.get_luat(pid)["truoc"]
         assert truoc[:3] == [{"title": "Khác 12", "script": "- bài 12", "theme": "vo"}, {"title": "b.mp4", "script": "- xuất 11", "theme": "bang"},
                              {"title": "Khác 9", "script": "- xuất 9", "theme": "bang"}], truoc[:3]

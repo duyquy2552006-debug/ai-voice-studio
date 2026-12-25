@@ -116,6 +116,8 @@ def test_doc_json() -> None:
     assert luat({"khuyen": [], "dung_hinh": "không"}) == {"advice": []}
     assert luat({"dung_hinh": [{"tu": 3, "den": 3.4}, {"tu": 10, "den": 15}]}) == {"still": [{"from": 10, "to": 15}]}
     assert luat({"dung_hinh": [{"tu": 3, "den": 3.4}]}) == {"still": []}, "chỉ có đoạn ngắn = không thấy đoạn nào đứng lâu"
+    assert luat({"dung_hinh": [{"tu": i, "den": i + 2} for i in range(5)] + [{"tu": 20, "den": 30}]}) == {"still": [{"from": 20, "to": 30}]}
+    assert luat({"dung_hinh": [{"tu": 3, "den": 5}, {"tu": 20, "den": "0:30"}]}) is None, "còn mục đọc không ra thì không được báo «không thấy»"
     assert luat({"khuyen": [{"giay": 999, "cau": "x" * 900}, {"giay": 7, "cau": " Bạn phải   mua vàng "}, "rác"], "dung_hinh": [{"tu": 30, "den": 40.6}, {"tu": 5}]}) == {
         "advice": [{"sec": None, "what": "x" * review_text.MAX_TEXT + "…"}, {"sec": 7, "what": "Bạn phải mua vàng"}], "still": [{"from": 30, "to": 40.6}]}
     assert len(luat({"khuyen": [{"giay": 1, "cau": "a"}] * 99})["advice"]) == review_text.MAX_ISSUES

@@ -282,6 +282,7 @@ def luat(e: Edge, pid: str) -> tuple[bool, str]:
         p.rename(p.with_suffix(".may"))
     e.js("""(() => { const s = document.getElementById("moScript"); s.value += "\\n- Gửi tiết kiệm lấy lãi suất cao"; s.dispatchEvent(new Event("input")); })()""")
     viet = e.cho('!document.getElementById("moChuDe").hidden && document.getElementById("moChuDe").textContent.includes("tiền bạc")', 5)
+    e.js("""(() => { const o = document.getElementById("moMoTa"); o.value = "Tên\\n\\nNguồn:\\n- https://nguon-thu"; o.dispatchEvent(new Event("input")); })()""")
     e.js('document.getElementById("moStatus").textContent = ""; document.getElementById("moExport").click()')
     if not e.cho(f'/^(Đã xuất|Lỗi)/.test({status})', 120):
         return False, "không xuất lại được"
@@ -289,7 +290,7 @@ def luat(e: Edge, pid: str) -> tuple[bool, str]:
     chu, mo_ta = str(e.js(bang)), str(e.js('document.getElementById("moMoTa").value'))
     thieu = [x for x in ("Facebook: Phải khai báo", "TikTok: Nên bật nhãn", "Việt Nam: Đăng để kiếm tiền", "YouTube: Có nhắc tới tiền bạc") if x not in chu]
     hien = e.js('document.getElementById("moLuat").offsetHeight > 100')
-    return bool(mic and len(dau) == 1 and viet and hien and not thieu and "tạo bằng AI" in mo_ta), f"tự thu {mic}, dấu micro {len(dau)}, cảnh báo lúc viết {viet}, bảng hiện {hien}, thiếu {thieu}, {e.js(status)}"
+    return bool(mic and len(dau) == 1 and viet and hien and not thieu and "tạo bằng AI" in mo_ta and "nguon-thu" in mo_ta), f"tự thu {mic}, dấu micro {len(dau)}, cảnh báo lúc viết {viet}, giữ mô tả đã sửa {"nguon-thu" in mo_ta}, bảng hiện {hien}, thiếu {thieu}, {e.js(status)}"
 
 
 def lam_dep(base: str) -> tuple[bool, str]:

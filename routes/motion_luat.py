@@ -52,11 +52,11 @@ def _videos(pattern: str) -> list[tuple[float, Path]]:
     return sorted(out, reverse=True)
 
 
-def _truoc(project_id: str) -> list[dict[str, str]]:
-    """Video mới nhất của từng dự án KHÁC (xuất lại 5 lần vẫn là 1 video), lấy COMPARE video gần nhất."""
+def _truoc(project_id: str, luc: float) -> list[dict[str, str]]:
+    """Video xuất TRƯỚC lúc `luc`, của từng dự án KHÁC (xuất lại 5 lần vẫn là 1 video), lấy COMPARE video gần nhất."""
     moi: dict[str, Path] = {}
-    for _, path in _videos("*/exports/*.mp4"):
-        if path.parent.parent.name != project_id:
+    for khi, path in _videos("*/exports/*.mp4"):
+        if khi < luc and path.parent.parent.name != project_id:
             moi.setdefault(path.parent.parent.name, path)
     out = []
     for path in list(moi.values())[:COMPARE]:
@@ -83,17 +83,18 @@ def _giong_cu(project_id: str, goc: dict[str, Any]) -> dict[str, float]:
 def get_luat(project_id: str, name: str = "") -> dict[str, Any]:
     """name = tên file MP4, bỏ trống thì lấy video xuất gần nhất. uoc = số giây giọng chỉ là ước (video của bản cũ)."""
     project = motion_store.load_project(project_id)
-    videos = [p for _, p in _videos(f"{project_id}/exports/*.mp4") if name in ("", p.name)]
+    videos = [v for v in _videos(f"{project_id}/exports/*.mp4") if name in ("", v[1].name)]
     if name and not videos:
         raise HTTPException(status_code=404, detail="Không có video này.")
     if not videos:
         return {"video": None, "truoc": []}
-    goc = _doc(videos[0].with_suffix(".goc.json"))
+    luc, path = videos[0]
+    goc = _doc(path.with_suffix(".goc.json"))
     ghi = goc.get("giong") if isinstance(goc.get("giong"), dict) else {}
     giong = {k: _so(ghi.get(k)) for k in VOICE_SOURCES}
     uoc = None in giong.values()
     if uoc:
         giong = _giong_cu(project_id, goc)
-    video = {"name": videos[0].name, "giong": giong, "uoc": uoc, "giay": _so(goc.get("giay")),
+    video = {"name": path.name, "giong": giong, "uoc": uoc, "giay": _so(goc.get("giay")),
              **{k: _chu(k, goc, project) for k in ("script", "theme", "aspect")}}
-    return {"video": video, "truoc": _truoc(project_id)}
+    return {"video": video, "truoc": _truoc(project_id, luc)}

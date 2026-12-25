@@ -182,12 +182,15 @@ def _clean_luat(raw: Any, seconds: float) -> dict[str, Any]:
     Câu nào AI không trả lời hoặc trả lời hỏng hết thì không có khóa đó, để trang không báo nhầm là «không thấy»."""
     raw = raw if isinstance(raw, dict) else {}
     in_video = lambda v: type(v) in (int, float) and 0 <= v <= seconds + 1  # noqa: E731  AI hay làm tròn giây cuối lên
-    items = {k: [x for x in raw[k] if isinstance(x, dict)] for k in ("khuyen", "dung_hinh") if isinstance(raw.get(k), list)}
-    good = {
-        "advice": [{"sec": x["giay"] if in_video(x.get("giay")) else None, "what": _cut(x.get("cau"))} for x in items.get("khuyen", []) if _cut(x.get("cau"))],
-        "still": [{"from": x["tu"], "to": x["den"]} for x in items.get("dung_hinh", []) if in_video(x.get("tu")) and in_video(x.get("den")) and x["tu"] < x["den"]],
-    }
-    out = {k: good[k][:MAX_ISSUES] for k, src in (("advice", "khuyen"), ("still", "dung_hinh")) if src in items and (good[k] or not raw[src])}
-    if "still" in out:  # AI hay kể cả đoạn ngắn
-        out["still"] = [x for x in out["still"] if x["to"] - x["from"] >= STILL_MIN]
+    out: dict[str, Any] = {}
+    if isinstance(khuyen := raw.get("khuyen"), list):
+        good = [{"sec": x["giay"] if in_video(x.get("giay")) else None, "what": _cut(x.get("cau"))} for x in khuyen if isinstance(x, dict) and _cut(x.get("cau"))]
+        if good or not khuyen:
+            out["advice"] = good[:MAX_ISSUES]
+    if isinstance(dung := raw.get("dung_hinh"), list):
+        ro = [{"from": x["tu"], "to": x["den"]} for x in dung
+              if isinstance(x, dict) and in_video(x.get("tu")) and in_video(x.get("den")) and x["tu"] < x["den"]]
+        lau = [x for x in ro if x["to"] - x["from"] >= STILL_MIN]  # AI hay kể cả đoạn ngắn: lọc trước rồi mới cắt bớt
+        if lau or len(ro) == len(dung):  # còn mục đọc không ra thì không được nói «không thấy»
+            out["still"] = lau[:MAX_ISSUES]
     return out

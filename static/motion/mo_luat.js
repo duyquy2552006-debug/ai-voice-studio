@@ -17,7 +17,7 @@
   const TT_QUY = "https://www.tiktok.com/creator-academy/article/creator-rewards-program/?lang=en";
   const VN_NHAN_AI = "https://lsvn.vn/thong-bao-va-gan-nhan-nhan-biet-noi-dung-do-ai-tao-ra-the-nao-a172678.html";
 
-  // khi: tên điều kiện trong soat(). phai: việc bắt buộc (tô màu). Mỗi nơi hiện tối đa 3 dòng, dòng đứng trước được ưu tiên.
+  // khi: tên điều kiện trong soat(). phai: việc bắt buộc (tô màu). nhom: chỉ tính các nhóm chủ đề này. Việc bắt buộc luôn hiện; dòng nhắc thường chỉ hiện khi nơi đó chưa đủ 3 dòng.
   const LUAT = [
     { noi: "YouTube", khi: "nhay_cam", phai: true, link: YT_KIEM_TIEN,
       chu: "Có nhắc tới {nhom}. Hãy kể trải nghiệm hoặc giải thích có nguồn, đừng khuyên như chuyên gia. Nên tự thu giọng, không dùng nhân vật dẫn chuyện." },
@@ -27,6 +27,8 @@
     { noi: "YouTube", khi: "luon", link: YT_KIEM_TIEN, chu: "Phải có ý của riêng bạn. Chỉ đọc lại bài của người khác thì không kiếm được tiền." },
     { noi: "Facebook", khi: "may", phai: true, link: FB_KHAI_AI,
       chu: "Phải khai báo nội dung AI khi đăng, vì giọng máy đọc nghe như thật. Không khai thì video có thể không được đề xuất." },
+    { noi: "Facebook", khi: "nhay_cam", nhom: ["sức khỏe", "chính trị"], phai: true, link: FB_TINH,
+      chu: "Có nhắc tới {nhom}. Chuyện bệnh tật, chết chóc, và vấn đề xã hội, chính trị gây tranh cãi có thể bị giảm hoặc hạn chế tiền." },
     { noi: "Facebook", khi: "giong_nhau", phai: true, link: FB_GOC,
       chu: "Video này giống các video trước. Đăng nhiều video theo một khuôn mà không có ý riêng thì mất quyền kiếm tiền." },
     { noi: "Facebook", khi: "toan_chu", phai: true, link: FB_TINH,
@@ -41,8 +43,8 @@
     { noi: "TikTok", khi: "luon", link: TT_QUY, chu: "Video kiểu trình chiếu bị coi là chất lượng thấp: hình cần chuyển động theo lời." },
     { noi: "Việt Nam", khi: "may", phai: true, link: VN_NHAN_AI,
       chu: "Đăng để kiếm tiền thì phải ghi rõ giọng do AI tạo. Ghi ở mô tả là được: bấm «Chép mô tả» bên dưới." },
-    { noi: "Giọng nạp từ file", khi: "khong_ro", phai: true, link: VN_NHAN_AI,
-      chu: "Không rõ là giọng thật hay giọng AI. Nếu là giọng AI thì bật nhãn ở Facebook, TikTok và ghi vào mô tả. Bạn tự thu thì không cần." },
+    { noi: "Giọng không rõ nguồn", khi: "khong_ro", phai: true, link: VN_NHAN_AI,
+      chu: "Có đoạn không rõ là giọng thật hay giọng AI (nạp từ file, hoặc thu bằng bản app cũ). Nếu là giọng AI thì bật nhãn ở Facebook, TikTok và ghi vào mô tả. Bạn tự thu thì không cần." },
     { noi: "Giọng tự thu", khi: "chi_mic", link: VN_NHAN_AI, chu: "Không cần nhãn AI cho phần giọng." },
     { noi: "Ảnh", khi: "anh", link: YT_KHAI_AI, chu: "Có phải ảnh của bạn hoặc ảnh được phép dùng không? Nhớ ghi nguồn. Ảnh AI trông như thật thì phải khai báo khi đăng." }
   ];
@@ -183,14 +185,27 @@
       anh: canh.some((s) => s.beats.some((b) => b.kind === "image"))
     };
     const dem = {};
-    return LUAT.filter((l) => dung[l.khi] && (dem[l.noi] = (dem[l.noi] || 0) + 1) <= 3)
-      .map((l) => ({ noi: l.noi, link: l.link, phai: !!l.phai, chu: l.chu.replace("{nhom}", () => keNhom(nhom)).replace("{giong_nhau}", () => ke.join(", ")).replace("{toan_chu}", chu) }));
+    const cua = (l) => nhom.filter((n) => !l.nhom || l.nhom.includes(n.nhom));
+    const hop = LUAT.filter((l) => dung[l.khi] && (l.khi !== "nhay_cam" || cua(l).length));
+    hop.forEach((l) => { if (l.phai) dem[l.noi] = (dem[l.noi] || 0) + 1; });
+    return hop.filter((l) => l.phai || (dem[l.noi] = (dem[l.noi] || 0) + 1) <= 3)
+      .map((l) => ({ noi: l.noi, link: l.link, phai: !!l.phai, chu: l.chu.replace("{nhom}", () => keNhom(cua(l))).replace("{giong_nhau}", () => ke.join(", ")).replace("{toan_chu}", chu) }));
   }
 
+  const CAU_AI = "Giọng đọc trong video được tạo bằng AI từ giọng của chính tôi.";
   function moTa(title, v) {
     const anh = Core.parseScript(v.script).scenes.some((s) => s.beats.some((b) => b.kind === "image"));
-    return [String(title || "").trim() || "Tên video", v.giong && v.giong.may > 0.05 ? "Giọng đọc trong video được tạo bằng AI từ giọng của chính tôi." : "",
+    return [String(title || "").trim() || "Tên video", v.giong && v.giong.may > 0.05 ? CAU_AI : "",
       "Nguồn tham khảo:\n- ", anh ? "Nguồn ảnh:\n- " : ""].filter(Boolean).join("\n\n");
+  }
+
+  // Xuất lại: giữ nguyên chữ bạn đã sửa, chỉ thêm/bỏ câu khai báo giọng AI cho khớp video mới.
+  function giuMoTa(cu, v) {
+    const may = !!v.giong && v.giong.may > 0.05, co = cu.includes(CAU_AI);
+    if (may === co) return cu;
+    if (!may) return cu.replace(CAU_AI, "").replace(/\n{3,}/g, "\n\n").trim();
+    const [dau, ...sau] = cu.split("\n");
+    return [dau, "", CAU_AI, ...(sau.length && sau[0].trim() ? [""] : []), ...sau].join("\n");
   }
 
   // today: Date. "" = luật còn mới; quá 30 ngày thì trả câu nhắc.
@@ -210,15 +225,22 @@
   }
 
   function keGiong(v) {
-    const ten = { may: "máy đọc", mic: "tự thu", khong_ro: "nạp từ file" };
-    const ke = Object.keys(ten).filter((k) => v.giong[k] > 0.05).map((k) => ten[k] + " " + Math.max(1, Math.round(v.giong[k])) + " giây");
+    const ten = { may: "máy đọc", mic: "tự thu", khong_ro: "không rõ nguồn" };
+    const ke = Object.keys(ten).filter((k) => v.giong[k] > 0.05).map((k) => ten[k] + (v.uoc && k === "khong_ro" ? "" : " " + Math.max(1, Math.round(v.giong[k])) + " giây"));
     return "Giọng trong video: " + (ke.join(" · ") || "không có") + (v.uoc ? " (ước tính, vì video xuất bằng bản cũ)" : "") + ".";
   }
 
   // hooks: isOpen(id dự án) · title() · total() số giây của bản đang mở, cho video cũ chưa ghi độ dài
   function create($, hooks) {
     const box = $("moLuatOut");
-    let luot = 0, daSoat = null;
+    let luot = 0, daSoat = null, dangMo = "";
+
+    // Mô tả bạn đã sửa của từng dự án, giữ trong trình duyệt. Xóa trắng ô = lần sau lấy lại mẫu.
+    const khoaMoTa = (id) => "avs-mo-ta-" + id;
+    function nho(id) { try { return (localStorage.getItem(khoaMoTa(id)) || "").trim(); } catch (err) { return ""; } }
+    $("moMoTa").addEventListener("input", () => {
+      if (dangMo) try { localStorage.setItem(khoaMoTa(dangMo), $("moMoTa").value); } catch (err) { /* trình duyệt cấm lưu: vẫn chép được */ }
+    });
 
     const han = hanLuat(new Date());
     $("moLuatHan").textContent = han;
@@ -250,7 +272,9 @@
         p.append(el("strong", "", l.noi + ": "), l.chu + " ", xemLuat(l.link));
         return p;
       }), el("p", "mo-say", "Luật tra ngày " + NGAY_TRA + ". Bảng này chỉ để nhắc, không chắc chắn đủ mọi luật."));
-      $("moMoTa").value = moTa(hooks.title(), v);
+      const cu = nho(id);
+      $("moMoTa").value = cu ? giuMoTa(cu, v) : moTa(hooks.title(), v);
+      dangMo = id;
     }
 
     $("moMoTaChep").addEventListener("click", async () => {
@@ -265,5 +289,5 @@
     return { viet, show };
   }
 
-  global.MotionLuat = { NGAY_TRA, LUAT, chuDe, giong, soat, moTa, hanLuat, create };
+  global.MotionLuat = { NGAY_TRA, LUAT, chuDe, giong, soat, moTa, giuMoTa, hanLuat, create };
 })(window);
