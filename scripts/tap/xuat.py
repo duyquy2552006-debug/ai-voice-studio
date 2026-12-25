@@ -2,6 +2,8 @@
 
   xuat.py <tên tập>   → video/<ten>.mp4 + .srt (bản cũ cùng tên bị ghi đè)
 
+Máy soát (soat.py) chạy trước, còn lỗi thì không xuất. Lỗi cố ý thì ghi lý do vào bo_qua.json của tập.
+
 Hình: chạy lại đúng static/motion/mo_export.js của app (cách mã hóa, bắt khung bị bỏ rồi thử cách kế tiếp), chỉ thay chỗ vẽ và
 chỗ gửi khúc hình. Tiếng, ghép: gọi hàm của routes/motion_export.py và dsp.py.
 """
@@ -23,6 +25,7 @@ from typing import Any
 from chung import ROOT, Loi, chay, doc_cau, doc_tap, js, mo_trang
 
 import dsp
+import soat
 from routes import motion_export as mx
 
 FPS, HZ, RONG, CAO = mx.FPS, mx.TAKE_RATE, 1080, 1920
@@ -131,9 +134,12 @@ def kiem(mp4: Path, khung: int) -> str:
     return f"{RONG}x{CAO} · {khung} khung · {khung / FPS:.1f} giây · {v['codec_name']}"
 
 
-def lam(ds: list[str]) -> None:
+def lam(ds: list[str]) -> int:
     noi, d = doc_tap(ds[0])
     du, ra, t0 = doc_cau(noi), noi / "video", time.monotonic()
+    if soat.soat(noi, du):
+        print("KHÔNG XUẤT: sửa các lỗi trên trước, hoặc ghi lý do vào bo_qua.json")
+        return 1
     khung, ra_mp4 = max(1, math.ceil(du["dai"] * FPS - 1e-6)), ra / f"{d['ten']}.mp4"
     with tempfile.TemporaryDirectory(prefix="avs_xuat_", ignore_cleanup_errors=True) as thu, ThreadPoolExecutor(1) as pool:
         tam = Path(thu)
@@ -147,6 +153,7 @@ def lam(ds: list[str]) -> None:
         shutil.move(mp4, ra_mp4)
         ra_mp4.with_suffix(".srt").write_text(lam_srt(du), encoding="utf-8")
     print(f"DAT {ra_mp4} · {tom} · {ra_mp4.stat().st_size / 2**20:.1f} MB · {time.monotonic() - t0:.0f} giây")
+    return 0
 
 
 if __name__ == "__main__":

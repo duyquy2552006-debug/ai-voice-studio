@@ -110,7 +110,12 @@ def _hear(agy: str, video: Path, folder: Path, seconds: float) -> dict[str, Any]
         raise RuntimeError("file phụ đề .srt đã bị lưu lại kiểu chữ khác, hãy xuất lại video") from None
     if not cues:
         raise RuntimeError("video này không có phụ đề nên không có gì để so")
-    _join(["-y", "-hide_banner", "-loglevel", "error", "-i", str(video), "-vn", "-ac", "1", "-b:a", "64k", str(folder / "tieng.mp3")], seconds)
+    return hear_audio(agy, video, cues, folder, seconds)
+
+
+def hear_audio(agy: str, media: Path, cues: list[review_text.Cue], folder: Path, seconds: float) -> dict[str, Any]:
+    """Nghe file tiếng hoặc video rồi so với lời phải đọc. Bộ làm tập (scripts/tap/soat.py) gọi thẳng, trước khi có video."""
+    _join(["-y", "-hide_banner", "-loglevel", "error", "-i", str(media), "-vn", "-ac", "1", "-b:a", "64k", str(folder / "tieng.mp3")], seconds)
     heard = review_text.heard_text(_ask(agy, HEAR, folder, seconds))
     if not heard:
         raise RuntimeError("AI không nghe thấy lời nào")
