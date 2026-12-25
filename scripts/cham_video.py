@@ -1,6 +1,7 @@
 """Cổng 4 sao: nhờ Gemini gói Pro (`agy`, 0đ) chấm lời đọc hoặc video, mỗi thứ 3 lần rồi lấy điểm giữa.
 
-  cham_video.py loi <file.txt> [file2.txt …]   chấm lời (nhiều bản cùng lúc: xếp hạng); dòng «[tên đoạn]» bị bỏ qua
+  cham_video.py loi <file.txt> [file2.txt …]   chấm lời (nhiều bản cùng lúc: xếp hạng); dòng «[tên đoạn]» bị bỏ qua.
+                                               Bản nào qua thì soát tiếp TỪNG CÂU: chấm cả bài hay che mất câu dở
   cham_video.py video <file.mp4> [file2.mp4 …] chấm hình + so lời với file .srt cùng tên
 
 Lời / video được gửi cho Google: chỉ chạy cho video thuộc kế hoạch đã duyệt (docs/DECISIONS.md, 25/12/2026).
@@ -51,6 +52,8 @@ LAN, CAN = 3, 2  # chấm 3 lần, cần ít nhất 2 lần đủ mục
 MUC_DAT, SAN = 4.0, 3  # trung bình tối thiểu của mỗi nhóm, điểm thấp nhất cho 1 mục
 CUNG_LUC = 9  # số lượt agy chạy cùng lúc (3 bản × 3 lần); chủ yếu là chờ mạng
 MAX_LOI = 20_000  # ký tự
+DONG_DAI = 160  # dòng dài hơn thì tách theo dấu câu; ngắn hơn thì giữ cả dòng («Xong. Dọn đồ. Đổi tên.» là 1 nhịp)
+MANH = 12  # mảnh ngắn hơn («Xong.»), hoặc mở bằng chữ thường, thì nhập vào câu trước
 
 Luot = dict[str, Any]  # {"diem": {mục: 1–5}, "luat": [cờ trượt: câu/đoạn phạm] | None = chưa trả lời, "loi": [chỗ nên sửa]}
 
@@ -147,6 +150,60 @@ def gop(luot: list[Luot | None], nhom: Nhom) -> dict[str, Any]:
     return out
 
 
+def tach_cau(bai: str) -> list[str]:
+    """Lời (đã bỏ tên đoạn) → danh sách câu để đánh số. Mỗi dòng 1 câu; bài dán liền 1 dòng dài thì tách theo dấu câu + khoảng trắng («3.5» không bị cắt)."""
+    out: list[str] = []
+    for dong in bai.splitlines():
+        manh = re.split(r"(?<=[.!?…])\s+|(?<=[.!?…][\"”»])\s+", dong) if len(dong) > DONG_DAI else [dong]
+        dau = len(out)
+        for m in filter(None, (x.strip() for x in manh)):
+            if len(out) > dau and (len(m) < MANH or m[0].islower()):
+                out[-1] += " " + m
+            else:
+                out.append(m)
+    return out
+
+
+def doc_tung_cau(raw: Any, so_cau: int) -> dict[str, Any] | None:
+    """Câu trả lời soát từng câu → {"diem": [điểm từng câu], "tut": {số câu: vì sao}}. Thiếu câu, trùng câu, số câu lạ → None: có thể AI đã đếm lệch."""
+    if not isinstance(raw, dict) or not all(isinstance(raw.get(k), list) for k in ("cau", "tut")):
+        return None
+    diem: dict[int, int] = {}
+    for x in raw["cau"]:
+        so, cuon = (x.get("so"), x.get("cuon")) if isinstance(x, dict) else (None, None)
+        if type(so) is not int or type(cuon) is not int or not 1 <= cuon <= 5 or so in diem:
+            return None
+        diem[so] = cuon
+    if not all(isinstance(x, dict) and type(x.get("so")) is int for x in raw["tut"]):
+        return None  # có nêu mà đọc không ra câu nào: bỏ lượt, không được hiểu là «không tụt»
+    tut = {x["so"]: str(x.get("vi_sao") or "").strip() for x in raw["tut"]}
+    if set(diem) != set(range(1, so_cau + 1)) or not set(tut) <= set(diem):
+        return None
+    return {"diem": [diem[i] for i in range(1, so_cau + 1)], "tut": tut}
+
+
+def gop_tung_cau(luot: list[dict[str, Any] | None], cau: list[str]) -> dict[str, Any]:
+    """Các lượt soát → {"so_luot", "chan": {số câu: lý do in ra}, "nhac": […]}. Chặn: điểm giữa < 3, hoặc bị nêu tụt nhịp ≥ 2 lần."""
+    du = [x for x in luot if x]
+    out: dict[str, Any] = {"so_luot": len(du), "chan": {}, "nhac": []}
+    if len(du) < CAN:
+        return out
+    giua = [statistics.median_low([x["diem"][i] for x in du]) for i in range(len(cau))]
+    for i, c in enumerate(cau):
+        neu = [x["tut"][i + 1] for x in du if i + 1 in x["tut"]]
+        if giua[i] < SAN or len(neu) >= CAN:
+            out["chan"][i + 1] = f"câu {i + 1} (điểm {giua[i]}, bị nêu tụt {len(neu)}/{len(du)} lần) «{c}»" + (f": {neu[0]}" if neu and neu[0] else "")
+    i = 0
+    while i < len(giua):  # nhiều câu «bình thường» đi liền: từng câu không dở nhưng cả đoạn đều đều
+        j = i
+        while j < len(giua) and giua[j] == SAN:
+            j += 1
+        if j - i >= 3:
+            out["nhac"].append(f"câu {i + 1}–{j} đều đều (toàn 3 điểm), nên có 1 câu bất ngờ")
+        i = max(j, i + 1)
+    return out
+
+
 def diem_xep(k: dict[str, Any]) -> float:
     """Xếp hạng theo trung bình các nhóm có tính điểm; chưa chấm được thì đứng cuối."""
     tb = [v for ten, v in k["tb"].items() if ten not in CHI_BAO]
@@ -201,9 +258,39 @@ def cham(files: list[Path], kieu: str, agy: str) -> list[dict[str, Any]]:
             ket = [gop([v.result() for v in hang], LOI if kieu == "loi" else HINH) for hang in viec]
             for k, t in zip(ket, tai):
                 _them_doc_sai(k, t.result() if t else None)
+        if kieu == "loi":
+            _them_tung_cau(ket, bai, agy, hong, het)
         for k, h in zip(ket, hong):
             k["hong"] = sorted(set(h))
         return ket
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def _them_tung_cau(ket: list[dict[str, Any]], bai: list[str], agy: str, hong: list[list[str]], het: threading.Event) -> None:
+    """Bản nào đã qua vòng chấm cả bài thì soát từng câu. Không soát được thì chưa kết luận, không cho qua im lặng."""
+    lenh = (PROMPTS / "cham_tung_cau.txt").read_text(encoding="utf-8").strip()
+    qua = [i for i, k in enumerate(ket) if k["ket"] == "ĐẠT"]
+    cau = {i: tach_cau(bai[i]) for i in qua}
+    root = Path(tempfile.mkdtemp(prefix="avs_tungcau_"))
+    try:
+        cho = {i: [root / f"{i}_{n}" for n in range(LAN)] for i in qua}
+        for i, hang in cho.items():  # tạo đủ trước khi gọi, như ở cham()
+            for d in hang:
+                d.mkdir()
+                (d / "loi.txt").write_text("\n".join(f"{so}. {c}" for so, c in enumerate(cau[i], 1)), encoding="utf-8")
+        with ThreadPoolExecutor(CUNG_LUC) as pool:
+            viec = {i: [pool.submit(_thu, lambda i=i, d=d: doc_tung_cau(motion_review._ask(agy, lenh, d), len(cau[i])), hong[i], het) for d in hang]
+                    for i, hang in cho.items()}
+            for i, hang in viec.items():
+                k, soat = ket[i], gop_tung_cau([v.result() for v in hang], cau[i])
+                k["cau"], k["nhac"] = list(soat["chan"].values()), soat["nhac"]
+                if soat["so_luot"] < CAN:
+                    k["ket"] = "CHƯA CHẤM ĐƯỢC"
+                    k["vi_sao"].append(f"soát từng câu chỉ {soat['so_luot']}/{LAN} lần trả lời đủ")
+                elif soat["chan"]:
+                    k["ket"] = "CHƯA ĐẠT"
+                    k["vi_sao"].append("tụt nhịp ở câu " + ", ".join(map(str, soat["chan"])))
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -233,7 +320,7 @@ def in_ket(ten: str, k: dict[str, Any], nhom: Nhom) -> None:
     for n, cac in nhom.items():
         if n in k["tb"]:
             print(f"   {n} {k['tb'][n]:g}/5{' (chỉ báo)' if n in CHI_BAO else ''}: " + " · ".join(f"{cac[x]} {k['diem'][x]}" for x in cac))
-    for nhan, khoa in (("cờ", "luat"), ("nghe lại", "nghe_lai"), ("sửa", "loi"), ("lỗi chạy", "hong")):
+    for nhan, khoa in (("cờ", "luat"), ("viết lại", "cau"), ("nhắc", "nhac"), ("nghe lại", "nghe_lai"), ("sửa", "loi"), ("lỗi chạy", "hong")):
         for c in dict.fromkeys(k.get(khoa) or []):
             print(f"   - {nhan}: {c}")
 

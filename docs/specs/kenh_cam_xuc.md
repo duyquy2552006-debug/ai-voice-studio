@@ -23,6 +23,8 @@ Mỗi tập lấy một nỗi lo nhỏ đời thường, cười với nó, đem
 
 **Nhân vật quen mặt:** đám đông có một nhân vật áo vàng luôn là người bị quê, có mắt, miệng, biết giật mình, đỏ mặt, nhìn trộm. Là hình vẽ, không phải người giả như thật, không đóng vai chuyên gia.
 
+**Bài học tập đầu (25/12/2026):** đoạn thí nghiệm giữa bài là chỗ muốn lướt trong hầu hết lượt Gemini xem (cả 3 bản), rút 2 giây vẫn bị chê vì giọng kể đều và hình phòng họp đứng lâu. Tập sau: thí nghiệm ≤ 10 giây, kể bằng chính nhân vật đang quê (không mở bằng «Có nhóm nghiên cứu…»), đổi hình mỗi 2–3 giây. Tình huống ai cũng từng dính (vẫy nhầm người) giữ người xem 3 giây đầu tốt hơn tình huống lạ (mặc áo trái).
+
 ## 3. Kho chủ đề (không theo tin nóng)
 | # | Tập | Dạng | Bất ngờ | Nguồn |
 |---|---|---|---|---|
@@ -46,6 +48,8 @@ Trước khi làm tập nào thì mở nguồn gốc của tập đó kiểm l�
 | Hồn | đồng cảm («đúng là mình»), cảm xúc đổi từ đầu tới cuối, nhẹ lòng, muốn gửi cho ai | tính **riêng**, cũng ≥ 4 và không mục nào < 3, để điểm nền cao không che được bài khô |
 | Hài | có chỗ cười có duyên không, chép đúng câu | **chỉ báo, không dùng để đậu hay trượt**: AI chấm hài kém |
 | Cờ trượt | giảng đạo, bi lụy, sáo rỗng, chế giễu, khuyên như chuyên gia, xin tim | ≥ 2/3 lần nêu thì trượt dù điểm cao |
+
+**Soát từng câu (từ 26/12/2026):** bài qua được bảng trên thì máy đánh số câu, Gemini chấm độ cuốn từng câu 3 lần. Câu dưới 3 điểm hoặc bị nêu tụt nhịp ≥ 2/3 lần thì viết lại; 3 câu liền toàn 3 điểm thì chỉ nhắc. Lý do: điểm cả bài che mất câu dở. Đạt rồi **người dùng đọc lời và gật** mới đọc giọng: AI không biết bài có buồn cười thật không.
 
 Hình thêm nhóm hồn: **nhân vật** (có biểu cảm, hành động gây cười hoặc chạm) · **khoảng nghỉ** (có nghỉ trước câu bất ngờ và sau câu chạm). Mọi điểm phải kèm câu hoặc giây làm bằng chứng. Không chấm chất giọng: đã thử, AI cho 2 video khác nhau điểm y hệt; giọng hay hay không do bạn nghe.
 **Bài kiểm bộ chấm:** bài sến, bài hài vô duyên và bài sách giáo khoa phải trượt; bài khô nhưng đúng («23 người trùng sinh nhật») phải thua rõ ở nhóm hồn.
