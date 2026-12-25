@@ -97,14 +97,19 @@ def plan_target(path: Path, work: Path = WORK) -> str:
 
 
 def thieu_kiem_tien(text: str) -> str:
-    """Kế hoạch đã xét mục tiêu kiếm tiền chưa (docs/KIEM_TIEN.md); "" = đạt. «không liên quan» phải kèm lý do."""
+    """Kế hoạch đã trả lời đủ 5 câu hỏi ở docs/KIEM_TIEN.md chưa («1) … 5) …»); "" = đạt. «không liên quan» phải kèm lý do."""
     m = re.search(r"^[-*\s]*Kiếm tiền:[ \t]*(.*)$", text, flags=re.M)
     y = m.group(1).strip() if m else ""
     if not y or y.startswith("<"):
         return "thiếu dòng «Kiếm tiền:»"
     if re.fullmatch(r"không liên quan\W*", y, flags=re.I):
         return "dòng «Kiếm tiền:» chưa ghi lý do"
-    return ""
+    if re.match(r"không liên quan\b", y, flags=re.I):
+        return ""
+    manh = re.split(r"(?:^|(?<=\s))([1-5])\)", y)
+    dap = dict(zip(manh[1::2], manh[2::2]))
+    trong = [k for k in "12345" if not re.search(r"\w", dap.get(k, "")) or dap[k].strip().startswith("<")]
+    return f"dòng «Kiếm tiền:» chưa trả lời câu {', '.join(trong)}" if trong else ""
 
 
 def thieu_tra_ngoai(text: str) -> str:
@@ -193,7 +198,7 @@ def main() -> int:
         if not path.is_file():
             sys.exit(f"Không thấy file: {f}")
         if mode == "plan" and (thieu := thieu_kiem_tien(path.read_text(encoding="utf-8-sig"))):
-            sys.exit(f"Chưa gọi Gemini: {thieu}. Đọc docs/KIEM_TIEN.md rồi ghi «Kiếm tiền: <giúp gì, rủi ro gì>», "
+            sys.exit(f"Chưa gọi Gemini: {thieu}. Đọc docs/KIEM_TIEN.md rồi ghi «Kiếm tiền: 1) … 2) … 3) … 4) … 5) …», "
                      "hoặc «Kiếm tiền: không liên quan – <lý do>».")
         if mode == "plan" and (thieu := thieu_tra_ngoai(path.read_text(encoding="utf-8-sig"))):
             sys.exit(f"Chưa gọi Gemini: {thieu}. Tra mạng trước rồi ghi «Tra ngoài: <thấy gì – link>», "

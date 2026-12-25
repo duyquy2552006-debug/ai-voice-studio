@@ -3,7 +3,8 @@
     python scripts/pr.py mo --title "type(scope): ..." --body-file <file> [--ke-hoach docs/plans/<file>.md] [--van-lam "lý do"]
     python scripts/pr.py xong [SO_PR]
 
-mo   : (title `feat…`) docs/BUOI_THU.md còn > 5 mục `- [ ]` → dừng ngay, trừ khi có --van-lam
+mo   : (title `feat…`) docs/BUOI_THU.md còn > 5 mục `- [ ]` → dừng ngay, trừ khi có --van-lam;
+       chưa trả lời 5 câu «Kiếm tiền:» trong kế hoạch (không có kế hoạch thì trong mô tả PR) → dừng
        → cây sạch, không ở main → merge origin/main → kiem_tra.py phải DAT
        → chạm trang web (static/, routes/motion*, routes/polish.py) thì smoke_studio.py --edge
          phải SMOKE_OK, không dòng BLOCKED → push → mở PR (hoặc lấy PR đang mở)
@@ -151,6 +152,19 @@ def _canh_buoi_thu(title: str, van_lam: str | None) -> None:
     print(f"- buoi thu: con {len(muc)} muc, van lam vi: {van_lam.strip()}")
 
 
+def _canh_kiem_tien(title: str, body_file: str, ke_hoach: str | None) -> None:
+    """PR `feat` phải trả lời 5 câu hỏi kiếm tiền (docs/KIEM_TIEN.md): trong kế hoạch, không có kế hoạch thì trong mô tả PR."""
+    if not la_feat(title):
+        return
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from hoi_gemini import thieu_kiem_tien
+    f = ke_hoach or body_file
+    if thieu := thieu_kiem_tien(_doc(ROOT / f)):
+        raise Dung(f"- kiem tien: {f}: {thieu}. Doc docs/KIEM_TIEN.md roi ghi «Kiếm tiền: 1) … 5) …» "
+                   "hoac «Kiếm tiền: không liên quan – <ly do>»")
+    print("- kiem tien: da tra loi")
+
+
 def _smoke_phong_video() -> None:
     """Chạy sau kiem_tra, không song song: cả hai dùng chung workspace_data.
 
@@ -235,6 +249,7 @@ def cmd_mo(a: argparse.Namespace) -> int:
         if not (ROOT / f).is_file():
             raise Dung(f"- tham so: khong thay file {f}")
     _canh_buoi_thu(a.title, a.van_lam)
+    _canh_kiem_tien(a.title, a.body_file, a.ke_hoach)
     branch = _branch_sach()
     print(f"- nhanh: {branch} (sach)")
     _must(["git", "fetch", "origin"], "fetch", 120)
