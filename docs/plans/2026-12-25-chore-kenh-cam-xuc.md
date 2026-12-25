@@ -1,10 +1,11 @@
 # Kênh cảm xúc, hài, giá trị tinh thần: đổi bộ AI chấm và làm tập đầu
-Trạng thái: Xong #49 · Người làm: Claude
+Trạng thái: Đang làm (bộ chấm đã gộp #49, còn tập đầu) · Người làm: Claude
 Nhánh: chore/kenh-cam-xuc (tách từ main) · PR: #49 · Tạo: 2026-12-25 · Cập nhật: 2026-12-25
 
 ## Nhật ký
 - 2026-12-25: đã viết thiết kế kênh, chạy thử bộ chấm mới trên 11 bài. · Bước tiếp: GĐ1, đồng thời viết 3 bản lời của GĐ2.
 - 2026-12-25: người dùng duyệt; bộ chấm mới xong; 3 bản lời tập đầu đều ĐẠT (nền 4,3–4,5 · hồn 4,5–4,8 · hài 4–5), «ý riêng» lên 4 nhờ con vịt giấu trong đám đông để thử chính người xem. · Bước tiếp: người dùng chọn bản lời + góp 1 câu chuyện → đọc giọng, làm hình.
+- 2026-12-25: bộ chấm mới đã gộp vào main (#49). · Bước tiếp: chờ người dùng chọn 1 trong 3 bản lời ở `workspace_data/outputs/tap_ao_trai/` và góp 1 câu chuyện ngượng có thật; rồi mới đọc giọng, làm hình (nhánh feat/tap-ao-trai).
 
 ## Bối cảnh
 Người dùng: kênh phải mang cảm xúc, hài, giá trị tinh thần; được đổi bộ AI chấm và mọi thứ liên quan. Thay cho bản nháp «khán giả khó tính», chỉ giữ lại vòng chê của nó, bỏ so mù.
