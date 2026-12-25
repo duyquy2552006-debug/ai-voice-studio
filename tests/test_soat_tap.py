@@ -63,6 +63,23 @@ def test_luat_chu() -> None:
     assert soat.luat_chu(_khung(_chu("XE BUÝT", 0, 1, o=(1000, 300, 1400, 360)), _chu("XE BUÝT", 1, 3))) == []
 
 
+def test_chu_trung_va_so_dang_dem() -> None:
+    # cùng 1 chữ hiện 2 chỗ: chữ to không được che chữ nhỏ, chữ trong khung không che chữ ngoài khung
+    assert _ma(soat.luat_chu(_khung(_chu("Người Khác", 0, 3, co=80), _chu("Người Khác", 0, 3, co=20)))) == ["nho:Người Khác"]
+    assert _ma(soat.luat_chu(_khung(_chu("BÁN", 0, 3), _chu("BÁN", 0, 3, o=(1100, 300, 1300, 360))))) == ["ngoai:BÁN"]
+    # số nhảy 0,1 giây một lần chỉ cần số cuối đủ giờ; chữ thường thay nhau thì vẫn bắt
+    dem = [_chu(str(i), i * .1, (i + 1) * .1) for i in range(1, 20)]
+    assert soat.luat_chu(_khung(*dem, _chu("20", 2, 4))) == []
+    assert _ma(soat.luat_chu(_khung(*dem, _chu("20", 2, 2.2)))) == ["ngan:20"]
+    assert _ma(soat.luat_chu(_khung(_chu("một hai", 0, .3), _chu("ba bốn năm", .3, 3)))) == ["ngan:một hai"]
+
+
+def test_danh_so() -> None:
+    loi = soat.danh_so([{"ma": "ngan:x", "giay": 40, "gi": ""}, {"ma": "ngan:x", "giay": 1, "gi": ""}])
+    assert _ma(loi) == ["ngan:x", "ngan:x#2"] and loi[0]["giay"] == 1
+    assert [x["giay"] for x in soat.bo_qua(loi, {"ngan:x": "cố ý cho hài"})[0]] == [40], "bỏ qua 1 chỗ không được che chỗ kia"
+
+
 def test_luat_chim() -> None:
     assert _ma(soat.luat_chim(_khung(_chu("Nguồn", 0, 3, noi=1.6), _chu("rõ", 0, 3, noi=2.4)))) == ["chim:Nguồn"]
     assert soat.luat_chim(_khung(_chu("thoáng", 0, .4, noi=1.1), _chu("phụ", 0, 3, noi=1, pd=True))) == []
@@ -85,6 +102,7 @@ def test_luat_dung_hinh_va_do_dai() -> None:
     deu = [i * 4.0 for i in range(16)]
     assert soat.luat_dung_hinh(deu, DU) == []
     assert _ma(soat.luat_dung_hinh([0, 6.5, *deu[3:]], DU)) == ["dung:K1", "dung:K2"], "6,5 giây ở K1 và 5,5 giây ở K2"
+    assert soat.luat_dung_hinh([0, 3.3, 8.3, *[8.3 + i * 4 for i in range(1, 14)]], DU) == [], "đúng 5 giây (8.3 - 3.3 > 5 vì số lẻ) thì không phải lỗi"
     assert _ma(soat.luat_dung_hinh(deu[:-2], DU)) == ["dung:K2"], "đứng hình ở cuối bài cũng phải bắt"
     assert soat.luat_do_dai(DU) == [] and _ma(soat.luat_do_dai({"dai": 60.4})) == ["dai"] and _ma(soat.luat_do_dai({"dai": 90})) == ["dai"]
 
@@ -116,6 +134,8 @@ def test_luat_nghe() -> None:
     assert soat.luat_nghe([[x(5, "chào", "cho")], []]) == [], "1/2 lượt thì im"
     ra = soat.luat_nghe([[x(5, "chào", "cho"), x(9, "này", "nè")], [x(5.4, "chào", "chò"), x(30, "này", "nè")]])
     assert _ma(ra) == ["nghe:chào"] and "«cho», «chò»" in ra[0]["gi"], ra
+    assert _ma(soat.luat_nghe([[x(5, "vịt", "vít")], [x(5, "vịt đang bơi", "vít đang bay")]])) == ["nghe:vịt"], "lượt kia gộp thêm chữ sai kế bên"
+    assert soat.luat_nghe([[x(5, "vịt", "vít")], [x(5.2, "bơi", "bay")]]) == []
     assert _ma(soat.luat_nghe([[x(16, "", "á")], [x(16.3, "", "á")]])) == ["nghe:+á"], "tiếng thừa phải có mã riêng để bỏ qua được"
     assert soat.luat_nghe([[x(16, "", "á")], [x(16.3, "", "ừ")]]) == []
 
@@ -146,7 +166,7 @@ def test_nghe_nho_ket_qua() -> None:
     def hear(_agy: str, media: Path, cues: list[Any], cho: Path, giay: float) -> dict[str, Any]:
         assert media.name == "tron.wav" and cues[0] == (.25, 5, "Một hai") and len([d for d in cho.parent.iterdir() if d.is_dir()]) == 2
         goi.append(cho)
-        return {"diffs": [{"sec": 1, "want": "hai", "got": "hài", "before": ""}], "heard": "x"}
+        return {"diffs": [], "heard": "một hài ba"}
 
     def hong(*_: Any) -> Any:
         raise RuntimeError("Individual quota reached")
@@ -158,6 +178,8 @@ def test_nghe_nho_ket_qua() -> None:
         with patch.object(soat.motion_review, "hear_audio", hear):
             assert _ma(soat.nghe(noi, DU)) == ["nghe:hai"] and len(goi) == 2 and not goi[0].parent.exists()
             assert _ma(soat.nghe(noi, DU)) == ["nghe:hai"] and len(goi) == 2, "tiếng không đổi thì không hỏi lại"
+            with patch.object(soat.review_text, "compare", lambda *_: []):
+                assert soat.nghe(noi, DU) == [] and len(goi) == 2, "đổi từ điển hoặc luật so thì có tác dụng ngay"
             tieng.ghi_wav(noi / "tron.wav", _pcm(5000))
             soat.nghe(noi, DU)
             assert len(goi) == 4, "tiếng đổi thì phải nghe lại"
@@ -200,14 +222,15 @@ def test_do_hinh_that() -> None:
         print("BO QUA: máy không có Edge")
         return
     canh = """const CANH = {
-      K1(t) { pho(1); chu("chữ bé tí", 540, 300, 30); chu("LÒI RA NGOÀI", 1000, 500, 80); if (t > 2 && t < 2.5) chu("chữ dài mà lướt nhanh quá", 540, 700, 60); chu("ĐÈ PHỤ ĐỀ", 540, 1550, 80); o(0, 900, 1080, 300, 0, "#241c3d"); chu("chìm nghỉm", 540, 1000, 60, "#3a3052"); chuVien("có viền", 540, 1150, 60, "#241c3d"); phong(540, 600, 2, () => chu("vừa", 0, 0, 30)); },
+      K1(t) { pho(1); chu("chữ bé tí", 540, 300, 30); chu("LÒI RA NGOÀI", 1000, 500, 80); if (t > 2 && t < 2.5) chu("chữ dài mà lướt nhanh quá", 540, 700, 60); chu("ĐÈ PHỤ ĐỀ", 540, 1550, 80); o(0, 900, 1080, 300, 0, "#241c3d"); chu("chìm nghỉm", 540, 1000, 60, "#3a3052"); chuVien("có viền", 540, 1150, 60, "#241c3d"); chu("mờ như sương", 540, 940, 60, "#ffffff11");
+        chu("bị thẻ che", 540, 1300, 30); o(200, 1240, 680, 120, 0, "#fff"); chu("thẻ mới", 540, 1320, 60); trong(() => { g.beginPath(); g.rect(0, 0, 10, 10); g.clip(); chu("bị cắt mất", 540, 1250, 30, "#000"); }); phong(540, 600, 2, () => chu("vừa", 0, 0, 30)); },
       K2(t) { o(0, 0, 1080, 1920, 0, t < 9 ? "#f00" : "#00f"); },
     };"""
     with _tap() as noi:
         (noi / "canh.js").write_text(canh, encoding="utf-8")
         h = soat.do_hinh(noi, {**DU, "dai": 13.0})
     assert sorted(_ma(soat.luat_chu(h["khung"]))) == ["ngan:chữ dài mà lướt nhanh quá", "ngoai:LÒI RA NGOÀI", "nho:chữ bé tí"], soat.luat_chu(h["khung"])
-    assert _ma(soat.luat_chim(h["khung"])) == ["chim:chìm nghỉm"], soat.luat_chim(h["khung"])
+    assert _ma(soat.luat_chim(h["khung"])) == ["chim:chìm nghỉm", "chim:mờ như sương"], soat.luat_chim(h["khung"])
     assert {x.split("|")[1] for x in _ma(soat.luat_de(h["khung"]))} == {"phụ đề"}, soat.luat_de(h["khung"])
     assert h["doi"][0] == 0 and 5.9 <= h["doi"][1] <= 6.1 and abs(h["doi"][-1] - 9) < .11 and _ma(soat.luat_dung_hinh(h["doi"], DU | {"dai": 13.0})) == ["dung:K1"], h["doi"]
 

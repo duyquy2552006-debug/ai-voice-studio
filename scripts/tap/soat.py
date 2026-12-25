@@ -16,6 +16,7 @@ import shutil
 import sys
 import tempfile
 from array import array
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -24,7 +25,8 @@ import tieng
 from chung import DAY, Loi, chay, doc_cau, doc_tap, js, mo_trang
 
 import agy_cli
-from routes import motion_review
+from routes import motion_review, review_text
+from routes.abbr_store import _load_abbreviations
 
 RONG, CAO, BUOC = 1080, 1920, .1
 # Ngưỡng là của mình (không thấy nguồn chính thức nào), chỉnh theo số người xem thật. Hiện chỉ có video ngắn dọc.
@@ -44,31 +46,43 @@ def _so_chu(s: str) -> int:
 # ---------- luật (hàm thuần, chạy được trên GitHub) ----------
 def cac_dot(khung: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Gom từng khung thành từng đợt chữ hiện: {"s", "tu", "o": [(giây, cỡ, ô chữ)]}. Mất quá 0,25 giây rồi hiện lại là đợt mới. Bỏ phụ đề."""
-    mo: dict[str, dict[str, Any]] = {}
+    mo: dict[tuple[str, int], dict[str, Any]] = {}
     ra = []
     for k in khung:
+        dem: Counter[str] = Counter()
         for c in k["chu"]:
             if c["pd"] or c["ro"] < .5 or c["co"] < 8:
                 continue
-            d = mo.get(c["s"])
+            dem[c["s"]] += 1
+            khoa = c["s"], dem[c["s"]]  # cùng 1 chữ hiện 2 chỗ (1 to, 1 nhỏ) thì soát từng chỗ
+            d = mo.get(khoa)
             if not d or k["t"] - d["o"][-1][0] > .25:
-                d = mo[c["s"]] = {"s": c["s"], "tu": k["t"], "o": []}
+                d = mo[khoa] = {"s": c["s"], "tu": k["t"], "o": []}
                 ra.append(d)
             d["o"].append((k["t"], c["co"], c["o"]))
     return ra
 
 
+def _dang_dem(d: dict[str, Any], cac: list[dict[str, Any]]) -> bool:
+    """Số đang nhảy (1, 2, 3…): ngay sau đó 1 số khác hiện đúng chỗ này. Chỉ số cuối cùng mới cần đủ giờ đọc."""
+    def la_so(s: str) -> bool:
+        return any(c.isdigit() for c in s) and not any(c.isalpha() for c in s)
+
+    t, _, o = d["o"][-1]
+    return la_so(d["s"]) and any(la_so(x["s"]) and x["s"] != d["s"] and 0 < x["tu"] - t < .25 and all(abs((x["o"][0][2][i] + x["o"][0][2][i + 2]) - (o[i] + o[i + 2])) < 80 for i in (0, 1)) for x in cac)
+
+
 def luat_chu(khung: list[dict[str, Any]]) -> list[LoiSoat]:
     """Chữ quá nhỏ; không đủ giờ để đọc (chỉ tính lúc chữ đã gần đủ to và nằm trọn trong khung)."""
-    ra = []
-    for d in cac_dot(khung):
+    ra, cac = [], cac_dot(khung)
+    for d in cac:
         s, to = d["s"], max(co for _, co, _ in d["o"])
         if round(to) < CO_CHU and _so_chu(s) >= 2:
             ra.append({"ma": f"nho:{s}", "giay": d["tu"], "gi": f"chữ «{s}» nhỏ {to:.0f}px, cần {CO_CHU}"})
         ro = [(t, o, .08 * (o[2] - o[0])) for t, co, o in d["o"] if co >= .6 * to]
         trong = [t for t, o, le in ro if o[0] >= -le and o[2] <= RONG + le and o[1] >= 0 and o[3] <= CAO]
         thay, can = len(set(trong)) * BUOC, .3 + _so_chu(s) / 15
-        if thay < can - BUOC / 2 - .001:  # sai số nửa bước lấy mẫu
+        if thay < can - BUOC / 2 - .001 and not _dang_dem(d, cac):  # sai số nửa bước lấy mẫu
             ngoai = len(trong) < len(ro)
             ra.append({"ma": f"{'ngoai' if ngoai else 'ngan'}:{s}", "giay": d["tu"],
                        "gi": f"chữ «{s}» đọc được {thay:.1f} giây, cần {can:.1f}" + (" (bị ra ngoài khung)" if ngoai else "")})
@@ -79,7 +93,7 @@ def luat_chim(khung: list[dict[str, Any]]) -> list[LoiSoat]:
     """Màu chữ gần giống nền dưới nó từ 0,5 giây trở lên."""
     lau: dict[str, list[float]] = {}
     for k in khung:
-        for s in {c["s"] for c in k["chu"] if not c["pd"] and c["ro"] >= .5 and c["co"] >= 8 and c["noi"] < NOI}:
+        for s in {c["s"] for c in k["chu"] if not c["pd"] and c["ro"] > .02 and c["co"] >= 8 and c["noi"] < NOI}:
             lau.setdefault(s, []).append(k["t"])
     return [{"ma": f"chim:{s}", "giay": t[0], "gi": f"chữ «{s}» chìm vào nền {len(t) * BUOC:.1f} giây"} for s, t in lau.items() if len(t) >= 5]
 
@@ -107,7 +121,7 @@ def luat_dung_hinh(doi: list[float], du: dict[str, Any]) -> list[LoiSoat]:
     """Hình gần như không khác quá 5 giây. Mã lỗi theo câu đang đọc để không lệch khi giờ xê dịch."""
     ra = []
     for a, b in zip(doi, [*doi[1:], du["dai"]]):
-        if b - a > HINH_DUNG:
+        if b - a > HINH_DUNG + BUOC / 2:
             cau = [c["k"] for c in du["cau"] if c["tu"] <= a + .1] or [du["cau"][0]["k"]]
             ra.append({"ma": f"dung:{cau[-1]}", "giay": a, "gi": f"hình ít đổi {b - a:.1f} giây ({a:.1f}–{b:.1f}), tối đa {HINH_DUNG:g}"})
     return ra
@@ -135,15 +149,31 @@ def luat_tieng_dong(giong: array[int], tron: array[int], hz: int, du: dict[str, 
 
 
 def luat_nghe(luot: list[list[dict[str, Any]]]) -> list[LoiSoat]:
-    """Chỗ nghe khác lời ở MỌI lượt: cùng chữ phải đọc (hoặc cùng 1 tiếng thừa), lệch nhau dưới 1 giây."""
+    """Chỗ nghe khác lời ở MỌI lượt: có chung chữ phải đọc (hoặc cùng 1 tiếng thừa) và gần nhau. Không đòi giống hệt:
+    1 lượt nghe sai thêm chữ kế bên thì 2 chỗ sai bị gộp làm 1."""
+    def cung_cho(x: dict[str, Any], y: dict[str, Any]) -> bool:
+        if not x["want"] or not y["want"]:
+            return x["want"] == y["want"] and x["got"] == y["got"] and abs(y["sec"] - x["sec"]) < 1
+        return bool(set(x["want"].split()) & set(y["want"].split())) and abs(y["sec"] - x["sec"]) < 1.5
+
     dau, *con = luot
     ra = []
     for x in dau:
-        trung = [next((y for y in kia if y["want"] == x["want"] and (x["want"] or y["got"] == x["got"]) and abs(y["sec"] - x["sec"]) < 1), None) for kia in con]
+        trung = [next((y for y in kia if cung_cho(x, y)), None) for kia in con]
         if all(trung):
             got = ", ".join(dict.fromkeys(f"«{y['got']}»" for y in (x, *trung)))
             ra.append({"ma": f"nghe:{x['want']}" if x["want"] else f"nghe:+{x['got']}", "giay": x["sec"],
                        "gi": f"phải là «{x['want']}», AI nghe thành {got}" if x["want"] else f"AI nghe thừa tiếng {got}"})
+    return ra
+
+
+def danh_so(loi: list[LoiSoat]) -> list[LoiSoat]:
+    """Xếp theo giờ; lỗi trùng mã thì thêm #2, #3… để bỏ qua 1 chỗ cố ý không che mất chỗ sai thật."""
+    dem: Counter[str] = Counter()
+    ra = []
+    for x in sorted(loi, key=lambda x: x["giay"]):
+        dem[x["ma"]] += 1
+        ra.append({**x, "ma": x["ma"] + (f"#{dem[x['ma']]}" if dem[x["ma"]] > 1 else "")})
     return ra
 
 
@@ -164,17 +194,22 @@ def do_hinh(noi: Path, du: dict[str, Any]) -> dict[str, Any]:
 
 
 def nghe(noi: Path, du: dict[str, Any]) -> list[LoiSoat]:
-    """Gemini nghe cả bài 2 lượt (0đ). Nhớ kết quả theo đúng bản tiếng + lời; chưa nghe được thì là 1 lỗi, không cho qua im lặng."""
+    """Gemini nghe cả bài 2 lượt (0đ). Chỉ nhớ lời đã nghe, còn so với lời phải đọc thì làm lại mỗi lần: thêm từ viết tắt vào
+    từ điển hoặc đổi luật là có tác dụng ngay. Chưa nghe được thì là 1 lỗi, không cho qua im lặng."""
+    def so(ds: list[str]) -> list[LoiSoat]:
+        tu_dien = _load_abbreviations(for_tts=True)
+        return luat_nghe([review_text.compare(cues, x, tu_dien) for x in ds])
+
     cues = [(c["tu"], c["den"], c["loi"]) for c in du["cau"]]
     dau = hashlib.sha256((noi / "tron.wav").read_bytes() + json.dumps(cues).encode()).hexdigest()[:16]
     nho = noi / "nghe.json"
     try:
         cu = json.loads(nho.read_text(encoding="utf-8"))
         if cu["dau"] == dau:
-            return cu["loi"]
+            return so(cu["nghe"])
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    ket: list[list[dict[str, Any]]] = []
+    ket: list[str] = []
     hong: list[str] = []
     if agy := agy_cli.find_agy():
         root = Path(tempfile.mkdtemp(prefix="avs_nghetap_"))
@@ -185,7 +220,7 @@ def nghe(noi: Path, du: dict[str, Any]) -> list[LoiSoat]:
             with ThreadPoolExecutor(LAN_NGHE) as pool:
                 for v in [pool.submit(motion_review.hear_audio, agy, noi / "tron.wav", cues, d, du["dai"]) for d in cho]:
                     try:
-                        ket.append(v.result()["diffs"])
+                        ket.append(v.result()["heard"])
                     except (RuntimeError, OSError, ValueError) as exc:
                         hong.append(str(exc)[:200])
         finally:
@@ -194,9 +229,8 @@ def nghe(noi: Path, du: dict[str, Any]) -> list[LoiSoat]:
         hong.append("không thấy Antigravity trên máy")
     if len(ket) < LAN_NGHE:
         return [{"ma": "chua-nghe", "giay": 0, "gi": "AI chưa nghe được bản tiếng này: " + "; ".join(dict.fromkeys(hong))}]
-    loi = luat_nghe(ket)
-    nho.write_text(json.dumps({"dau": dau, "loi": loi}, ensure_ascii=False, indent=1), encoding="utf-8")
-    return loi
+    nho.write_text(json.dumps({"dau": dau, "nghe": ket}, ensure_ascii=False, indent=1), encoding="utf-8")
+    return so(ket)
 
 
 def soat(noi: Path, du: dict[str, Any], chi_tieng: bool = False) -> list[LoiSoat]:
@@ -213,8 +247,8 @@ def soat(noi: Path, du: dict[str, Any], chi_tieng: bool = False) -> list[LoiSoat
         bang = json.loads(f.read_text(encoding="utf-8-sig")) if f.is_file() else {}
     except ValueError as exc:
         raise Loi(f"bo_qua.json hỏng: {exc}") from exc
-    con, ghi = bo_qua(loi, bang)
-    for x in sorted(con, key=lambda x: x["giay"]):
+    con, ghi = bo_qua(danh_so(loi), bang)
+    for x in con:
         print(f"  - giây {x['giay']:.1f}: {x['gi']}   [{x['ma']}]")
     for g in ghi:
         if not (chi_tieng and "thừa" in g):
