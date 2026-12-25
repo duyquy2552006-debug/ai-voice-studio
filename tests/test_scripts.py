@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import datetime as dt
 import io
 import json
 import os
@@ -13,6 +14,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -20,6 +22,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import do_token  # noqa: E402
 import hoi_gemini  # noqa: E402
 import pr  # noqa: E402
+import session_brief  # noqa: E402
 
 PLAN = """# Kế hoạch thử
 Trạng thái: Đang làm · Người làm: Claude
@@ -91,7 +94,8 @@ def _muc(n: int) -> str:
 
 
 def _chay_mo(title: str, *them: str, muc: int = 0, files: str = "docs/a.md",
-             smoke: tuple[int, str] = (0, "PASS    edge        ok\nSMOKE_OK"), muc_main: int | None = None) -> tuple[int, str, list[str]]:
+             smoke: tuple[int, str] = (0, "PASS    edge        ok\nSMOKE_OK"), muc_main: int | None = None,
+             than: str = "Kiếm tiền: không liên quan – thử", ma: str = "utf-8") -> tuple[int, str, list[str]]:
     """Chạy `pr.py mo` thật, chỉ giả lệnh ngoài (`_run`). Trả (mã thoát, chữ in ra, các lệnh đã gọi)."""
     goi: list[str] = []
 
@@ -119,10 +123,12 @@ def _chay_mo(title: str, *them: str, muc: int = 0, files: str = "docs/a.md",
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "BUOI_THU.md"
         f.write_bytes(_muc(muc).encode("utf-8"))
+        body = Path(tmp) / "pr.md"
+        body.write_text(than, encoding=ma)
         pr._run, pr._ngu_canh, pr.BUOI_THU = gia, lambda: None, f
         try:
             with contextlib.redirect_stdout(out):
-                code = pr.main(["mo", "--title", title, "--body-file", "AGENTS.md", *them])
+                code = pr.main(["mo", "--title", title, "--body-file", str(body), *them])
         finally:
             pr._run, pr._ngu_canh, pr.BUOI_THU = cu
     return code, out.getvalue(), goi
@@ -149,6 +155,39 @@ def test_cong_buoi_thu() -> None:
         code, out, goi = _chay_mo(title, "--van-lam", "  ", muc=6)
         assert code == 1 and "--van-lam" in out and goi == [], (out, goi)
     print("[OK] pr.mo cong buoi thu")
+
+
+NAM_CAU = "Kiếm tiền: 1) khác nhau thật; 2) của bạn; 3) đi theo lời; 4) không có người giả; 5) cả hai"
+
+
+def test_cong_kiem_tien() -> None:
+    for title, than, them in (("feat: a", NAM_CAU, ()), ("feat: a", "Kiếm tiền: không liên quan – công cụ nội bộ", ()),
+                              ("fix: a", "không có dòng nào", ()), ("chore(scripts): a", "", ()),
+                              ("feat: a", "không có dòng nào", ("--ke-hoach", "docs/specs/video_kien_thuc.md"))):
+        dung = them and patch.object(pr, "_ghi_ke_hoach")   # chỉ thử cổng, không ghi vào file thật
+        with dung or contextlib.nullcontext():
+            code, out, goi = _chay_mo(title, *them, than=than)
+        assert code == 0 and _da_push(goi), (title, than, out)
+    for title, than, them in (("feat(ui): a", "không có dòng nào", ()), ("feat!: a", "Kiếm tiền: tốt", ()),
+                              ("feat: a", NAM_CAU, ("--ke-hoach", "docs/plans/_MAU.md"))):   # có kế hoạch thì xét kế hoạch
+        code, out, goi = _chay_mo(title, *them, than=than)
+        assert code == 1 and "- kiem tien:" in out and goi == [], (title, than, out, goi)
+    for ma, dat in (("utf-8-sig", True), ("utf-16", False)):   # file do PowerShell ghi
+        code, out, goi = _chay_mo("feat: a", than=NAM_CAU, ma=ma)
+        assert (code == 0) == dat and ("- kiem tien: khong doc duoc" in out) == (not dat), (ma, out)
+    print("[OK] pr.mo cong kiem tien")
+
+
+def test_han_luat() -> None:
+    nay = dt.date(2026, 12, 25)
+    for dat in ("Tra ngày 25/12/2026. Luật", "Tra ngày 25/11/2026.", "Tra ngày 5/12/2026", "Tra ngày 26/12/2026"):
+        assert session_brief.luat_qua_han(dat, nay) == "", dat
+    assert "31 ngày" in session_brief.luat_qua_han("Tra ngày 24/11/2026.", nay)
+    for hong in ("", "Tra ngày 31/02/2026", "Tra ngày 2026-12-25", "Tra ngày 25/12/2027", "Tra ngày 00/00/0000"):
+        assert "không rõ ngày" in session_brief.luat_qua_han(hong, nay), hong
+    that = (session_brief.ROOT / "docs/KIEM_TIEN.md").read_text(encoding="utf-8")
+    assert re.search(r"Tra ngày \d{1,2}/\d{1,2}/\d{4}", that), "KIEM_TIEN.md mất ngày tra"
+    print("[OK] session_brief han luat")
 
 
 def test_cong_smoke() -> None:
@@ -292,10 +331,13 @@ def test_hoi_gemini() -> None:
     for hong in ("# A\nkhông có dòng nào", "Tra ngoài:\nhttps://example.com", "Tra ngoài: không cần", "Tra ngoài: không cần – việc gấp", mau):
         assert hoi_gemini.thieu_tra_ngoai(hong), hong[:60]
     # chốt «Kiếm tiền»: kế hoạch nào cũng phải xét mục tiêu của app
-    for dat in ("# A\r\nKiếm tiền: thêm kiểu hình nên video bớt giống nhau\r\n", "- Kiếm tiền: không liên quan – sửa test"):
+    for dat in (f"# A\r\n{NAM_CAU}\r\n", "- Kiếm tiền: không liên quan – sửa test", "**Kiếm tiền:** không liên quan – nội bộ",
+                NAM_CAU + " (xem câu 1)", "Kiếm tiền: 1. câu dẫn 1) a 2) b 3) (c) 4) d 5) 9:16"):
         assert hoi_gemini.thieu_kiem_tien(dat) == "", dat
-    for hong in ("# A", "Kiếm tiền:", "Kiếm tiền: không liên quan", "Kiếm tiền: không liên quan –", mau):
+    for hong in ("# A", "Kiếm tiền:", "Kiếm tiền: không liên quan", "Kiếm tiền: không liên quan –", "Kiếm tiền: thêm kiểu hình", "Kiếm tiền: không liên quanh", mau,
+                 NAM_CAU.replace("3) đi theo lời; ", ""), NAM_CAU.replace("5) cả hai", "5)"), NAM_CAU.replace("đi theo lời", "<…>")):
         assert hoi_gemini.thieu_kiem_tien(hong), hong[:60]
+    assert hoi_gemini.thieu_kiem_tien(NAM_CAU.replace("3) đi theo lời; ", "")).endswith("câu 3")
     # đếm token + nhật ký mỗi lượt
     assert hoi_gemini.count_tokens('log\n{"status": "SUCCESS", "usage": {"total_tokens": 205496}}') == 205496
     for hong in ("", "không phải json", '{"status": "ERROR"}', '{"usage": null}', '{hỏng'):
@@ -327,6 +369,8 @@ def main() -> None:
     test_ghi_pr_ke_hoach()
     test_tim_ke_hoach()
     test_cong_buoi_thu()
+    test_cong_kiem_tien()
+    test_han_luat()
     test_cong_smoke()
     test_buoi_thu_that()
     test_do_token()

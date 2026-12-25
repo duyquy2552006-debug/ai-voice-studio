@@ -9,7 +9,7 @@ Nhánh: <feat/...> · PR: <#> · Tạo: <YYYY-MM-DD> · Cập nhật: <YYYY-MM-D
 <Vì sao làm, vấn đề gì, kết quả mong muốn.>
 
 Tra ngoài: <thấy gì – link tài liệu/công cụ> | không cần – sửa lỗi / dọn code / tài liệu
-Kiếm tiền: <giúp gì, có rủi ro tắt kiếm tiền không – theo docs/KIEM_TIEN.md> | không liên quan – <lý do>
+Kiếm tiền: 1) <khác nhau thật không> 2) <của người dùng không> 3) <hình đi theo lời không> 4) <người giả như thật không> 5) <cả dài và ngắn không> | không liên quan – <lý do>
 
 ## Phạm vi
 - Làm: …

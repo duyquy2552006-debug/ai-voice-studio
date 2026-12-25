@@ -5,6 +5,7 @@ Chỉ dùng thư viện chuẩn, in tối đa ~6 dòng, không bao giờ lỗi (
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 import subprocess
 import sys
@@ -12,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PLANS = ROOT / "docs" / "plans"
+HAN_LUAT = 30  # ngày: luật kiếm tiền hay đổi, quá hạn thì tra lại
 
 
 def _git(*args: str) -> str:
@@ -46,6 +48,19 @@ def _last_log(text: str) -> str:
     return last if len(last) <= 240 else last[:237] + "..."
 
 
+def luat_qua_han(text: str, today: dt.date) -> str:
+    """Câu báo khi luật ở docs/KIEM_TIEN.md quá cũ; "" = còn hạn. Không đọc được ngày cũng báo, không im lặng."""
+    m = re.search(r"Tra ngày (\d{1,2})/(\d{1,2})/(\d{4})", text)
+    try:
+        ngay = dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1))) if m else None
+    except ValueError:
+        ngay = None
+    if ngay is None or ngay > today + dt.timedelta(days=1):
+        return "[LUẬT KIẾM TIỀN] không rõ ngày tra ở docs/KIEM_TIEN.md → tra lại 4 nơi rồi ghi «Tra ngày dd/mm/yyyy»"
+    tuoi = (today - ngay).days
+    return f"[LUẬT KIẾM TIỀN QUÁ HẠN] tra lần cuối {tuoi} ngày trước → tra lại trước khi nhận việc mới" if tuoi > HAN_LUAT else ""
+
+
 def main() -> int:
     try:
         sys.stdout.reconfigure(encoding="utf-8")
@@ -63,6 +78,12 @@ def main() -> int:
         goal = None
     if goal:
         out.append(f"[mục tiêu app] {goal.group(1)} Luật: docs/KIEM_TIEN.md")
+    try:
+        cu = luat_qua_han((ROOT / "docs" / "KIEM_TIEN.md").read_text(encoding="utf-8"), dt.date.today())
+    except (OSError, ValueError):
+        cu = luat_qua_han("", dt.date.today())
+    if cu:
+        out.append(cu)
     active = []
     for f in sorted(PLANS.glob("20*.md")) if PLANS.is_dir() else []:
         try:
