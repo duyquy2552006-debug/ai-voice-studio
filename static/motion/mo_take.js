@@ -36,7 +36,7 @@
           player.seek(0);
           const wav = await recorder.capture(prompts);
           if (!wav) { setStatus("Đã bỏ lượt thu"); return; }
-          S.pending = { body: wav.wav, ext: "wav", from, scenes };
+          S.pending = { body: wav.wav, ext: "wav", nguon: "mic", from, scenes };
         } finally {
           S.recording = false;
           $("moScript").readOnly = false;
@@ -51,9 +51,9 @@
     // Gửi bản thu đang giữ → máy chủ làm sạch → chia nhịp → lưu. Gửi hỏng thì bản thu vẫn còn để gửi lại.
     async function sendTake() {
       if (S.pending.take) return useTake(S.pending);   // tiếng máy đọc đã mua: không gửi, không mua lại
-      const { body, ext, from, scenes } = S.pending;
+      const { body, ext, nguon, from, scenes } = S.pending;   // nguon: chỉ có khi vừa thu bằng micro
       setStatus("Đang làm sạch giọng…");
-      const { take } = await api("POST", "/" + S.current.id + "/take?ext=" + encodeURIComponent(ext), null, body);
+      const { take } = await api("POST", "/" + S.current.id + "/take?ext=" + encodeURIComponent(ext) + (nguon ? "&nguon=" + nguon : ""), null, body);
       S.history = [];   // máy chủ vừa dọn lượt thừa: bản thu của lần hoàn tác cũ có thể không còn
       return useTake({ take, from, scenes });
     }

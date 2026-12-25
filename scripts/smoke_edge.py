@@ -272,6 +272,26 @@ def cham(e: Edge) -> tuple[bool, str]:
     return bool(hien and gui and chen == 0 and abs(nhay - 1.5) < 0.1), f"hiện {hien}, gửi đúng {gui}, nhảy tới {nhay}s, chèn HTML {chen}"
 
 
+def luat(e: Edge, pid: str) -> tuple[bool, str]:
+    """Video vừa xuất dùng giọng tự thu → bảng báo khỏi nhãn AI. Đổi lượt đó thành máy đọc (sửa file dấu, không gọi Google), thêm câu về tiền rồi xuất lại
+    → bảng đòi nhãn Facebook, TikTok, Việt Nam và cảnh báo chủ đề; ô mô tả có câu «tạo bằng AI»."""
+    bang, status = 'document.getElementById("moLuatOut").textContent', 'document.getElementById("moStatus").textContent'
+    mic = e.cho(f'{bang}.includes("Giọng tự thu:")', 5)
+    dau = list((ROOT / "workspace_data" / "motion" / pid / "takes").glob("*.mic"))
+    for p in dau:
+        p.rename(p.with_suffix(".may"))
+    e.js("""(() => { const s = document.getElementById("moScript"); s.value += "\\n- Gửi tiết kiệm lấy lãi suất cao"; s.dispatchEvent(new Event("input")); })()""")
+    viet = e.cho('!document.getElementById("moChuDe").hidden && document.getElementById("moChuDe").textContent.includes("tiền bạc")', 5)
+    e.js('document.getElementById("moStatus").textContent = ""; document.getElementById("moExport").click()')
+    if not e.cho(f'/^(Đã xuất|Lỗi)/.test({status})', 120):
+        return False, "không xuất lại được"
+    e.cho(f'{bang}.includes("máy đọc")', 5)
+    chu, mo_ta = str(e.js(bang)), str(e.js('document.getElementById("moMoTa").value'))
+    thieu = [x for x in ("Facebook: Phải khai báo", "TikTok: Nên bật nhãn", "Việt Nam: Đăng để kiếm tiền", "YouTube: Có nhắc tới tiền bạc") if x not in chu]
+    hien = e.js('document.getElementById("moLuat").offsetHeight > 100')
+    return bool(mic and len(dau) == 1 and viet and hien and not thieu and "tạo bằng AI" in mo_ta), f"tự thu {mic}, dấu micro {len(dau)}, cảnh báo lúc viết {viet}, bảng hiện {hien}, thiếu {thieu}, {e.js(status)}"
+
+
 def lam_dep(base: str) -> tuple[bool, str]:
     """Trang làm đẹp giọng: thả 1 file → nghe bản đã xử lý; thả thêm 1 file → làm cả hai, có .zip. Xóa hết file vừa tạo."""
     tha = """((ten) => { const n = 48000, b = new DataView(new ArrayBuffer(44 + n * 2)), chu = (i, s) => [...s].forEach((c, k) => b.setUint8(i + k, c.charCodeAt(0)));
@@ -318,4 +338,5 @@ def chay(base: str, http: Http, pid: str) -> Iterator[tuple[str, tuple[bool, str
             yield "edge-anh", anh(e)
             yield "edge-xuat", xuat(e, http)
             yield "edge-cham", cham(e)
+            yield "edge-luat", luat(e, pid)
     yield "edge-lamdep", lam_dep(base)
