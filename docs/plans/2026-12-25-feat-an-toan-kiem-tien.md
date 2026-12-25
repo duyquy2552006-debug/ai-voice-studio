@@ -1,6 +1,6 @@
 # Làm video kiếm tiền mà không phạm luật, từ ý tưởng tới lúc đăng
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: 1 nhánh mỗi GĐ · PR: #44· Tạo: 2026-12-25 · Cập nhật: 2026-12-25
+Nhánh: 1 nhánh mỗi GĐ · PR: (ghi ở GĐ cuối; GĐ1 = số 44) · Tạo: 2026-12-25 · Cập nhật: 2026-12-25
 
 ## Nhật ký
 - 2026-12-25: đã tra luật 4 nơi (YouTube, Meta, TikTok, Việt Nam), viết spec. · Bước tiếp: người dùng duyệt.

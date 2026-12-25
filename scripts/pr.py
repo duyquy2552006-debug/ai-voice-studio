@@ -159,7 +159,11 @@ def _canh_kiem_tien(title: str, body_file: str, ke_hoach: str | None) -> None:
     sys.path.insert(0, str(ROOT / "scripts"))
     from hoi_gemini import thieu_kiem_tien
     f = ke_hoach or body_file
-    if thieu := thieu_kiem_tien(_doc(ROOT / f)):
+    try:
+        text = (ROOT / f).read_text(encoding="utf-8-sig")  # PowerShell ghi kèm BOM
+    except (OSError, UnicodeDecodeError) as e:
+        raise Dung(f"- kiem tien: khong doc duoc {f} (can UTF-8): {e}")
+    if thieu := thieu_kiem_tien(text):
         raise Dung(f"- kiem tien: {f}: {thieu}. Doc docs/KIEM_TIEN.md roi ghi «Kiếm tiền: 1) … 5) …» "
                    "hoac «Kiếm tiền: không liên quan – <ly do>»")
     print("- kiem tien: da tra loi")

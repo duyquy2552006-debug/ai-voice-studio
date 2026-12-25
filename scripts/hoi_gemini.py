@@ -99,7 +99,7 @@ def plan_target(path: Path, work: Path = WORK) -> str:
 def thieu_kiem_tien(text: str) -> str:
     """Kế hoạch đã trả lời đủ 5 câu hỏi ở docs/KIEM_TIEN.md chưa («1) … 5) …»); "" = đạt. «không liên quan» phải kèm lý do."""
     m = re.search(r"^[-*\s]*Kiếm tiền:[ \t]*(.*)$", text, flags=re.M)
-    y = m.group(1).strip() if m else ""
+    y = m.group(1).strip("* \t\r") if m else ""
     if not y or y.startswith("<"):
         return "thiếu dòng «Kiếm tiền:»"
     if re.fullmatch(r"không liên quan\W*", y, flags=re.I):
@@ -107,7 +107,9 @@ def thieu_kiem_tien(text: str) -> str:
     if re.match(r"không liên quan\b", y, flags=re.I):
         return ""
     manh = re.split(r"(?:^|(?<=\s))([1-5])\)", y)
-    dap = dict(zip(manh[1::2], manh[2::2]))
+    dap: dict[str, str] = {}
+    for so, chu in zip(manh[1::2], manh[2::2]):
+        dap.setdefault(so, chu)  # «(xem câu 1)» ở sau không được xóa câu trả lời thật
     trong = [k for k in "12345" if not re.search(r"\w", dap.get(k, "")) or dap[k].strip().startswith("<")]
     return f"dòng «Kiếm tiền:» chưa trả lời câu {', '.join(trong)}" if trong else ""
 

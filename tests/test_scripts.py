@@ -95,7 +95,7 @@ def _muc(n: int) -> str:
 
 def _chay_mo(title: str, *them: str, muc: int = 0, files: str = "docs/a.md",
              smoke: tuple[int, str] = (0, "PASS    edge        ok\nSMOKE_OK"), muc_main: int | None = None,
-             than: str = "Kiếm tiền: không liên quan – thử") -> tuple[int, str, list[str]]:
+             than: str = "Kiếm tiền: không liên quan – thử", ma: str = "utf-8") -> tuple[int, str, list[str]]:
     """Chạy `pr.py mo` thật, chỉ giả lệnh ngoài (`_run`). Trả (mã thoát, chữ in ra, các lệnh đã gọi)."""
     goi: list[str] = []
 
@@ -124,7 +124,7 @@ def _chay_mo(title: str, *them: str, muc: int = 0, files: str = "docs/a.md",
         f = Path(tmp) / "BUOI_THU.md"
         f.write_bytes(_muc(muc).encode("utf-8"))
         body = Path(tmp) / "pr.md"
-        body.write_text(than, encoding="utf-8")
+        body.write_text(than, encoding=ma)
         pr._run, pr._ngu_canh, pr.BUOI_THU = gia, lambda: None, f
         try:
             with contextlib.redirect_stdout(out):
@@ -172,6 +172,9 @@ def test_cong_kiem_tien() -> None:
                               ("feat: a", NAM_CAU, ("--ke-hoach", "docs/plans/_MAU.md"))):   # có kế hoạch thì xét kế hoạch
         code, out, goi = _chay_mo(title, *them, than=than)
         assert code == 1 and "- kiem tien:" in out and goi == [], (title, than, out, goi)
+    for ma, dat in (("utf-8-sig", True), ("utf-16", False)):   # file do PowerShell ghi
+        code, out, goi = _chay_mo("feat: a", than=NAM_CAU, ma=ma)
+        assert (code == 0) == dat and ("- kiem tien: khong doc duoc" in out) == (not dat), (ma, out)
     print("[OK] pr.mo cong kiem tien")
 
 
@@ -328,7 +331,8 @@ def test_hoi_gemini() -> None:
     for hong in ("# A\nkhông có dòng nào", "Tra ngoài:\nhttps://example.com", "Tra ngoài: không cần", "Tra ngoài: không cần – việc gấp", mau):
         assert hoi_gemini.thieu_tra_ngoai(hong), hong[:60]
     # chốt «Kiếm tiền»: kế hoạch nào cũng phải xét mục tiêu của app
-    for dat in (f"# A\r\n{NAM_CAU}\r\n", "- Kiếm tiền: không liên quan – sửa test", "Kiếm tiền: 1. câu dẫn 1) a 2) b 3) (c) 4) d 5) 9:16"):
+    for dat in (f"# A\r\n{NAM_CAU}\r\n", "- Kiếm tiền: không liên quan – sửa test", "**Kiếm tiền:** không liên quan – nội bộ",
+                NAM_CAU + " (xem câu 1)", "Kiếm tiền: 1. câu dẫn 1) a 2) b 3) (c) 4) d 5) 9:16"):
         assert hoi_gemini.thieu_kiem_tien(dat) == "", dat
     for hong in ("# A", "Kiếm tiền:", "Kiếm tiền: không liên quan", "Kiếm tiền: không liên quan –", "Kiếm tiền: thêm kiểu hình", "Kiếm tiền: không liên quanh", mau,
                  NAM_CAU.replace("3) đi theo lời; ", ""), NAM_CAU.replace("5) cả hai", "5)"), NAM_CAU.replace("đi theo lời", "<…>")):
