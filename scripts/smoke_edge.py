@@ -171,6 +171,30 @@ def chia(e: Edge) -> tuple[bool, str]:
     return truoc and sau and ve_cu and ra.startswith("**Mỗi ngày"), f"1 → {so} cảnh, cảnh báo trước {truoc}, hết sau khi chia {sau}, Ctrl+Z {ve_cu}"
 
 
+def kieu(e: Edge) -> tuple[bool, str]:
+    """3 kiểu hình mới: đổi kiểu trên trang thì khung xem trước đổi màu; đủ hình màu; vẽ lại ra y hệt; không chậm hơn kiểu cũ đo cùng lúc."""
+    doi = """(() => { const s = document.getElementById("moTheme"); s.value = %s; s.dispatchEvent(new Event("input")); return s.value; })()"""
+    goc = """(() => { const c = document.getElementById("moCanvas"), d = c.getContext("2d").getImageData(c.width - 1920 + 12, 540, 1, 1).data; return [d[0], d[1], d[2]].join(); })()"""
+    cu, so = e.js('document.getElementById("moTheme").value'), e.js('document.getElementById("moTheme").options.length')
+    e.js(doi % '"sang"')
+    sang = e.cho(f'{goc} === "255,248,236"', 5)
+    e.js(doi % json.dumps(cu))
+    ve_cu = e.cho(f'{goc} !== "255,248,236"', 5)
+    r: dict[str, Any] = e.js("""(async () => { const S = MotionScenes, src = MotionCore.parseScript(document.getElementById("moScript").value).scenes, ms = {}, lech = [];
+      const dem = async (x) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-1", x.getImageData(0, 0, 1920, 1080).data))).join();
+      for (const theme of ["bang", "sang", "toi", "khoi"]) {
+        const m = S.buildModel(src, { theme }), x = new OffscreenCanvas(1920, 1080).getContext("2d"), giay = m.timing.scenes.flatMap((s) => [0.3, 0.6, 0.95].map((k) => s.start + s.dur * k));
+        const chay = () => giay.forEach((t) => { S.renderFrame(x, m, t); x.getImageData(0, 0, 1, 1); });   // đọc 1 điểm để máy vẽ thật từng khung
+        chay(); const t0 = performance.now(); chay(); ms[theme] = Math.round((performance.now() - t0) / giay.length * 10) / 10;
+        S.renderFrame(x, m, giay[4]); const a = await dem(x); MotionDraw.clearCache(); S.renderFrame(x, m, giay[4]); if (a !== await dem(x)) lech.push(theme);
+      }
+      const kho = Object.values(MotionLib.BY_ICON), mau = kho.filter((p) => p.emo && MotionLook.glyph(p.icon));
+      return { ms, lech, thieu: kho.filter((p) => p.emo && !mau.includes(p)).map((p) => p.name), mau: mau.length }; })()""")
+    cham = [k for k, v in r["ms"].items() if v > max(14, r["ms"]["bang"])]
+    ok = so == 5 and sang and ve_cu and not r["lech"] and not r["thieu"] and r["mau"] > 110 and not cham
+    return ok, f"{so} kiểu, đổi sang Sáng {sang}, trả lại {ve_cu}, {r['mau']} hình màu, thiếu {r['thieu']}, vẽ lại lệch {r['lech']}, ms/khung {r['ms']}"
+
+
 def anh(e: Edge) -> tuple[bool, str]:
     """Chọn 1 ảnh màu tím qua nút «Thêm ảnh» → kịch bản có dòng [ảnh], khung xem trước vẽ đúng màu ảnh."""
     e.js("""(async () => { const c = new OffscreenCanvas(800, 600), x = c.getContext("2d"); x.fillStyle = "#c020c0"; x.fillRect(0, 0, 800, 600);
@@ -315,6 +339,7 @@ def chay(base: str, http: Http, pid: str) -> Iterator[tuple[str, tuple[bool, str
             yield "edge-moc", moc(e)
             yield "edge-kho", kho(e)
             yield "edge-chia", chia(e)
+            yield "edge-kieu", kieu(e)
             yield "edge-anh", anh(e)
             yield "edge-xuat", xuat(e, http)
             yield "edge-cham", cham(e)
