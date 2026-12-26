@@ -6,6 +6,7 @@ Nhánh: chore/tap-tin-nhan · PR: — · Tạo: 2026-12-26 · Cập nhật: 2026
 - 2026-12-26: viết nháp · Bước tiếp: người dùng chốt mục 1 (hướng kênh).
 - 2026-12-26: chốt hướng, ghi ở docs/PRODUCT.md; đưa nhân vật lên làm ngay sau hướng · Bước tiếp: tra trùng tên và hình bộ ba, vẽ tờ ảnh 3 kiểu mỗi nhân vật cho người dùng chọn.
 - 2026-12-26: người dùng chọn 3D (bản thử ở `workspace_data/tap/_nhan_vat/so2d3d/`) · Bước tiếp: chốt dấu riêng của bộ ba, người dùng vẽ phác tay, tra trùng, rồi dựng 3D.
+- 2026-12-26: người dùng chọn hình bộ ba trên tờ phác: Ngơ chỏm tóc cong, sơ mi vàng cài lệch nút; Cục Lo là cuộn len rối; Tỉnh là bạn nữ cầm ly trà đá (`workspace_data/tap/_nhan_vat/phac/`) · Bước tiếp: người dùng gật đồ mang theo và câu cửa miệng ở tờ phác 2, rồi dựng 3D.
 
 ## Bối cảnh
 Người dùng muốn làm tốt từng thứ dùng chung trước, rồi mới tới kịch bản. Kẹt thật: sổ gu 0 dòng, 0 video đã đăng, «Vẫy nhầm» chưa có sao, hướng kênh chưa chốt câu cuối. Nền móng chỉ biết đúng hay sai khi đem làm một tập thật, nên làm vừa đủ dùng rồi thử ngay bằng «Tin nhắn», không mài mãi.
