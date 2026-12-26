@@ -110,12 +110,13 @@ def _timed(group: list[Cue], abbreviations: dict[str, str] | None, gaps: bool) -
     return out
 
 
-def compare(cues: list[tuple[float, float, str]], heard: str, abbreviations: dict[str, str] | None = None) -> list[dict[str, Any]]:
-    """Chỗ nghe được khác lời phải đọc: [{sec, want, got, before}], want/got rỗng = thừa chữ/mất chữ."""
+def compare(cues: list[tuple[float, float, str]], heard: str, abbreviations: dict[str, str] | None = None, limit: int | None = MAX_DIFFS) -> list[dict[str, Any]]:
+    """Chỗ nghe được khác lời phải đọc: [{sec, want, got, before}], want/got rỗng = thừa chữ/mất chữ.
+    limit = số chỗ nhiều nhất để hiện cho người xem; None = lấy hết, khi máy còn đối chiếu nhiều lượt nghe."""
     # Chỗ ngắt giữa 2 câu phụ đề có thể nằm giữa 1 số («đúng 5» + «kg») hoặc giữa 2 ý («nhóm 2» + «K và D»), .srt không ghi rõ.
     # «20-30» cũng có 2 cách đọc đúng: có và không có chữ «đến». Thử mọi cách, lấy cách khớp với lời nghe được nhất.
     ways = [_diff(groups, heard, abbreviations, gaps) for groups in (_sentences(cues), [[c] for c in cues]) for gaps in (False, True)]
-    return min(ways, key=len)[:MAX_DIFFS]
+    return min(ways, key=len)[:limit]
 
 
 def _diff(groups: list[list[Cue]], heard: str, abbreviations: dict[str, str] | None, gaps: bool) -> list[dict[str, Any]]:

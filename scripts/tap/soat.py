@@ -35,6 +35,7 @@ NOI = 2.0  # độ tương phản chữ / nền tối thiểu (1 = chìm hẳn, 
 DOI_HINH, HINH_DUNG = .25, 5.0  # hình «đã khác» khi > 25% số điểm đổi; không được đứng lâu hơn 5 giây
 DAI = (61, 180)  # giây; TikTok chỉ trả tiền cho video trên 1 phút, Shorts tối đa 3 phút
 DAI_VIDEO_DAI = (61, 3600)  # tap.json ghi "video_dai": true; 1 giờ là mức app xuất được
+KHUC = 600  # khung mỗi lần hỏi trang vẽ (1 phút video, vài giây máy chạy)
 LAN_NGHE = 2  # chỉ báo lỗi đọc có ở cả 2 lượt: 1 lượt hay báo nhầm
 VOI = 4.2  # tiếng/giây: câu người kể nhanh hơn mức này nghe vội (bản được khen không có câu nào quá)
 VOI_TU = 8  # tiếng: câu ngắn hơn thì đọc nhanh vẫn kịp nghe, số đo cũng dao động mạnh
@@ -230,7 +231,12 @@ def bo_qua(loi: list[LoiSoat], bang: Any) -> tuple[list[LoiSoat], list[str]]:
 def do_hinh(noi: Path, du: dict[str, Any]) -> dict[str, Any]:
     with mo_trang(noi, du) as e:
         js(e, (DAY / "soat.js").read_text(encoding="utf-8") + "\n;0")
-        return json.loads(js(e, f"soatTap({BUOC}, {DOI_HINH})"))
+        js(e, f"window.SOAT = soatTap({BUOC}, {DOI_HINH}, {KHUC}); 0")
+        ra: dict[str, Any] = {"khung": [], "doi": []}
+        while khuc := js(e, "SOAT.next().value"):
+            for k, v in json.loads(khuc).items():
+                ra[k] += v
+        return ra
 
 
 def nghe(noi: Path, du: dict[str, Any]) -> list[LoiSoat]:
@@ -238,7 +244,7 @@ def nghe(noi: Path, du: dict[str, Any]) -> list[LoiSoat]:
     từ điển hoặc đổi luật là có tác dụng ngay. Chưa nghe được thì là 1 lỗi, không cho qua im lặng."""
     def so(ds: list[str]) -> list[LoiSoat]:
         tu_dien = _load_abbreviations(for_tts=True)
-        return luat_nghe([review_text.compare(cues, x, tu_dien) for x in ds])
+        return luat_nghe([review_text.compare(cues, x, tu_dien, None) for x in ds])
 
     cues = [(c["tu"], c["den"], c["loi"]) for c in du["cau"]]
     dau = hashlib.sha256((noi / "tron.wav").read_bytes() + json.dumps(cues).encode()).hexdigest()[:16]

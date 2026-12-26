@@ -258,6 +258,8 @@ def test_do_hinh_that() -> None:
     with _tap() as noi:
         (noi / "canh.js").write_text(canh, encoding="utf-8")
         h = soat.do_hinh(noi, {**DU, "dai": 13.0})
+        with patch.object(soat, "KHUC", 7):
+            assert soat.do_hinh(noi, {**DU, "dai": 13.0}) == h, "chia khúc không được đổi kết quả"
     assert sorted(_ma(soat.luat_chu(h["khung"]))) == ["ngan:chữ dài mà lướt nhanh quá", "ngoai:LÒI RA NGOÀI", "nho:chữ bé tí"], soat.luat_chu(h["khung"])
     assert sorted(_ma(soat.luat_chim(h["khung"]))) == ["chim:chìm nghỉm", "chim:mờ như sương"], soat.luat_chim(h["khung"])
     assert {x.split("|")[1] for x in _ma(soat.luat_de(h["khung"]))} == {"phụ đề"}, soat.luat_de(h["khung"])
