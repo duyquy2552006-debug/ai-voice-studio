@@ -6,6 +6,7 @@ Nhánh: chore/tap-tin-nhan-nhap · PR: — · Tạo: 2026-12-26 · Cập nhật:
 - 2026-12-26: bản kế hoạch đầu (2D, lời «Tao bao. Tối đa hai trăm.») bỏ vì đổi hướng; xem lại ở commit f7b62e7.
 - 2026-12-26: có bộ ba 3D bản 1 và lời `loi_cuoi3.txt`; người dùng thấy lời ổn nhưng **chưa xúc động** · Bước tiếp: người dùng duyệt kế hoạch này và tiền đọc giọng.
 - 2026-12-26: **người dùng duyệt kế hoạch và tối đa 1.000đ đọc giọng, chỉ tiêu sau khi gật bản lời cuối.** Bước 2 xong: `tap.json` có mục `vai` (giọng Cục Lo cao, nhanh từ giọng gốc), video dài tới 180 giây. Bước 1: thêm nhịp «ớt cay» ở quán phở, mở ra ở cú lật; đoán kết: đám cưới 0/20 lượt (trước là ý phụ 3/5), nhưng «ớt cay là giấu nước mắt» bị đoán gần hết. `cham_video.py loi`: nền 4,5, hồn 5, vẫn **CHƯA ĐẠT** vì 2 câu bị chê; đã hết 3 vòng, AI chê qua chê lại nên dừng · Bước tiếp: người dùng đọc `tin-nhan/loi_chot4.txt`, quyết giữ hay bỏ câu cuối của Cục Lo; gật rồi mới đọc giọng.
+- 2026-12-26: người dùng gật lời, bỏ câu cuối của Cục Lo, cho đọc giọng một lần (nút ghi khoảng 370đ). Tiếng 107,5 giây, `soat.py --chi-tieng` SẠCH; câu «Ê.» bị nghe thành «ờ» nên mượn chữ «Ê» ở câu sau (0đ). Có nháp cảm xúc `tin-nhan/nhap/nhap_1.mp4`: 25 hình đứng Blender, đứa bạn và bối cảnh là hình tạm. Mẹo: ffmpeg 9.1 treo khi nén aac một kênh ở 192k, dùng 128k · Bước tiếp: người dùng xem nháp 1 lần, nói có thấy gì không; gật thì mở bước 5 kho 3D.
 
 ## Bối cảnh
 Mục tiêu: ra 1 video đăng được, người dùng cho ≥ 4 sao và **thấy gì đó** ở đoạn cuối. Rủi ro lớn nhất là dựng xong 3D mới biết chuyện không chạm, nên phải cảm được ở bản nháp rẻ trước.
@@ -32,9 +33,9 @@ Tưởng: Ngơ làm phiền bạn vì chuyện không đâu · Thật ra: bạn 
 
 ## Các bước (nối tiếp; 🧑 = chờ người dùng)
 **Đợt A: chuyện có chạm không (rẻ)**
-- [ ] 1. 🧑 **Khóa lời.** Người dùng nêu câu không giống miệng mình. Thử thêm một nhịp ở quán phở: bạn nghe Ngơ khai thì khựng lại, không lộ thiệp. Đo đoán kết 5 lượt; «trúng» = ý đoán chính nói ra đám cưới hoặc người kể là chú rể; ≥ 2/5 thì viết lại. `cham_video.py loi` phải ĐẠT. Tối đa 3 vòng.
+- [x] 1. 🧑 **Khóa lời.** (`cham_video.py loi` chưa ĐẠT sau 3 vòng; người dùng gật lời.) Người dùng nêu câu không giống miệng mình. Thử thêm một nhịp ở quán phở: bạn nghe Ngơ khai thì khựng lại, không lộ thiệp. Đo đoán kết 5 lượt; «trúng» = ý đoán chính nói ra đám cưới hoặc người kể là chú rể; ≥ 2/5 thì viết lại. `cham_video.py loi` phải ĐẠT. Tối đa 3 vòng.
 - [x] 2. **Tiếng.** `tap.json` thêm mục `vai` (khóa câu → cao, nhanh; bỏ trống = như cũ) trong `chung.py`, `tieng.py`: chỉnh sau `bo_cum`, co mốc từng chữ theo độ dài mới, `rubberband` với `transients=crisp`, thiếu thì báo rõ. `soat.py`: `DAI = (61, 180)`. Test: mốc chữ khớp sau khi chỉnh, tập cũ không đổi, 60,4 và 181 giây bị bắt, 61, 90, 180 im.
-- [ ] 3. **Đọc giọng** 1 lần (khoảng 350đ) → `tieng.py` → `soat.py --chi-tieng` sạch.
+- [x] 3. **Đọc giọng** 1 lần (khoảng 350đ) → `tieng.py` → `soat.py --chi-tieng` sạch.
 - [ ] 4. 🧑 **Nháp cảm xúc:** giọng thật + khoảng 12 hình đứng + tiếng động, nhạc + quãng im ở 3 chỗ (trước cú lật, sau «Đứa đó là tui», trước câu cuối của Cục Lo), ghép bằng ffmpeg, không thêm code vào bộ. Người dùng xem 1 lần, không giải thích trước. Không thấy gì → sửa chuyện, đọc lại riêng câu đổi; quá 2 vòng thì **đổi chuyện khác, không dựng 3D**.
 **Đợt B: dựng phim (chỉ mở khi bước 4 gật; PR riêng).** Bước 5–7 làm theo [2026-12-26-feat-kho-3d.md](2026-12-26-feat-kho-3d.md) nếu kế hoạch đó được duyệt; bước 5–7 dưới đây chỉ dùng khi Blender không đạt.
 - [ ] 5. 🧑 **Khóa hình:** tra trùng tên và hình; Cục Lo ngồi hẳn lên vai, tay có ngón, thử quay nghiêng; thêm chú rể. Tối đa 2 vòng. Mỗi bản giữ hình, câu lệnh, ý sửa của người dùng theo ngày.
