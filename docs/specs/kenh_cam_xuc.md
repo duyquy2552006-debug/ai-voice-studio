@@ -26,6 +26,8 @@ Số giây dưới đây là của tập đầu, để hình dung thứ tự, kh
 
 **Bài học tập đầu (25/12/2026):** đoạn thí nghiệm giữa bài là chỗ muốn lướt trong hầu hết lượt Gemini xem (cả 3 bản), rút 2 giây vẫn bị chê vì giọng kể đều và hình phòng họp đứng lâu. Tập sau: kể bằng chính nhân vật đang quê (không mở bằng «Có nhóm nghiên cứu…»), đổi hình mỗi 2–3 giây, qua đủ soát từng câu và máy soát (mục 4). Tình huống ai cũng từng dính (vẫy nhầm người) giữ người xem 3 giây đầu tốt hơn tình huống lạ (mặc áo trái).
 
+**Bài học tập Tin nhắn (26/12/2026):** Gemini cho Hồn 5/5 mà 2/2 người xem thật không hiểu chuyện. Trước khi đọc giọng và vẽ: đưa lời cho 2 người thật chưa biết chuyện, nhờ kể lại; kể sai ai, chuyện gì, vì sao thì sửa lời. Giấu để bất ngờ được, nhưng người xem luôn phải biết đang nhìn ai, ở đâu; câu chốt phải hiểu được mà không cần nhớ một câu nói thoáng qua.
+
 ## 3. Kho chủ đề (không theo tin nóng)
 | # | Tập | Dạng | Bất ngờ | Nguồn |
 |---|---|---|---|---|
