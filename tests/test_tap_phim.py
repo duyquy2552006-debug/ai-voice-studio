@@ -412,6 +412,11 @@ def test_xuat_that() -> None:
         with patch.object(soat, "soat", lambda *_: []), contextlib.redirect_stdout(io.StringIO()) as ra:
             assert xuat.lam(["phim-thu"]) == 0, ra.getvalue()
         assert "45 khung" in ra.getvalue(), ra.getvalue()
+        assert "không hiểu" in _loi(xuat.lam, ["phim-thu", "--nhah"])
+        t.ve("--nhap")
+        with patch.object(soat, "soat", lambda *_: [{"ma": "x", "giay": 0, "gi": "x"}]), contextlib.redirect_stdout(io.StringIO()) as ra:
+            assert xuat.lam(["phim-thu", "--nhap"]) == 0, "bản nháp còn lỗi vẫn xuất để chấm"
+        assert (t.noi / "video" / "a-nhap.mp4").is_file() and (t.noi / "video" / "a-nhap.srt").is_file()
         mp4 = t.noi / "video" / "a.mp4"
         p = subprocess.run([xuat.dsp._require_bin("ffmpeg"), "-v", "error", "-i", str(mp4), "-vf", r"select=eq(n\,30),scale=1:1,format=rgb24", "-frames:v", "1",
                             "-f", "rawvideo", "-"], capture_output=True, check=True, timeout=60)

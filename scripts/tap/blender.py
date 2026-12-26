@@ -3,7 +3,8 @@
   blender.py <tên tập> [--nhap] [--canh tên …]   → khung/<cảnh>-<dấu>/0000.jpg… + khung/khung.json
   --nhap: 540x960 để xem thử (không xuất được) · --canh: chỉ vẽ các cảnh này
 
-canh.json: {"kho": "_kho_3d", "canh": [{"ten": "go-1", "tu": mốc, …, "dien": {ai: [{"tai": mốc, "den": mốc, …}]}}]}
+canh.json: {"kho": "_kho_3d", "hinh": 15, "canh": [{"ten": "go-1", "tu": mốc, …, "dien": {ai: [{"tai": mốc, "den": mốc, …}]}}]}
+hinh = số hình vẽ mỗi giây (30, 15 hoặc 10; bỏ trống là 30), mỗi cảnh ghi riêng được. Vẽ thưa thì video giữ mỗi hình 2–3 khung.
 mốc = [khóa câu, "cụm từ" | "" đầu câu | "$" cuối câu, giây cộng thêm]; 2 phần sau bỏ được.
 
 Cảnh nào không đổi thì không vẽ lại; tắt giữa chừng, chạy lại thì vẽ tiếp. Mô hình và cách dựng nằm ở kho riêng
@@ -38,9 +39,10 @@ CO, NHAP = (1080, 1920), (540, 960)
 TREO = 180  # giây Blender không in dòng nào thì coi là treo
 CUA_SO = .06  # giây tiếng quanh mỗi khung để đo độ to
 LECH_MIENG = .15  # miệng lệch hơn mức này so với lúc vẽ thì vẽ lại cảnh
-BO_QUA = {"thu", "_ra", "__pycache__"}  # thư mục trong kho mà đổi file .py thì khung không đổi
+BO_QUA = {"thu", "_ra", "__pycache__", "kiem_kho.py"}  # thứ trong kho mà đổi thì khung không đổi
+HINH = (30, 15, 10)
 
-Canh = dict[str, Any]  # {"ten", "tu": giây bắt đầu, "bat": khung bắt đầu, "n": số khung, "viec": mục gửi cho kho}
+Canh = dict[str, Any]  # {"ten", "tu": giây bắt đầu, "bat": khung bắt đầu, "n": số khung, "buoc": vẽ 1 khung mỗi mấy khung, "viec": mục gửi cho kho}
 
 
 # ---------- canh.json → giây ----------
@@ -83,8 +85,8 @@ def doi_dien(dien: Any, cau: dict[str, Any], tu: float, ten: str) -> dict[str, l
 
 def doi_canh(d: Any, du: dict[str, Any]) -> tuple[str, list[Canh]]:
     """Kiểm canh.json rồi xếp các cảnh lên giờ của video → (tên kho, cảnh)."""
-    if not isinstance(d, dict) or set(d) != {"kho", "canh"}:
-        raise Loi('canh.json phải là {"kho": tên kho, "canh": [cảnh, …]}')
+    if not isinstance(d, dict) or set(d) - {"hinh"} != {"kho", "canh"}:
+        raise Loi('canh.json phải là {"kho": tên kho, "hinh": số hình mỗi giây (bỏ được), "canh": [cảnh, …]}')
     if not isinstance(d["kho"], str) or not re.fullmatch(r"[a-z0-9_]+", d["kho"]):
         raise Loi("canh.json: «kho» chỉ gồm chữ thường không dấu, số, gạch dưới")
     if not isinstance(d["canh"], list) or not d["canh"] or not all(isinstance(x, dict) for x in d["canh"]):
@@ -107,10 +109,13 @@ def doi_canh(d: Any, du: dict[str, Any]) -> tuple[str, list[Canh]]:
             raise Loi(f"canh.json, cảnh {ten}: «tu» (giây {t:.2f}) phải sau cảnh {ra[-1]['ten']} (giây {ra[-1]['tu']:.2f})")
         if bat >= tong:
             raise Loi(f"canh.json, cảnh {ten}: bắt đầu ở giây {t:.2f}, lúc đó video đã hết")
-        viec = {k: v for k, v in x.items() if k not in ("tu", "khung", "thu_muc", "mieng")}
+        hinh = x.get("hinh", d.get("hinh", FPS))
+        if isinstance(hinh, bool) or hinh not in HINH:
+            raise Loi(f"canh.json, cảnh {ten}: «hinh» (số hình mỗi giây) chỉ nhận {', '.join(map(str, HINH))}")
+        viec = {k: v for k, v in x.items() if k not in ("tu", "khung", "thu_muc", "mieng", "hinh", "buoc")}
         if "dien" in x:
             viec["dien"] = doi_dien(x["dien"], cau, t, ten)
-        ra.append({"ten": ten, "tu": t, "bat": bat, "viec": viec})
+        ra.append({"ten": ten, "tu": t, "bat": bat, "buoc": FPS // hinh, "viec": viec})
     for c, sau in zip(ra, [*(x["bat"] for x in ra[1:]), tong]):
         c["n"] = sau - c["bat"]
     return d["kho"], ra
@@ -173,7 +178,7 @@ def dau_kho(kho: Path, viec: Canh) -> str:
     h, file = hashlib.sha256(), {}
     for f in kho.rglob("*.py"):
         r = f.relative_to(kho)
-        if not BO_QUA & set(r.parts[:-1]):
+        if not BO_QUA & set(r.parts):
             file[r.as_posix()] = f.read_bytes()
     goi = json.dumps(viec, ensure_ascii=False).encode() + b"".join(x for r, x in file.items() if not r.startswith("mon/"))
     for r in sorted(file):
@@ -184,12 +189,12 @@ def dau_kho(kho: Path, viec: Canh) -> str:
 
 
 def ten_thu_muc(c: Canh, co: tuple[int, int], kho: Path) -> str:
-    goc = json.dumps([c["viec"], co, FPS, dau_kho(kho, c["viec"])], ensure_ascii=False, sort_keys=True)
+    goc = json.dumps([c["viec"], co, FPS, c["buoc"], dau_kho(kho, c["viec"])], ensure_ascii=False, sort_keys=True)
     return f"{c['ten']}-{hashlib.sha256(goc.encode()).hexdigest()[:12]}"
 
 
-def du_khung(thu: Path, n: int) -> bool:
-    return len(chung.doc_mat(thu)) >= n and all((thu / f"{j:04}.jpg").is_file() for j in range(n))
+def du_khung(thu: Path, n: int, buoc: int) -> bool:
+    return len(chung.doc_mat(thu)) >= n and all((thu / f"{j:04}.jpg").is_file() for j in range(0, n, buoc))
 
 
 def don(khung: Path, dang_dung: set[str]) -> None:
@@ -311,7 +316,7 @@ def lam(ds: list[str]) -> int:
     for c in canh:
         c["thu"] = khung / ten_thu_muc(c, co, kho)
         lech, mieng = giu_mieng(c["thu"], c["mieng"], c["n"])
-        if not lech and du_khung(c["thu"], c["n"]):
+        if not lech and du_khung(c["thu"], c["n"], c["buoc"]):
             continue
         if chon and c["ten"] not in chon:
             thieu.append(c["ten"])
@@ -321,8 +326,9 @@ def lam(ds: list[str]) -> int:
             for f in [*c["thu"].glob("*.jpg"), c["thu"] / "mat.json"]:
                 f.unlink(missing_ok=True)
         ghi_json(c["thu"] / "mieng.json", mieng)
-        can[c["ten"]] = (sum((c["thu"] / f"{j:04}.jpg").is_file() for j in range(c["n"])), c["n"])
-        ve.append({**c["viec"], "thu_muc": str(c["thu"].resolve()), "khung": c["n"], "mieng": {v: x[:c["n"]] for v, x in mieng.items()}})
+        ds = range(0, c["n"], c["buoc"])
+        can[c["ten"]] = (sum((c["thu"] / f"{j:04}.jpg").is_file() for j in ds), len(ds))
+        ve.append({**c["viec"], "thu_muc": str(c["thu"].resolve()), "khung": c["n"], "buoc": c["buoc"], "mieng": {v: x[:c["n"]] for v, x in mieng.items()}})
 
     khung.mkdir(exist_ok=True)
     if ve or thieu:
@@ -334,13 +340,13 @@ def lam(ds: list[str]) -> int:
         ghi_json(khung / "viec.json", {"rong": co[0], "cao": co[1], "fps": FPS, "canh": ve})
         print(f"Vẽ {sum(n - da for da, n in can.values())} khung của {len(ve)} cảnh ({co[0]}x{co[1]}).", flush=True)
         goi_blender(lenh, kho, (khung / "viec.json").resolve(), can)
-        if hut := [c["ten"] for c in canh if c["ten"] in can and not du_khung(c["thu"], c["n"])]:
+        if hut := [c["ten"] for c in canh if c["ten"] in can and not du_khung(c["thu"], c["n"], c["buoc"])]:
             raise Loi(f"Blender chạy xong mà cảnh {', '.join(hut)} còn thiếu khung hoặc mat.json")
     if thieu:
         print(f"Chưa đủ để ghép, còn thiếu cảnh: {', '.join(thieu)}")
         return 0
     ghi_json(khung / "khung.json", {"goc": goc, "nhap": nhap, "fps": FPS,
-                                    "canh": [{"ten": c["ten"], "bat": c["bat"], "khung": c["n"], "thu_muc": c["thu"].name} for c in canh]})
+                                    "canh": [{"ten": c["ten"], "bat": c["bat"], "khung": c["n"], "buoc": c["buoc"], "thu_muc": c["thu"].name} for c in canh]})
     don(khung, {ten_thu_muc(c, cc, kho) for c in canh for cc in (CO, NHAP)})  # giữ cả khung nháp lẫn khung thật
     print(f"DAT {khung / 'khung.json'} · {len(canh)} cảnh · vẽ {len(ve)} cảnh" + (" · bản NHÁP" if nhap else ""))
     return 0

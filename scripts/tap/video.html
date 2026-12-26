@@ -29,7 +29,8 @@ function viTri(t) {
   let i = 0;
   while (i + 1 < ds.length && F >= ds[i + 1].bat) i++;
   const c = ds[i], j = Math.max(0, Math.min(c.khung - 1, F - c.bat));
-  return { c, j, url: PHIM.goc_anh + c.thu_muc + "/" + String(j).padStart(4, "0") + ".jpg" };
+  const v = j - j % (c.buoc || 1);   // cảnh vẽ thưa: mỗi hình giữ vài khung
+  return { c, j, url: PHIM.goc_anh + c.thu_muc + "/" + String(v).padStart(4, "0") + ".jpg" };
 }
 async function choKhung(t) {
   if (!PHIM) return;
