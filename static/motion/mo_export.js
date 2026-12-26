@@ -93,6 +93,7 @@
       const canvas = new global.OffscreenCanvas(W, H), ctx = canvas.getContext("2d");
       for (let f = 0; f < frames; f++) {
         check();
+        if (Scenes.choKhung) await Scenes.choKhung(f / FPS);
         Scenes.renderFrame(ctx, o.model, f / FPS);
         const frame = new global.VideoFrame(canvas, { timestamp: Math.round(f * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
         encoder.encode(frame, { keyFrame: f % (FPS * 2) === 0 });

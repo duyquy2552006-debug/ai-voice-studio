@@ -1,7 +1,7 @@
 "use strict";
 // Máy soát, phần chạy trong trang vẽ: 0,1 giây một lần ghi mọi chữ hiện trên khung và lúc hình đổi nhiều. Luật nằm ở soat.py.
 // Trả kết quả từng khúc KHUC khung: video dài mà chạy một mạch thì quá giờ chờ của 1 lệnh gửi trình duyệt.
-function* soatTap(B, NGUONG_DOI, KHUC) {
+async function* soatTap(B, NGUONG_DOI, KHUC) {
   const phongNen = ["san", "vanPhong", "pho", "phongNgu"], khung = [], doi = [], cu = {};   // chữ trên phông nền (biển hiệu) là trang trí, bỏ qua
   let nen = 0, laPhuDe = false, ghi = [];
   for (const ten of phongNen) { cu[ten] = window[ten]; window[ten] = (...a) => { nen++; try { return cu[ten](...a); } finally { nen--; } }; }
@@ -58,8 +58,9 @@ function* soatTap(B, NGUONG_DOI, KHUC) {
   for (let i = 0; i * B < DU.dai; i++) {
     const t = Math.round(i * B * 100) / 100;
     ghi = [];
+    await choKhung(t);
     render(t);
-    khung.push({ t, chu: ghi.filter(conThay).map(({ hang, ...c }) => c) });
+    khung.push({ t, chu: ghi.filter(conThay).map(({ hang, ...c }) => c), mat: matTai(t) });
     nx.drawImage(cv, 0, 0, W, 1400, 0, 0, 54, 70);
     const d = nx.getImageData(0, 0, 54, 70).data;
     let khac = 0;

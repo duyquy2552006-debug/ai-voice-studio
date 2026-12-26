@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import tieng
-from chung import DAY, Loi, chay, doc_cau, doc_tap, doc_tap_tai, js, mo_trang, nhan_vat, so_tieng, toc_do
+from chung import DAY, Loi, chay, doc_cau, doc_phim, doc_tap, doc_tap_tai, js, mo_trang, nhan_vat, so_tieng, toc_do
 
 import agy_cli
 from routes import motion_review, review_text
@@ -36,6 +36,7 @@ DOI_HINH, HINH_DUNG = .25, 5.0  # hình «đã khác» khi > 25% số điểm đ
 DAI = (61, 180)  # giây; TikTok chỉ trả tiền cho video trên 1 phút, Shorts tối đa 3 phút
 DAI_VIDEO_DAI = (61, 3600)  # tap.json ghi "video_dai": true; 1 giờ là mức app xuất được
 KHUC = 600  # khung mỗi lần hỏi trang vẽ (1 phút video, vài giây máy chạy)
+KHUC_PHIM = 100  # tập 3D mỗi khung soát phải nạp 1 ảnh, khúc ngắn để không quá giờ chờ
 LAN_NGHE = 2  # chỉ báo lỗi đọc có ở cả 2 lượt: 1 lượt hay báo nhầm
 VOI = 4.2  # tiếng/giây: câu người kể nhanh hơn mức này nghe vội (bản được khen không có câu nào quá)
 VOI_TU = 8  # tiếng: câu ngắn hơn thì đọc nhanh vẫn kịp nghe, số đo cũng dao động mạnh
@@ -136,6 +137,23 @@ def luat_de(khung: list[dict[str, Any]]) -> list[LoiSoat]:
     return [{"ma": f"de:{a}|{b}", "giay": t[0], "gi": f"chữ «{a}» và «{b}» đè nhau {len(t) * BUOC:.1f} giây"} for (a, b), t in lau.items() if len(t) >= 3]
 
 
+def luat_de_mat(khung: list[dict[str, Any]]) -> list[LoiSoat]:
+    """Chữ (kể cả phụ đề) có từ 15% diện tích nằm trên mặt nhân vật 3D, từ 0,3 giây trở lên."""
+    lau: dict[str, list[float]] = {}
+    for k in khung:
+        thay = set()
+        for c in k["chu"]:
+            if c["ro"] < .5 or c["co"] < 8:
+                continue
+            p = c["o"]
+            rong = (p[2] - p[0]) * (p[3] - p[1])
+            if rong > 0 and any(max(0, min(p[2], q[2]) - max(p[0], q[0])) * max(0, min(p[3], q[3]) - max(p[1], q[1])) >= .15 * rong for q in k.get("mat", [])):
+                thay.add("phụ đề" if c["pd"] else c["s"])
+        for s in thay:
+            lau.setdefault(s, []).append(k["t"])
+    return [{"ma": f"mat:{s}", "giay": t[0], "gi": f"chữ «{s}» đè lên mặt {len(t) * BUOC:.1f} giây"} for s, t in lau.items() if len(t) >= 3]
+
+
 def luat_dung_hinh(doi: list[float], du: dict[str, Any]) -> list[LoiSoat]:
     """Hình gần như không khác quá 5 giây. Mã lỗi theo câu đang đọc để không lệch khi giờ xê dịch."""
     ra = []
@@ -231,9 +249,10 @@ def bo_qua(loi: list[LoiSoat], bang: Any) -> tuple[list[LoiSoat], list[str]]:
 def do_hinh(noi: Path, du: dict[str, Any]) -> dict[str, Any]:
     with mo_trang(noi, du) as e:
         js(e, (DAY / "soat.js").read_text(encoding="utf-8") + "\n;0")
-        js(e, f"window.SOAT = soatTap({BUOC}, {DOI_HINH}, {KHUC}); 0")
+        khuc_khung = min(KHUC, KHUC_PHIM) if (noi / "canh.json").is_file() else KHUC
+        js(e, f"window.SOAT = soatTap({BUOC}, {DOI_HINH}, {khuc_khung}); 0")
         ra: dict[str, Any] = {"khung": [], "doi": []}
-        while khuc := js(e, "SOAT.next().value"):
+        while khuc := js(e, "SOAT.next().then((r) => r.value)"):
             for k, v in json.loads(khuc).items():
                 ra[k] += v
         return ra
@@ -288,7 +307,7 @@ def soat(noi: Path, du: dict[str, Any], chi_tieng: bool = False) -> list[LoiSoat
         loi = luat_do_dai(du, d["video_dai"]) + luat_voi(du, vai) + luat_tieng_dong(tieng.doc_wav(noi / "giong.wav"), tieng.doc_wav(noi / "tron.wav"), tieng.HZ, du)
         if not chi_tieng:
             h = do_hinh(noi, du)
-            loi += luat_chu(h["khung"]) + luat_chim(h["khung"]) + luat_de(h["khung"]) + luat_dung_hinh(h["doi"], du)
+            loi += luat_chu(h["khung"]) + luat_chim(h["khung"]) + luat_de(h["khung"]) + luat_de_mat(h["khung"]) + luat_dung_hinh(h["doi"], du)
         loi += tai.result()
     f = noi / "bo_qua.json"
     try:
@@ -297,6 +316,8 @@ def soat(noi: Path, du: dict[str, Any], chi_tieng: bool = False) -> list[LoiSoat
         raise Loi(f"bo_qua.json hỏng: {exc}") from exc
     con, ghi = bo_qua(danh_so(loi), bang)
     print(f"  · {nhip_doc(du, vai)}")
+    if not chi_tieng and (p := doc_phim(noi)) and p["nhap"]:
+        print(f"  · đang soát trên khung nháp; muốn xuất thì chạy lại blender.py {noi.name} không có --nhap")
     for x in con:
         print(f"  - giây {x['giay']:.1f}: {x['gi']}   [{x['ma']}]")
     for g in ghi:

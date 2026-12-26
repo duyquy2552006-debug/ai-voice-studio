@@ -11,15 +11,15 @@ import sys
 
 from chung import chay, doc_cau, js, mo_trang, thu_muc
 
-VE = """(() => {
+VE = """(async () => {
   const G = %s, C = %d, R = %d, K = Math.round(R * H / W), b = document.createElement("canvas"), loi = [];
   b.width = C * (R + 6); b.height = Math.ceil(G.length / C) * (K + 6);
   const x = b.getContext("2d");
-  G.forEach((t, i) => {
-    try { render(t); } catch (e) { loi.push(t + ": " + e.message); }
+  for (const [i, t] of G.entries()) {
+    try { await choKhung(t); render(t); } catch (e) { loi.push(t + ": " + e.message); }
     const px = (i %% C) * (R + 6), py = Math.floor(i / C) * (K + 6);
     x.drawImage(cv, px, py, R, K); x.fillStyle = "#f0f"; x.font = "bold 20px sans-serif"; x.fillText(t, px + 4, py + 20);
-  });
+  }
   return JSON.stringify({ loi, png: b.toDataURL("image/png").split(",")[1] });
 })()"""
 

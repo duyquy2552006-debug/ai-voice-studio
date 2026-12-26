@@ -20,6 +20,34 @@ function datMoc(du) {
   return { ket: DU.dai };
 }
 function size() { cv.width = W; cv.height = H; }
+/* Khung 3D do blender.py vẽ sẵn: choKhung(t) nạp đúng 1 ảnh, phim() trong canh.js vẽ ảnh đó. Tập 2D thì PHIM = null. */
+let PHIM = null, TVE = 0;
+const ANH = new Map();   // đường dẫn → ảnh đã giải mã, giữ tối đa 2
+function datPhim(p) { PHIM = p; ANH.clear(); return 0; }
+function viTri(t) {
+  const F = Math.floor(t * PHIM.fps + .5), ds = PHIM.canh;
+  let i = 0;
+  while (i + 1 < ds.length && F >= ds[i + 1].bat) i++;
+  const c = ds[i], j = Math.max(0, Math.min(c.khung - 1, F - c.bat));
+  return { c, j, url: PHIM.goc_anh + c.thu_muc + "/" + String(j).padStart(4, "0") + ".jpg" };
+}
+async function choKhung(t) {
+  if (!PHIM) return;
+  const v = viTri(t);
+  if (ANH.has(v.url)) return;
+  const a = new Image();
+  a.src = v.url;
+  try { await a.decode(); } catch (e) { throw new Error(`cảnh ${v.c.ten}: không tải được ảnh khung ${v.j} (chạy lại blender.py)`); }
+  ANH.set(v.url, a);
+  while (ANH.size > 2) ANH.delete(ANH.keys().next().value);
+}
+function phim() {
+  if (!PHIM) throw new Error("canh.js gọi phim() mà tập không có canh.json");
+  const v = viTri(TVE), a = ANH.get(v.url);
+  if (!a) throw new Error(`cảnh ${v.c.ten}: chưa nạp ảnh khung ${v.j}, phải chờ choKhung(t) trước khi vẽ`);
+  g.drawImage(a, 0, 0, W, H);
+}
+function matTai(t) { if (!PHIM) return []; const v = viTri(t); return v.c.mat[v.j]; }   // ô mặt [x0, y0, x1, y1] của khung ở giây t
 function phuDe(t) {
   const q = CUE.find((c) => t >= c.tu - .04 && t < c.den), dong = [[]], cach = 17;
   if (!q) return;
@@ -38,6 +66,7 @@ function phuDe(t) {
 function mot(c, i, t) { g = c; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); const k = DU.cau[i].k; CANH[k](t, t - DU.cau[i].tu); }
 function render(t) {   // vẽ khung ở giây t; 0,16 giây đầu mỗi câu mờ dần từ cảnh trước
   const d = DU.cau;
+  TVE = t;
   let i = 0;
   while (i + 1 < d.length && t >= d[i + 1].tu - .08) i++;
   mot(ctx, i, t);

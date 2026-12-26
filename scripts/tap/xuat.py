@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from chung import ROOT, Loi, chay, doc_cau, doc_tap, js, mo_trang
+from chung import ROOT, Loi, chay, doc_cau, doc_phim, doc_tap, js, mo_trang
 
 import dsp
 import soat
@@ -34,7 +34,7 @@ FPS, HZ, RONG, CAO = mx.FPS, mx.TAKE_RATE, 1080, 1920
 CAU_NOI = """(() => {
   let cho = null, goi = null;
   const dua = (o) => new Promise((xong) => { cho = { ...o, xong }; if (goi) goi(); });
-  window.MotionScenes = { renderFrame(g, model, t) { render(t); g.drawImage(cv, 0, 0); } };
+  window.MotionScenes = { choKhung: (t) => choKhung(t), renderFrame(g, model, t) { render(t); g.drawImage(cv, 0, 0); } };
   window.MotionApi = { async call(cach, path, body, blob) {
     if (cach === "POST" && blob) { const q = new URLSearchParams(path.split("?")[1]); await dua({ job: q.get("job"), no: +q.get("no"), codec: q.get("codec"), blob }); }
     return cach === "POST" && body ? { job: body.job, frames: body.frames } : {};
@@ -137,6 +137,8 @@ def kiem(mp4: Path, khung: int) -> str:
 def lam(ds: list[str]) -> int:
     noi, d = doc_tap(ds[0])
     du, ra, t0 = doc_cau(noi), noi / "video", time.monotonic()
+    if (p := doc_phim(noi)) and p["nhap"]:
+        raise Loi(f"khung đang là bản nháp, chạy lại: blender.py {noi.name} (không có --nhap)")
     if soat.soat(noi, du):
         print("KHÔNG XUẤT: sửa các lỗi trên trước, hoặc ghi lý do vào bo_qua.json")
         return 1
