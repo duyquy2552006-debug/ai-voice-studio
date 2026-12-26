@@ -1,6 +1,7 @@
 """Ghép tiếng 1 tập: cắt giọng đã đọc theo câu, đặt quãng nghỉ có chủ ý, trộn tiếng động. Không gọi Google, không tốn tiền.
 
   tieng.py <tên tập>   → giong.wav (chỉ giọng) + tron.wav (giọng + tiếng động) + cau.json (giây từng câu, từng chữ)
+  tap.json có «toi_da» thì câu người kể đọc vội được tự hãm lại (không bao giờ tăng tốc).
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import dong
-from chung import ROOT, Loi, chay, dau_tap, doc_tap
+from chung import ROOT, Loi, chay, dau_tap, doc_tap, nhan_vat, toc_do
 
 import dsp
 import vi_text
@@ -25,6 +26,7 @@ from routes import motion_export as mx
 from routes import motion_store
 
 HZ = mx.TAKE_RATE
+HAM_TOI_DA = .84  # hãm nhiều nhất còn ngần này lần tốc độ: chậm hơn nữa giọng bị kéo, nghe giả
 Clip = tuple[Any, list[list[Any]]]  # (pcm 16 bit đã gọt lặng 2 đầu, [[chữ, giây tính từ đầu đoạn]])
 
 # Giờ từng nhịp, từng chữ của dự án: đúng hàm của trang phòng video.
@@ -145,6 +147,20 @@ def doi_vai(clip: Clip, cao: float = 0, nhanh: float = 1) -> Clip:
     return ra, [[c, t / nhanh] for c, t in chu]
 
 
+def ham_voi(clip: dict[str, Clip], d: dict[str, Any]) -> tuple[dict[str, Clip], dict[str, float]]:
+    """Câu người kể nhanh hơn «toi_da» thì đọc chậm lại → (clip, {khóa câu đã hãm: còn mấy lần tốc độ}). Câu khác giữ nguyên."""
+    ra, ham = dict(clip), {}
+    if d["toi_da"] is None:
+        return ra, ham
+    mien = nhan_vat(d["vai"])
+    for k, (pcm, chu) in clip.items():
+        v = toc_do(" ".join(c for c, _ in chu), len(pcm) / HZ)
+        if k not in mien and v > d["toi_da"]:
+            ham[k] = max(HAM_TOI_DA, d["toi_da"] / v)
+            ra[k] = doi_vai(clip[k], 0, ham[k])
+    return ra, ham
+
+
 def ghep(clip: dict[str, Clip], d: dict[str, Any]) -> tuple[array[int], dict[str, Any]]:
     """Xếp các câu theo thứ tự của lời, nghỉ sau từng câu → (giọng cả bài, cau.json)."""
     out, cau = array("h", [0] * int(d["dau"] * HZ)), []
@@ -185,6 +201,9 @@ def lam(ds: list[str]) -> None:
         for k in v["cau"]:
             if k in clip:
                 clip[k] = doi_vai(clip[k], v.get("cao", 0), v.get("nhanh", 1))
+    clip, ham = ham_voi(clip, d)
+    if ham:
+        print("HÃM câu vội (còn mấy lần tốc độ): " + " · ".join(f"{k} {x:.2f}" for k, x in ham.items()))
     giong, du = ghep(clip, d)
     tron = dong.tron(giong, HZ, dong.su_kien(d["tieng_dong"], du))
     (noi / "cau.json").unlink(missing_ok=True)  # ghi sau cùng: dừng giữa chừng thì không ai dùng nhầm tiếng cũ

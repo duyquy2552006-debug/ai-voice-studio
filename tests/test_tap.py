@@ -148,6 +148,53 @@ def test_doi_vai() -> None:
         assert "vai" in _loi(chung.kiem_tap, {**d, "vai": vai}), vai
 
 
+def test_kiem_toi_da_va_luot() -> None:
+    d = {"ten": "a", "loi": LOI}
+    assert chung.kiem_tap(d)["toi_da"] is None and chung.kiem_tap(d)["luot"] == []
+    assert all(chung.kiem_tap({**d, "toi_da": x})["toi_da"] == x for x in (2, 3.6, 6))
+    for x in (True, "3.6", 1.9, 6.1, [3]):
+        assert "toi_da" in _loi(chung.kiem_tap, {**d, "toi_da": x}), x
+    assert [x["kieu"] for x in chung.kiem_tap({**d, "luot": [{"cau": ["K1"]}, {"cau": ["K2"], "kieu": "hai"}]})["luot"]] == ["nen", "hai"]
+    for luot, can in (([{"cau": ["K1"]}], "thiếu câu K2"), ([{"cau": ["K1", "K2", "K9"]}], "thừa câu K9"), ([{"cau": ["K1", "K2"]}, {"cau": ["K2"]}], "thừa câu K2"),
+                      ([{"cau": ["K2", "K1"]}], "sai thứ tự: gặp K2"), ([{"cau": ["K1", "K2"], "kieu": "gào"}], "kieu lạ"), ([{"cau": ["K1", "K2"], "kieu": ["hai"]}], "kieu lạ"),
+                      ([{"cau": ["K1", "K2"]}, {"cau": []}], "ít nhất 1"), ([{"cau": ["K1", "K2"], "la": 1}], "phải là"), ("K1", "phải là"), (None, "phải là")):
+        loi = _loi(chung.kiem_tap, {**d, "luot": luot})
+        assert "luot" in loi and can in loi, (luot, loi)
+
+
+def test_du_an_tu_dien_giong() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        noi = Path(tmp)
+        (noi / "tap.json").write_text(json.dumps({"ten": "a", "loi": LOI}), encoding="utf-8")
+        assert chung.doc_tap_tai(noi)["giong"] == []
+        (noi / "du_an.txt").write_text("abc123\r\n", encoding="utf-8-sig")
+        assert chung.doc_tap_tai(noi)["giong"] == [{"du_an": "abc123", "cau": ["K1", "K2"]}]
+        co = [{"du_an": "khac", "cau": ["K1", "K2"]}]
+        (noi / "tap.json").write_text(json.dumps({"ten": "a", "loi": LOI, "giong": co}), encoding="utf-8")
+        assert chung.doc_tap_tai(noi)["giong"] == co, "đã ghi giong thì không đụng"
+
+
+def test_ham_voi() -> None:
+    x = _clip()  # K1: 4 tiếng, K2: 6 tiếng, mỗi câu dài chừng 1,6–2 giây
+    goc = tieng.cat_cau(x["pcm"], x["nhip"], ["K1", "K2"])
+    goc["K1"] = (goc["K1"][0], goc["K1"][1][:2])  # bớt mốc chữ để K1 thành câu chậm
+    v = {k: len(chu) / (len(p) / HZ) for k, (p, chu) in goc.items()}
+    d = chung.kiem_tap({"ten": "a", "loi": LOI})
+    ra, ham = tieng.ham_voi(goc, d)
+    assert ham == {} and all(ra[k] is goc[k] for k in goc), "không khai toi_da thì không đổi gì"
+    muc = round(v["K2"] * .9, 3)
+    assert v["K1"] < muc, v
+    ra, ham = tieng.ham_voi(goc, {**d, "toi_da": muc})
+    assert list(ham) == ["K2"] and abs(ham["K2"] - muc / v["K2"]) < 1e-9 and ra["K1"] is goc["K1"], (ham, v)
+    assert abs(len(ra["K2"][0]) - len(goc["K2"][0]) / ham["K2"]) <= 1
+    assert all(abs(sau[1] - truoc[1] / ham["K2"]) < 1e-9 for truoc, sau in zip(goc["K2"][1], ra["K2"][1])), "mốc chữ phải co theo tiếng"
+    assert tieng.ham_voi(goc, {**d, "toi_da": 2})[1]["K2"] == tieng.HAM_TOI_DA == .84
+    nv = {**d, "toi_da": 2, "vai": {"cuc-lo": {"cau": ["K2"], "cao": 5}}}
+    ra, ham = tieng.ham_voi(goc, nv)
+    assert "K2" not in ham and ra["K2"] is goc["K2"], "nhân vật không bị hãm"
+    assert "K2" in tieng.ham_voi(goc, {**nv, "vai": {"chot": {"cau": ["K2"], "cao": -1.2}}})[1], "vai chỉnh nhẹ vẫn là người kể"
+
+
 def test_tieng_dong() -> None:
     x = _clip()
     giong, du = tieng.ghep(tieng.cat_cau(x["pcm"], x["nhip"], ["K1", "K2"]), chung.kiem_tap({"ten": "a", "loi": LOI}))
