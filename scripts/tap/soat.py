@@ -34,6 +34,7 @@ CO_CHU = 44  # px nhỏ nhất đọc được trên điện thoại
 NOI = 2.0  # độ tương phản chữ / nền tối thiểu (1 = chìm hẳn, 21 = đen trên trắng)
 DOI_HINH, HINH_DUNG = .25, 5.0  # hình «đã khác» khi > 25% số điểm đổi; không được đứng lâu hơn 5 giây
 DAI = (61, 180)  # giây; TikTok chỉ trả tiền cho video trên 1 phút, Shorts tối đa 3 phút
+DAI_VIDEO_DAI = (61, 3600)  # tap.json ghi "video_dai": true; 1 giờ là mức app xuất được
 LAN_NGHE = 2  # chỉ báo lỗi đọc có ở cả 2 lượt: 1 lượt hay báo nhầm
 VOI = 4.2  # tiếng/giây: câu người kể nhanh hơn mức này nghe vội (bản được khen không có câu nào quá)
 VOI_TU = 8  # tiếng: câu ngắn hơn thì đọc nhanh vẫn kịp nghe, số đo cũng dao động mạnh
@@ -144,9 +145,9 @@ def luat_dung_hinh(doi: list[float], du: dict[str, Any]) -> list[LoiSoat]:
     return ra
 
 
-def luat_do_dai(du: dict[str, Any]) -> list[LoiSoat]:
-    a, b = DAI
-    return [] if a <= du["dai"] <= b else [{"ma": "dai", "giay": du["dai"], "gi": f"video dài {du['dai']:.1f} giây, cần {a}–{b}"}]
+def luat_do_dai(du: dict[str, Any], video_dai: bool = False) -> list[LoiSoat]:
+    a, b = DAI_VIDEO_DAI if video_dai else DAI
+    return [] if a <= du["dai"] <= b else [{"ma": "dai", "giay": du["dai"], "gi": f"video dài {du['dai']:.1f} giây, cần {a}–{b}" + ("" if video_dai else " (bản dài thì ghi \"video_dai\": true trong tap.json)")}]
 
 
 def luat_voi(du: dict[str, Any], vai: dict[str, Any]) -> list[LoiSoat]:
@@ -274,10 +275,11 @@ def nghe(noi: Path, du: dict[str, Any]) -> list[LoiSoat]:
 
 def soat(noi: Path, du: dict[str, Any], chi_tieng: bool = False) -> list[LoiSoat]:
     """Chạy mọi luật, in kết quả → các lỗi còn lại (rỗng = sạch)."""
-    vai = doc_tap_tai(noi)["vai"]
+    d = doc_tap_tai(noi)
+    vai = d["vai"]
     with ThreadPoolExecutor(1) as pool:
         tai = pool.submit(nghe, noi, du)
-        loi = luat_do_dai(du) + luat_voi(du, vai) + luat_tieng_dong(tieng.doc_wav(noi / "giong.wav"), tieng.doc_wav(noi / "tron.wav"), tieng.HZ, du)
+        loi = luat_do_dai(du, d["video_dai"]) + luat_voi(du, vai) + luat_tieng_dong(tieng.doc_wav(noi / "giong.wav"), tieng.doc_wav(noi / "tron.wav"), tieng.HZ, du)
         if not chi_tieng:
             h = do_hinh(noi, du)
             loi += luat_chu(h["khung"]) + luat_chim(h["khung"]) + luat_de(h["khung"]) + luat_dung_hinh(h["doi"], du)

@@ -84,7 +84,7 @@ Lưu ý: bài và câu lệnh chấm đều do Claude viết nên điểm này c
 | Chữ chìm vào nền | dòng nguồn trên nền tối (bản vẫy nhầm mới) | `chim` (tương phản < 2) |
 | Giọng đọc sai chữ, tiếng động át chữ | câu con vịt của bản cú té phải đọc lại | `nghe` (2 lượt), `dong` |
 | Đọc vội, khó theo kịp chuyện | câu chốt «Mày nhắn có một chữ…» 4,7 tiếng/giây ở nháp đầu «Tin nhắn»; bản đọc nhanh bị bác | `voi` (câu từ 8 tiếng, quá 4,2 tiếng/giây; nhân vật giọng riêng được miễn) |
-| Video dưới 1 phút | TikTok không trả tiền | `dai` (61–180 giây) |
+| Video dưới 1 phút | TikTok không trả tiền | `dai` (61–180 giây; bản dài ghi `video_dai: true` thì tới 1 giờ) |
 | **Máy không bắt được** | bàn tay chỉ lên dễ hiểu nhầm là cử chỉ tục; nhân vật đổi màu áo; nhạt, không buồn cười | xem tờ ảnh `soi.py` + người dùng xem |
 
 ## 5. AI không phải người quyết định cuối

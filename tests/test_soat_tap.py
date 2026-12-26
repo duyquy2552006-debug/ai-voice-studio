@@ -113,6 +113,8 @@ def test_luat_dung_hinh_va_do_dai() -> None:
     assert _ma(soat.luat_dung_hinh(deu[:-2], DU)) == ["dung:K2"], "đứng hình ở cuối bài cũng phải bắt"
     assert soat.luat_do_dai(DU) == [] and _ma(soat.luat_do_dai({"dai": 60.4})) == ["dai"] and _ma(soat.luat_do_dai({"dai": 181})) == ["dai"]
     assert not any(soat.luat_do_dai({"dai": x}) for x in (61, 90, 180))
+    assert "video_dai" in soat.luat_do_dai({"dai": 600})[0]["gi"]
+    assert not any(soat.luat_do_dai({"dai": x}, True) for x in (61, 600, 3600)) and _ma(soat.luat_do_dai({"dai": 3601}, True)) == ["dai"]
 
 
 def test_luat_voi() -> None:
