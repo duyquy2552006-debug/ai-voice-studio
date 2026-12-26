@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import tieng
-from chung import DAY, Loi, chay, doc_cau, doc_tap, js, mo_trang
+from chung import DAY, Loi, chay, doc_cau, doc_tap, doc_tap_tai, js, mo_trang, nhan_vat, so_tieng, toc_do
 
 import agy_cli
 from routes import motion_review, review_text
@@ -33,8 +33,11 @@ RONG, CAO, BUOC = 1080, 1920, .1
 CO_CHU = 44  # px nhỏ nhất đọc được trên điện thoại
 NOI = 2.0  # độ tương phản chữ / nền tối thiểu (1 = chìm hẳn, 21 = đen trên trắng)
 DOI_HINH, HINH_DUNG = .25, 5.0  # hình «đã khác» khi > 25% số điểm đổi; không được đứng lâu hơn 5 giây
-DAI = (61, 80)  # giây; TikTok chỉ trả tiền cho video trên 1 phút
+DAI = (61, 180)  # giây; TikTok chỉ trả tiền cho video trên 1 phút, Shorts tối đa 3 phút
 LAN_NGHE = 2  # chỉ báo lỗi đọc có ở cả 2 lượt: 1 lượt hay báo nhầm
+VOI = 4.2  # tiếng/giây: câu người kể nhanh hơn mức này nghe vội (bản được khen không có câu nào quá)
+VOI_TU = 8  # tiếng: câu ngắn hơn thì đọc nhanh vẫn kịp nghe, số đo cũng dao động mạnh
+GOI_Y_TOI_DA = 3.6  # «toi_da» khuyên ghi vào tap.json: chừa khoảng cách an toàn dưới VOI
 
 LoiSoat = dict[str, Any]  # {"ma": mã để ghi bo_qua.json, "giay": lúc nào, "gi": lỗi gì}
 
@@ -146,6 +149,28 @@ def luat_do_dai(du: dict[str, Any]) -> list[LoiSoat]:
     return [] if a <= du["dai"] <= b else [{"ma": "dai", "giay": du["dai"], "gi": f"video dài {du['dai']:.1f} giây, cần {a}–{b}"}]
 
 
+def luat_voi(du: dict[str, Any], vai: dict[str, Any]) -> list[LoiSoat]:
+    """Câu người kể đủ dài mà đọc vội. Câu của nhân vật được miễn."""
+    mien, ra = nhan_vat(vai), []
+    for c in du["cau"]:
+        if c["k"] in mien or so_tieng(c["loi"]) < VOI_TU:
+            continue
+        v = toc_do(c["loi"], c["den"] - c["tu"])
+        if v > VOI + 1e-6:  # đúng ngưỡng thì thôi, không để sai số số lẻ quyết định
+            ra.append({"ma": f"voi:{c['k']}", "giay": c["tu"],
+                       "gi": f"câu {c['k']} đọc vội {v:.2f} tiếng/giây, tối đa {VOI:g} (ghi \"toi_da\": {GOI_Y_TOI_DA:g} trong tap.json rồi chạy lại tieng.py; đã ghi mà vẫn vội thì đọc lại câu)"})
+    return ra
+
+
+def nhip_doc(du: dict[str, Any], vai: dict[str, Any]) -> str:
+    """1 dòng chỉ để xem: giọng kể nhanh cỡ nào, nghỉ giữa các câu nhiều hay ít."""
+    mien = nhan_vat(vai)
+    ke = [c for c in du["cau"] if c["k"] not in mien]
+    v = toc_do(" ".join(c["loi"] for c in ke), sum(c["den"] - c["tu"] for c in ke)) if ke else 0
+    nghi = sum(max(0, b["tu"] - a["den"]) for a, b in zip(du["cau"], du["cau"][1:]))
+    return f"nhịp đọc: trung bình {v:.2f} tiếng/giây (không tính nhân vật) · nghỉ giữa câu {100 * nghi / du['dai']:.0f}% thời lượng"
+
+
 def luat_tieng_dong(giong: array[int], tron: array[int], hz: int, du: dict[str, Any]) -> list[LoiSoat]:
     """Tiếng động to hơn nửa giọng đọc suốt ≥ 0,12 giây trong lúc đang đọc chữ → chữ đó khó nghe."""
     b, ra = int(hz * .04), []
@@ -249,9 +274,10 @@ def nghe(noi: Path, du: dict[str, Any]) -> list[LoiSoat]:
 
 def soat(noi: Path, du: dict[str, Any], chi_tieng: bool = False) -> list[LoiSoat]:
     """Chạy mọi luật, in kết quả → các lỗi còn lại (rỗng = sạch)."""
+    vai = doc_tap_tai(noi)["vai"]
     with ThreadPoolExecutor(1) as pool:
         tai = pool.submit(nghe, noi, du)
-        loi = luat_do_dai(du) + luat_tieng_dong(tieng.doc_wav(noi / "giong.wav"), tieng.doc_wav(noi / "tron.wav"), tieng.HZ, du)
+        loi = luat_do_dai(du) + luat_voi(du, vai) + luat_tieng_dong(tieng.doc_wav(noi / "giong.wav"), tieng.doc_wav(noi / "tron.wav"), tieng.HZ, du)
         if not chi_tieng:
             h = do_hinh(noi, du)
             loi += luat_chu(h["khung"]) + luat_chim(h["khung"]) + luat_de(h["khung"]) + luat_dung_hinh(h["doi"], du)
@@ -262,6 +288,7 @@ def soat(noi: Path, du: dict[str, Any], chi_tieng: bool = False) -> list[LoiSoat
     except ValueError as exc:
         raise Loi(f"bo_qua.json hỏng: {exc}") from exc
     con, ghi = bo_qua(danh_so(loi), bang)
+    print(f"  · {nhip_doc(du, vai)}")
     for x in con:
         print(f"  - giây {x['giay']:.1f}: {x['gi']}   [{x['ma']}]")
     for g in ghi:

@@ -6,9 +6,13 @@ Mỗi tập 1 thư mục workspace_data/tap/<tên>/ (không vào git), viết ta
 Máy tự sinh: giong.wav, tron.wav, cau.json (tieng.py) · soi.png (soi.py) · video/ (xuat.py).
 
 tap.json: {"ten": "ten-file", "loi": [["K1", "lời câu 1"], …], "giong": [{"du_an": mã dự án phòng video, "cau": ["K1", null, …]}],
+  "vai": {"cuc-lo": {"cau": ["K2"], "cao": nửa cung cao thêm (-12–12), "nhanh": 1.1}}, vai nào không khai thì đọc bằng giọng gốc,
   "bo_cum": {"K2": "cụm chữ cắt khỏi giọng đã đọc"}, "nghi": {"K1": giây nghỉ sau câu}, "nghi_thuong": .28, "dau": .25, "cuoi": 2,
+  "toi_da": 3.6 (tiếng/giây, 2–6; câu người kể nhanh hơn thì tieng.py tự hãm; không ghi = giữ nguyên),
+  "luot": [{"cau": ["K1", "K2"], "kieu": "hai"}] (câu nào chung 1 lượt đọc; kieu không ghi = "nen"; khai thì phải đủ mọi câu, đúng thứ tự),
   "tieng_dong": [{"cau": "K1", "tai": "cụm từ | để trống = đầu câu | $ = cuối câu", "them": -.1, "am": "vut", "to": .3, "lap": 3, "cach": .4}]}
 «cau» của giọng xếp đúng thứ tự nhịp trong dự án, null = bỏ nhịp đó; câu có ở 2 dự án thì lấy dự án sau.
+Không ghi «giong» mà thư mục tập có du_an.txt (mã dự án do doc.py ghi) thì lấy dự án đó, mỗi câu 1 nhịp theo đúng thứ tự lời.
 """
 
 from __future__ import annotations
@@ -25,14 +29,21 @@ DAY = Path(__file__).resolve().parent
 ROOT = DAY.parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
+import vi_text  # noqa: E402
 from edge_cdp import Edge  # noqa: E402
 
 TAP = ROOT / "workspace_data" / "tap"
-CO = {"ten", "loi", "giong", "bo_cum", "nghi", "nghi_thuong", "dau", "cuoi", "tieng_dong"}
+CO = {"ten", "loi", "giong", "bo_cum", "vai", "nghi", "nghi_thuong", "dau", "cuoi", "tieng_dong", "toi_da", "luot"}
+TOI_DA = (2, 6)  # khoảng hợp lệ của «toi_da»: ngoài khoảng này tiếng Việt nghe lê thê hoặc hãm không còn tác dụng
+NHAN_VAT_CAO = 2  # nửa cung: đổi giọng từ mức này là nhân vật (đọc nhanh tùy ý); thấp hơn vẫn là người kể
 
 
 class Loi(Exception):
     """Lỗi báo thẳng cho người dùng, không cần vết chương trình."""
+
+
+def _so(x: Any, a: float, b: float) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and a <= x <= b
 
 
 def thu_muc(ten: str) -> Path:
@@ -52,7 +63,7 @@ def kiem_tap(d: Any) -> dict[str, Any]:
     """tap.json đúng mẫu → trả lại kèm giá trị mặc định. Sai thì nói rõ sai chỗ nào."""
     if not isinstance(d, dict) or not set(d) <= CO:
         raise Loi(f"tap.json có mục lạ: {sorted(set(d) - CO) if isinstance(d, dict) else d}")
-    d = {"giong": [], "bo_cum": {}, "nghi": {}, "nghi_thuong": .28, "dau": .25, "cuoi": 2.0, "tieng_dong": [], **d}
+    d = {"giong": [], "bo_cum": {}, "vai": {}, "nghi": {}, "nghi_thuong": .28, "dau": .25, "cuoi": 2.0, "tieng_dong": [], "toi_da": None, "luot": [], **d}
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", str(d.get("ten") or "")):
         raise Loi("tap.json: «ten» chỉ gồm chữ không dấu, số, gạch ngang (thành tên file video)")
     loi = d.get("loi")
@@ -64,21 +75,96 @@ def kiem_tap(d: Any) -> dict[str, Any]:
     for muc in ("bo_cum", "nghi"):
         if la := set(d[muc]) - set(khoa):
             raise Loi(f"tap.json: «{muc}» nhắc câu không có trong lời: {sorted(la)}")
+    kiem_vai(d["vai"], khoa)
+    if d["toi_da"] is not None and not _so(d["toi_da"], *TOI_DA):
+        raise Loi(f"tap.json: «toi_da» là số tiếng/giây từ {TOI_DA[0]} đến {TOI_DA[1]}")
+    d["luot"] = kiem_luot(d["luot"], khoa)
+    return d
+
+
+def kieu_dan() -> set[str]:
+    """Các kiểu dặn đọc, nguồn duy nhất là KIEU của routes/motion_read.py. Nạp muộn: chỉ tập có khai «luot» mới cần."""
+    from routes import motion_read
+    return set(motion_read.KIEU)
+
+
+def kiem_luot(luot: Any, khoa: list[str]) -> list[dict[str, Any]]:
+    """Bảng lượt đọc đúng mẫu → trả lại, lượt nào cũng có «kieu»."""
+    if not isinstance(luot, list) or not all(isinstance(x, dict) and set(x) <= {"cau", "kieu"} and isinstance(x.get("cau"), list) and x["cau"]
+                                             and all(isinstance(k, str) for k in x["cau"]) for x in luot):
+        raise Loi("tap.json: «luot» phải là [{cau: [khóa câu, ít nhất 1], kieu}]")
+    if not luot:
+        return []
+    hop_le = kieu_dan()
+    if la := [x["kieu"] for x in luot if "kieu" in x and not (isinstance(x["kieu"], str) and x["kieu"] in hop_le)]:
+        raise Loi(f"tap.json: «luot» có kieu lạ {la}, chỉ nhận {sorted(hop_le)}")
+    noi = [k for x in luot for k in x["cau"]]
+    if noi != khoa:
+        thieu = [k for k in khoa if k not in noi]
+        thua = [k for i, k in enumerate(noi) if k not in khoa or k in noi[:i]]
+        sai = [f"thiếu câu {', '.join(thieu)}"] if thieu else []
+        sai += [f"thừa câu {', '.join(thua)}"] if thua else []
+        if not sai:
+            a, b = next((a, b) for a, b in zip(noi, khoa) if a != b)
+            sai = [f"sai thứ tự: gặp {a} ở chỗ của {b}"]
+        raise Loi("tap.json: «luot» phải đủ mọi câu, đúng thứ tự như «loi»; " + "; ".join(sai))
+    return [{"kieu": "nen", **x} for x in luot]
+
+
+def nhan_vat(vai: dict[str, Any]) -> set[str]:
+    """Khóa các câu của nhân vật (vai đổi cao rõ rệt). Vai chỉ chỉnh nhẹ cho chính câu người kể thì không tính."""
+    return {k for v in vai.values() if abs(v.get("cao", 0)) >= NHAN_VAT_CAO for k in v["cau"]}
+
+
+def so_tieng(chu: str) -> int:
+    """Số tiếng khi đọc: số và đơn vị đổi ra chữ, dấu đứng riêng không tính. Số còn sót (năm 2024) ước mỗi chữ số 1 tiếng."""
+    return sum(max(1, sum(c.isdigit() for c in x)) for x in vi_text.normalize_vietnamese_for_tts(chu).split() if any(c.isalnum() for c in x))
+
+
+def toc_do(chu: str, giay: float) -> float:
+    """Tiếng/giây khi đọc thành lời."""
+    return so_tieng(chu) / giay
+
+
+def kiem_vai(vai: Any, khoa: list[str]) -> None:
+    da: set[str] = set()
+    if not isinstance(vai, dict):
+        raise Loi("tap.json: «vai» phải là {tên vai: {cau, cao, nhanh}}")
+    for ten, v in vai.items():
+        if not isinstance(v, dict) or not set(v) <= {"cau", "cao", "nhanh"} or not isinstance(v.get("cau"), list) or not _so(v.get("cao", 0), -12, 12) or not _so(v.get("nhanh", 1), .5, 2):
+            raise Loi(f"tap.json: vai «{ten}» cần cau: [khóa câu], cao: -12 đến 12, nhanh: 0.5 đến 2")
+        if la := [k for i, k in enumerate(v["cau"]) if k not in khoa or k in da or k in v["cau"][:i]]:
+            raise Loi(f"tap.json: vai «{ten}» nhắc câu không có trong lời, ghi 2 lần hoặc đã thuộc vai khác: {la}")
+        da |= set(v["cau"])
+
+
+def ma_du_an(noi: Path) -> str:
+    f = noi / "du_an.txt"
+    return f.read_text(encoding="utf-8-sig").strip() if f.is_file() else ""
+
+
+def doc_tap_tai(noi: Path) -> dict[str, Any]:
+    """tap.json của thư mục tập, đã kiểm; «giong» trống thì lấy dự án ghi ở du_an.txt."""
+    d = kiem_tap(_doc_json(noi / "tap.json"))
+    if not d["giong"] and (ma := ma_du_an(noi)):
+        d["giong"] = [{"du_an": ma, "cau": [k for k, _ in d["loi"]]}]
     return d
 
 
 def doc_tap(ten: str) -> tuple[Path, dict[str, Any]]:
     noi = thu_muc(ten)
-    return noi, kiem_tap(_doc_json(noi / "tap.json"))
+    return noi, doc_tap_tai(noi)
 
 
 def dau_tap(noi: Path) -> str:
-    """Dấu của tap.json lúc ghép tiếng: sửa lời, quãng nghỉ, tiếng động mà quên ghép lại thì bị chặn."""
-    return hashlib.sha256((noi / "tap.json").read_bytes()).hexdigest()[:16]
+    """Dấu của tap.json lúc ghép tiếng: sửa lời, quãng nghỉ, tiếng động mà quên ghép lại thì bị chặn.
+    Giọng lấy theo du_an.txt thì đổi dự án cũng phải ghép lại; tập tự ghi «giong» giữ dấu như cũ."""
+    them = "" if _doc_json(noi / "tap.json").get("giong") else ma_du_an(noi)
+    return hashlib.sha256((noi / "tap.json").read_bytes() + them.encode()).hexdigest()[:16]
 
 
 def doc_cau(noi: Path) -> dict[str, Any]:
-    """{"goc", "dai", "cau": [{"k", "tu", "den", "loi", "chu": [[chữ, giây]]}]} do tieng.py ghi."""
+    """{"goc", "dai", "cau": [{"k", "tu", "den", "loi", "vai" (nếu có), "chu": [[chữ, giây]]}]} do tieng.py ghi."""
     if not (noi / "cau.json").is_file():
         raise Loi(f"chưa ghép tiếng, chạy: tieng.py {noi.name}")
     du = _doc_json(noi / "cau.json")

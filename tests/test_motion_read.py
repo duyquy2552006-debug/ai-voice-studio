@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import contextlib
+import hashlib
 import io
 import os
 import re
@@ -98,8 +99,8 @@ def _cai(key: str | None = KEY, voice: str | None = MA) -> dict[str, bool]:
     return motion_read.set_voice_config(motion_read.VoiceConfigRequest(gemini_paid_key=key, my_voice_id=voice))
 
 
-def _doc(pid: str, scenes: list[list[str]]) -> dict[str, Any]:
-    return asyncio.run(motion_read.read_scenes(pid, motion_read.ReadRequest(scenes=scenes)))
+def _doc(pid: str, scenes: list[list[str]], **them: str) -> dict[str, Any]:
+    return asyncio.run(motion_read.read_scenes(pid, motion_read.ReadRequest(scenes=scenes, **them)))
 
 
 def _loi(fn: Any) -> HTTPException:
@@ -365,6 +366,53 @@ def test_bam_dup() -> None:
     print("[OK] bam dup: lan sau bi 409, chi tra tien 1 lan")
 
 
+def test_kieu_doc() -> None:
+    mot = [["Xin chào"]]
+    assert motion_read.ReadRequest(scenes=mot).kieu == "nen" and motion_read.KIEU["nen"] == motion_read.STYLE
+    assert motion_read.KIEU["hai"] == ("Direction: Quick comic timing, a tiny pause right before each punchline.\n"
+                                       + motion_read.STYLE)
+    for la in ("tram", "", "NEN"):
+        try:
+            motion_read.ReadRequest(scenes=mot, kieu=la)
+        except ValueError:  # FastAPI đổi thành 422
+            pass
+        else:
+            raise AssertionError(f"phai tu choi kieu {la!r}")
+
+    def _hong(cmd: list[str]) -> Any:
+        raise RuntimeError("FFmpeg failed")
+
+    def _dan(call: dict[str, Any]) -> str:
+        return call["json"]["input"][0]["content"][0]["annotations"][0]["style"]
+
+    with _sandbox() as (google, pid, tmp):
+        _cai()
+        for kieu, style in motion_read.KIEU.items():
+            google.calls.clear()
+            _doc(pid, mot, kieu=kieu)
+            assert len(google.calls) == 1 and _dan(google.calls[0]) == style and motion_read.STYLE in style, kieu
+
+        def _mua_do() -> set[str]:
+            return {f for f in _files(tmp) if f.startswith("mua-")}
+
+        cu = "mua-" + hashlib.sha256(f"{MA}|Xin chào".encode()).hexdigest()[:24] + ".wav"
+        google.calls.clear()
+        with patch.object(dsp, "_run_subprocess", _hong):
+            _loi(lambda: _doc(pid, mot))
+        assert _mua_do() == {cu}, "kieu nen giu ten file nhu ban cu"
+        with patch.object(dsp, "_run_subprocess", _hong):
+            _loi(lambda: _doc(pid, mot, kieu="hai"))
+        assert len(google.calls) == 2 and len(_mua_do()) == 2, "cung loi khac kieu khong dung chung tieng mua do"
+        with patch.dict(motion_read.KIEU, {"hai": "Direction: khac.\n" + motion_read.STYLE}):
+            _doc(pid, mot, kieu="hai")
+        assert len(google.calls) == 3, "doi cau dan thi khong dung nham tieng cu"
+        _doc(pid, mot, kieu="hai")
+        assert len(google.calls) == 3, "cau dan cu quay lai thi tieng mua do cua no con dung duoc"
+        _doc(pid, mot)
+        assert len(google.calls) == 3 and not _mua_do(), "kieu nen dung lai tieng da mua"
+    print("[OK] kieu doc: dung cau dan, kieu la bi tu choi, khac kieu khong dung chung tieng mua do")
+
+
 def test_quet_ma_giong() -> None:
     pat = scan_secrets.PATTERNS["Mã giọng"]
     for ma in (MA, "voice_" + "a1b2c3d4e5f", "voicekey_" + "abcdefgh12345678", '"voice_' + 'AbC123def456GhI7"'):
@@ -383,5 +431,6 @@ if __name__ == "__main__":
     test_hong_sau_khi_mua_va_bi_huy()
     test_file_bi_khoa_va_don_tieng_mua_do()
     test_bam_dup()
+    test_kieu_doc()
     test_quet_ma_giong()
     print("ALL TESTS PASSED")

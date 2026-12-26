@@ -7,9 +7,9 @@
   const CONFIG = "/api/motion/voice-config";
   // Giá đọc (đồng cho 1 phút tiếng), dòng mới nhất đứng đầu. Ngày đổi giá tính theo giờ máy.
   const GIA = [{ tu: new Date(2027, 0, 1), dong: 470 }, { tu: new Date(0), dong: 230 }];
-  // Ký tự. LOT: lời của 1 lần gọi gộp nhiều cảnh. MAX: máy chủ nhận nhiều nhất, tính cả PAUSE cho thẻ nghỉ giữa 2 nhịp.
+  // LOT ký tự, LOT_CANH cảnh: trần của 1 lượt gộp nhiều cảnh. Lượt ngắn thì giọng ít đờ (nghe mù, 3 câu/lượt thắng). MAX (ký tự): máy chủ nhận nhiều nhất, tính cả PAUSE cho thẻ nghỉ giữa 2 nhịp.
   // SAFE: lô gộp chừa chỗ cho số và chữ viết tắt đọc ra dài hơn; vẫn quá thì máy chủ báo 413 (chưa mua) và lô được chẻ đôi.
-  const LOT = 320, MAX = 750, PAUSE = 15, SAFE = 600;
+  const LOT = 200, LOT_CANH = 3, MAX = 750, PAUSE = 15, SAFE = 600;
 
   const words = (sc) => sc.beats.map((b) => Core.spokenText(b));
   const spoken = (sc) => words(sc).filter(Align.speaks);
@@ -25,13 +25,16 @@
     return Math.ceil(dong / 10 - 1e-9) * 10;
   }
 
-  // Cảnh liền nhau (số thứ tự trong at) gộp thành lô tối đa LOT ký tự → [{from, count, len, sent}]. Cảnh dài hơn đứng riêng.
-  function batches(scenes, at) {
+  // Cảnh liền nhau (số thứ tự trong at) gộp thành lô tối đa LOT ký tự và LOT_CANH cảnh → [{from, count, len, sent}].
+  // Cảnh dài hơn đứng riêng. nhom (MotionGiong.lo, mỗi cảnh 1 {lo, kieu}): gộp theo số lượt `lo` thay cho 2 trần đó,
+  // vẫn giữ SAFE; lô mang thêm lo, kieu.
+  function batches(scenes, at, nhom) {
     const out = [];
     at.forEach((i) => {
       const len = length(scenes[i]), all = sent(scenes[i]) + PAUSE, last = out[out.length - 1];
-      if (last && last.from + last.count === i && last.len + len <= LOT && last.sent + all <= SAFE) { last.count++; last.len += len; last.sent += all; }
-      else out.push({ from: i, count: 1, len, sent: all });
+      const vua = last && (nhom ? last.lo === nhom[i].lo : last.len + len <= LOT && last.count < LOT_CANH);
+      if (vua && last.from + last.count === i && last.sent + all <= SAFE) { last.count++; last.len += len; last.sent += all; }
+      else out.push({ from: i, count: 1, len, sent: all, ...(nhom && { lo: nhom[i].lo, kieu: nhom[i].kieu }) });
     });
     return out;
   }
@@ -134,6 +137,7 @@
     }
 
     async function run(one) {
+      const nhom = global.MotionGiong.lo;   // chụp ngay lúc bấm
       const cfg = await config();
       if (!cfg.has_paid_key || !cfg.has_my_voice) {
         openBox(cfg);
@@ -142,6 +146,7 @@
       }
       render();   // chữ vừa gõ chưa kịp vẽ lại
       const scenes = S.parsed.scenes, at = one === undefined ? need() : [one].filter((i) => scenes[i] && length(scenes[i]));
+      if (nhom && nhom.length !== scenes.length) throw new Error("bảng lượt đọc có " + nhom.length + " dòng, kịch bản có " + scenes.length + " cảnh.");
       if (!at.length) return;
       // Kiểm hết trước khi mua lô đầu.
       const long = at.find((i) => sent(scenes[i]) > MAX);
@@ -149,14 +154,15 @@
       if (!take.okToReplace()) return;
       await saveNow();   // cần mã dự án
 
-      const list = batches(scenes, at);
+      const list = batches(scenes, at, nhom);
       let done = 0, warn = "";
       for (let k = 0; k < list.length; k++) {
         const lot = list[k], part = scenes.slice(lot.from, lot.from + lot.count);
         let bought = false;
         try {
           setStatus("Đang đọc lô " + (k + 1) + "/" + list.length + "…");
-          const got = await Api.call("POST", "/" + S.current.id + "/read", { scenes: part.map(words) });
+          const got = await Api.call("POST", "/" + S.current.id + "/read",
+            { scenes: part.map(words), ...(lot.kieu && lot.kieu !== "nen" && { kieu: lot.kieu }) });
           bought = true;
           S.history = [];   // máy chủ vừa dọn lượt thừa, như khi gửi bản thu
           S.pending = { take: got.take, from: lot.from, scenes: part };
@@ -164,7 +170,7 @@
         } catch (err) {
           if (err.status === 413 && lot.count > 1) {   // máy chủ chặn trước khi mua: chẻ đôi, gửi lại
             const half = Math.ceil(lot.count / 2);
-            list.splice(k--, 1, { from: lot.from, count: half }, { from: lot.from + half, count: lot.count - half });
+            list.splice(k--, 1, { ...lot, count: half }, { ...lot, from: lot.from + half, count: lot.count - half });
             continue;
           }
           throw new Error((err.status === 413 ? "cảnh " + (lot.from + 1) + ": " : "") + err.message
@@ -188,5 +194,6 @@
     return { sync, listHooks };
   }
 
-  global.MotionGiong = { create, cost, batches };
+  // lo: lệnh làm tập đặt bảng lượt đọc vào đây; null = tự chia theo LOT, LOT_CANH.
+  global.MotionGiong = { create, cost, batches, lo: null };
 })(window);

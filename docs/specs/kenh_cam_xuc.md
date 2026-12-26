@@ -83,7 +83,8 @@ Lưu ý: bài và câu lệnh chấm đều do Claude viết nên điểm này c
 | Chữ đè nhau, đè phụ đề, ra ngoài khung | ảnh nhỏ tua lại đè phụ đề (bản vẫy nhầm mới) | `de`, `ngoai` |
 | Chữ chìm vào nền | dòng nguồn trên nền tối (bản vẫy nhầm mới) | `chim` (tương phản < 2) |
 | Giọng đọc sai chữ, tiếng động át chữ | câu con vịt của bản cú té phải đọc lại | `nghe` (2 lượt), `dong` |
-| Video dưới 1 phút | TikTok không trả tiền | `dai` (61–80 giây) |
+| Đọc vội, khó theo kịp chuyện | câu chốt «Mày nhắn có một chữ…» 4,7 tiếng/giây ở nháp đầu «Tin nhắn»; bản đọc nhanh bị bác | `voi` (câu từ 8 tiếng, quá 4,2 tiếng/giây; nhân vật giọng riêng được miễn) |
+| Video dưới 1 phút | TikTok không trả tiền | `dai` (61–180 giây) |
 | **Máy không bắt được** | bàn tay chỉ lên dễ hiểu nhầm là cử chỉ tục; nhân vật đổi màu áo; nhạt, không buồn cười | xem tờ ảnh `soi.py` + người dùng xem |
 
 ## 5. AI không phải người quyết định cuối
@@ -91,3 +92,21 @@ AI chấm hài chỉ khớp người ở mức vừa phải, thích cái lạ tr
 1. **AI**: loại bài dở, tìm chỗ sửa.
 2. **Bạn**: đọc lời, đánh dấu chỗ cười và chỗ chạm, cho sao. Nếu bản AI xếp đầu lại bị bạn xếp cuối thì sửa câu lệnh chấm 1 lần; vẫn lệch thì từ đó AI chỉ được báo cờ.
 3. **Người xem thật**: sổ `docs/SO_VIDEO.md` ghi % xem so với vuốt đi, % thời lượng xem, lượt chia sẻ, theo dõi mới. Đủ 5 video đã đăng thì so với điểm AI, mục nào không đi cùng số thật thì bỏ.
+
+## 6. Giọng kể: chọn kiểu theo chuyện
+Người dùng chốt ở tập «Tin nhắn» (26/12/2026): bản đọc nhanh bị bác vì «vội quá, khó nhận thức được câu chuyện», bản kể bình thường có nghỉ thì được khen.
+
+**Mặc định: kể như đang nói chuyện với bạn.** Khoảng 3–3,6 tiếng/giây, quãng nghỉ khoảng một phần năm thời lượng. Kiểu khác chỉ dùng khi chuyện cần, và chỉ ở đoạn cần.
+
+| Đoạn chuyện | Kể thế nào | Ghi trong `tap.json` |
+|---|---|---|
+| Phần lớn bài | bình thường, câu vội thì máy hãm lại | `toi_da: 3.6` |
+| Đoạn hài | dặn thêm 1 dòng, ngừng một nhịp trước chỗ cười | lượt đó `kieu: "hai"` |
+| Đoạn trầm, câu cuối | chậm hơn, hạ khoảng 1 nửa cung, nghỉ dài | vai riêng, `cao: -1.2`, `nhanh: 0.82` |
+| Nhân vật chen vào (Cục Lo) | cao hẳn lên cho dễ phân biệt, được phép nhanh | vai riêng, `cao: 5` |
+
+- **Không tăng tốc giọng người kể bằng máy.** Đẩy 1,25 lần là có câu nghe sai chữ, mà người xem lại không kịp theo.
+- **Lượt đọc ngắn, theo mạch chuyện:** 1–3 câu cùng một tâm trạng chung một lượt (`luot`). Câu cuối đứng riêng.
+- **Nghỉ ở chỗ cần thấm** (`nghi`): 0,7–1,2 giây khi chuyển cảnh, 1,5–2,5 giây trước cú lật và trước câu cuối, 0,1 giây khi nhân vật cướp lời.
+- **Thứ tự làm:** `doc.py` xem giá → người dùng cho phép → `doc.py --bam` → `tieng.py` → `soat.py --chi-tieng`. Muốn thêm kiểu dặn: thêm 1 dòng vào `KIEU` ở `routes/motion_read.py`.
+- Chưa biết trong bốn thứ (lượt ngắn, lời dặn, hãm câu, nghỉ dài) thứ nào có công nhất, vì đổi cùng lúc. Đừng bỏ bớt thứ nào khi chưa cho nghe so.

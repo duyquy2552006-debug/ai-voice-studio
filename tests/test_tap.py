@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -111,6 +112,16 @@ def test_sua_loi_ma_chua_ghep_lai() -> None:
         assert chung.doc_cau(noi)["dai"] == 1
         (noi / "tap.json").write_text('{"ten": "b"}', encoding="utf-8")
         assert "chạy lại" in _loi(chung.doc_cau, noi)
+        cu = chung.dau_tap(noi)
+        (noi / "du_an.txt").write_text("abc", encoding="utf-8")
+        assert chung.dau_tap(noi) != cu, "giọng lấy theo du_an.txt thì đổi dự án phải ghép lại"
+        (noi / "tap.json").write_text('{"giong": [{}]}', encoding="utf-8")
+        assert chung.dau_tap(noi) == hashlib.sha256(b'{"giong": [{}]}').hexdigest()[:16], "tập tự ghi giọng giữ dấu như cũ"
+
+
+def test_so_tieng() -> None:
+    for chu, n in (("Bạn vẫy nhầm người.", 4), ("nợ 1.500.000 đồng", 7), ("a – b … c", 3), ("Năm 2024", 5), ("«Ê.»", 1)):
+        assert chung.so_tieng(chu) == n, (chu, chung.so_tieng(chu))
 
 
 def test_bo_cum_va_chinh_to() -> None:
@@ -126,6 +137,75 @@ def test_bo_cum_va_chinh_to() -> None:
     to = tieng.do_to(tieng.chinh_to(nho, tieng.do_to(clip["K1"][0]))["K1"][0])
     assert abs(to / tieng.do_to(clip["K1"][0]) - 1) < .03, to
     assert max(map(abs, tieng.chinh_to(clip, 1e9)["K1"][0])) <= 32000, "không được vỡ tiếng"
+
+
+def test_doi_vai() -> None:
+    x = _clip()
+    clip = tieng.cat_cau(x["pcm"], x["nhip"], ["K1", "K2"])
+    assert tieng.doi_vai(clip["K1"]) is clip["K1"], "không khai vai thì giữ nguyên từng mẫu"
+    pcm, chu = tieng.doi_vai(clip["K2"], cao=5, nhanh=1.25)
+    assert abs(len(pcm) * 1.25 - len(clip["K2"][0])) < 3 and [c for c, _ in chu] == [c for c, _ in clip["K2"][1]]
+    for (c, t), sau in zip(chu, [*(t for _, t in chu[1:]), None]):  # tiếng .16 giây rồi lặng .08 giây, đúng theo giờ mới
+        giua, lang = int((t + .08) * HZ), int((t + .20) * HZ)
+        assert max(map(abs, pcm[giua:giua + 400])) > 3000, f"«{c}» phải có tiếng ở giờ mới"
+        assert sau is None or max(map(abs, pcm[lang - 100:lang + 100])) < 2500, f"sau «{c}» phải lặng"
+    qua = lambda p, a: sum((p[i] < 0) != (p[i + 1] < 0) for i in range(a, a + int(.1 * HZ)))  # noqa: E731
+    tang = qua(pcm, int((chu[1][1] + .03) * HZ)) / qua(clip["K2"][0], int((clip["K2"][1][1][1] + .05) * HZ))
+    assert abs(tang - 2 ** (5 / 12)) < .12, f"cao thêm 5 nửa cung phải là 1,33 lần, đo {tang:.2f}"
+    d = {"ten": "a", "loi": LOI, "vai": {"cuc-lo": {"cau": ["K2"], "cao": 5, "nhanh": 1.25}}}
+    a, b = tieng.ghep(clip, chung.kiem_tap(d))[1]["cau"]
+    assert "vai" not in a and b["vai"] == "cuc-lo"
+    for vai in ([], {"x": {}}, {"x": {"cau": ["K9"]}}, {"x": {"cau": ["K1"], "cao": 20}}, {"x": {"cau": ["K1"], "nhanh": 0}}, {"x": {"cau": ["K1"], "la": 1}}, {"x": {"cau": ["K1", "K1"]}}, {"x": {"cau": ["K1"]}, "y": {"cau": ["K1"]}}):
+        assert "vai" in _loi(chung.kiem_tap, {**d, "vai": vai}), vai
+
+
+def test_kiem_toi_da_va_luot() -> None:
+    d = {"ten": "a", "loi": LOI}
+    assert chung.kiem_tap(d)["toi_da"] is None and chung.kiem_tap(d)["luot"] == []
+    assert all(chung.kiem_tap({**d, "toi_da": x})["toi_da"] == x for x in (2, 3.6, 6))
+    for x in (True, "3.6", 1.9, 6.1, [3]):
+        assert "toi_da" in _loi(chung.kiem_tap, {**d, "toi_da": x}), x
+    assert [x["kieu"] for x in chung.kiem_tap({**d, "luot": [{"cau": ["K1"]}, {"cau": ["K2"], "kieu": "hai"}]})["luot"]] == ["nen", "hai"]
+    for luot, can in (([{"cau": ["K1"]}], "thiếu câu K2"), ([{"cau": ["K1", "K2", "K9"]}], "thừa câu K9"), ([{"cau": ["K1", "K2"]}, {"cau": ["K2"]}], "thừa câu K2"),
+                      ([{"cau": ["K2", "K1"]}], "sai thứ tự: gặp K2"), ([{"cau": ["K1", "K2"], "kieu": "gào"}], "kieu lạ"), ([{"cau": ["K1", "K2"], "kieu": ["hai"]}], "kieu lạ"),
+                      ([{"cau": ["K1", "K2"]}, {"cau": []}], "ít nhất 1"), ([{"cau": ["K1", "K2"], "la": 1}], "phải là"), ("K1", "phải là"), (None, "phải là")):
+        loi = _loi(chung.kiem_tap, {**d, "luot": luot})
+        assert "luot" in loi and can in loi, (luot, loi)
+
+
+def test_du_an_tu_dien_giong() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        noi = Path(tmp)
+        (noi / "tap.json").write_text(json.dumps({"ten": "a", "loi": LOI}), encoding="utf-8")
+        assert chung.doc_tap_tai(noi)["giong"] == []
+        (noi / "du_an.txt").write_text("abc123\r\n", encoding="utf-8-sig")
+        assert chung.doc_tap_tai(noi)["giong"] == [{"du_an": "abc123", "cau": ["K1", "K2"]}]
+        co = [{"du_an": "khac", "cau": ["K1", "K2"]}]
+        (noi / "tap.json").write_text(json.dumps({"ten": "a", "loi": LOI, "giong": co}), encoding="utf-8")
+        assert chung.doc_tap_tai(noi)["giong"] == co, "đã ghi giong thì không đụng"
+
+
+def test_ham_voi() -> None:
+    x = _clip()  # K1: 4 tiếng, K2: 6 tiếng, mỗi câu dài chừng 1,6–2 giây
+    goc = tieng.cat_cau(x["pcm"], x["nhip"], ["K1", "K2"])
+    goc["K1"] = (goc["K1"][0], goc["K1"][1][:2])  # bớt mốc chữ để K1 thành câu chậm
+    v = {k: len(chu) / (len(p) / HZ) for k, (p, chu) in goc.items()}
+    d = chung.kiem_tap({"ten": "a", "loi": LOI})
+    ra, ham = tieng.ham_voi(goc, d)
+    assert ham == {} and all(ra[k] is goc[k] for k in goc), "không khai toi_da thì không đổi gì"
+    muc = round(v["K2"] * .9, 3)
+    assert v["K1"] < muc, v
+    ra, ham = tieng.ham_voi(goc, {**d, "toi_da": muc})
+    assert list(ham) == ["K2"] and abs(ham["K2"] - muc / v["K2"]) < 1e-9 and ra["K1"] is goc["K1"], (ham, v)
+    assert abs(len(ra["K2"][0]) - len(goc["K2"][0]) / ham["K2"]) <= 1
+    assert all(abs(sau[1] - truoc[1] / ham["K2"]) < 1e-9 for truoc, sau in zip(goc["K2"][1], ra["K2"][1])), "mốc chữ phải co theo tiếng"
+    assert tieng.ham_voi(goc, {**d, "toi_da": 2})[1]["K2"] == tieng.HAM_TOI_DA == .84
+    nv = {**d, "toi_da": 2, "vai": {"cuc-lo": {"cau": ["K2"], "cao": 5}}}
+    ra, ham = tieng.ham_voi(goc, nv)
+    assert "K2" not in ham and ra["K2"] is goc["K2"], "nhân vật không bị hãm"
+    assert "K2" in tieng.ham_voi(goc, {**nv, "vai": {"chot": {"cau": ["K2"], "cao": -1.2}}})[1], "vai chỉnh nhẹ vẫn là người kể"
+    cham = lambda nhanh: tieng.ham_voi(goc, {**nv, "vai": {"chot": {"cau": ["K2"], "nhanh": nhanh}}})[1]  # noqa: E731
+    assert "K2" not in cham(.82) and abs(cham(.9)["K2"] * .9 - tieng.HAM_TOI_DA) < 1e-9, "vai đã chỉnh chậm: hai lần hãm cộng lại không quá mức"
 
 
 def test_tieng_dong() -> None:

@@ -111,7 +111,27 @@ def test_luat_dung_hinh_va_do_dai() -> None:
     assert _ma(soat.luat_dung_hinh([0, 6.5, *deu[3:]], DU)) == ["dung:K1", "dung:K2"], "6,5 giây ở K1 và 5,5 giây ở K2"
     assert soat.luat_dung_hinh([0, 3.3, 8.3, *[8.3 + i * 4 for i in range(1, 14)]], DU) == [], "đúng 5 giây (8.3 - 3.3 > 5 vì số lẻ) thì không phải lỗi"
     assert _ma(soat.luat_dung_hinh(deu[:-2], DU)) == ["dung:K2"], "đứng hình ở cuối bài cũng phải bắt"
-    assert soat.luat_do_dai(DU) == [] and _ma(soat.luat_do_dai({"dai": 60.4})) == ["dai"] and _ma(soat.luat_do_dai({"dai": 90})) == ["dai"]
+    assert soat.luat_do_dai(DU) == [] and _ma(soat.luat_do_dai({"dai": 60.4})) == ["dai"] and _ma(soat.luat_do_dai({"dai": 181})) == ["dai"]
+    assert not any(soat.luat_do_dai({"dai": x}) for x in (61, 90, 180))
+
+
+def test_luat_voi() -> None:
+    def du(tieng_: int, giay: float) -> dict[str, Any]:
+        return {"dai": 20.0, "cau": [{"k": "K1", "tu": .25, "den": .25 + giay, "loi": " ".join(["a"] * tieng_), "chu": []}]}
+
+    ra = soat.luat_voi(du(10, 2.0), {})
+    assert _ma(ra) == ["voi:K1"] and "5.00" in ra[0]["gi"] and '"toi_da": 3.6' in ra[0]["gi"], ra
+    assert soat.luat_voi(du(7, 1.0), {}) == [], "câu 7 tiếng thì thôi"
+    assert _ma(soat.luat_voi(du(8, 1.0), {})) == ["voi:K1"]
+    assert soat.luat_voi(du(21, 5.0), {}) == [], "đúng 4,2 thì im"
+    assert soat.luat_voi(du(10, 2.0), {"cuc-lo": {"cau": ["K1"], "cao": 5}}) == []
+    assert _ma(soat.luat_voi(du(10, 2.0), {"chot": {"cau": ["K1"], "cao": -1.2}})) == ["voi:K1"]
+    assert soat.bo_qua(soat.luat_voi(du(10, 2.0), {}), {"voi:K1": "cố ý đọc dồn"})[0] == []
+    so = {"dai": 20.0, "cau": [{"k": "K1", "tu": 0, "den": 2.0, "loi": "Tui nợ 1.500.000 đồng – trời ơi", "chu": []}]}
+    assert _ma(soat.luat_voi(so, {})) == ["voi:K1"], "số phải tính theo số tiếng đọc ra"
+    hai = {"dai": 10.0, "cau": [{"k": "K1", "tu": 0, "den": 2, "loi": "a b c d"}, {"k": "K2", "tu": 3, "den": 4, "loi": "a b c d e f g h i"}]}
+    ra_ = soat.nhip_doc(hai, {"v": {"cau": ["K2"], "cao": 5}})
+    assert "2.00 tiếng/giây" in ra_ and "10% thời lượng" in ra_, ra_
 
 
 def _pcm(to: int, giay: float = 9.5) -> array[int]:

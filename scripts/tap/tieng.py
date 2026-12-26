@@ -1,12 +1,14 @@
 """Ghép tiếng 1 tập: cắt giọng đã đọc theo câu, đặt quãng nghỉ có chủ ý, trộn tiếng động. Không gọi Google, không tốn tiền.
 
   tieng.py <tên tập>   → giong.wav (chỉ giọng) + tron.wav (giọng + tiếng động) + cau.json (giây từng câu, từng chữ)
+  tap.json có «toi_da» thì câu người kể đọc vội được tự hãm lại (không bao giờ tăng tốc).
 """
 
 from __future__ import annotations
 
 import base64
 import json
+import subprocess
 import sys
 import tempfile
 import wave
@@ -15,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import dong
-from chung import ROOT, Loi, chay, dau_tap, doc_tap
+from chung import ROOT, Loi, chay, dau_tap, doc_tap, nhan_vat, toc_do
 
 import dsp
 import vi_text
@@ -24,6 +26,7 @@ from routes import motion_export as mx
 from routes import motion_store
 
 HZ = mx.TAKE_RATE
+HAM_TOI_DA = .84  # hãm nhiều nhất còn ngần này lần tốc độ: chậm hơn nữa giọng bị kéo, nghe giả
 Clip = tuple[Any, list[list[Any]]]  # (pcm 16 bit đã gọt lặng 2 đầu, [[chữ, giây tính từ đầu đoạn]])
 
 # Giờ từng nhịp, từng chữ của dự án: đúng hàm của trang phòng video.
@@ -129,9 +132,40 @@ def bo_cum(clip: Clip, cum: str) -> Clip:
     return pcm[:p] + pcm[q:], chu[:dau] + [[c, t - (q - p) / HZ] for c, t in chu[cuoi:]]
 
 
+def doi_vai(clip: Clip, cao: float = 0, nhanh: float = 1) -> Clip:
+    """Giọng gốc → giọng của vai: cao thêm mấy nửa cung, nhanh mấy lần. Giờ từng chữ co theo cho khớp tiếng."""
+    pcm, chu = clip
+    if not cao and nhanh == 1:
+        return clip
+    loc = f"rubberband=pitch={2 ** (cao / 12):.6f}:tempo={nhanh:.4f}:transients=crisp"
+    p = subprocess.run([dsp._require_bin("ffmpeg"), "-v", "error", "-f", "s16le", "-ar", str(HZ), "-ac", "1", "-i", "-", "-af", loc, "-f", "s16le", "-ar", str(HZ), "-ac", "1", "-"], input=pcm.tobytes(), capture_output=True)
+    if p.returncode or not p.stdout:
+        thieu = b"No such filter" in p.stderr
+        raise Loi("ffmpeg máy này thiếu bộ lọc rubberband nên không đổi được giọng vai" if thieu else f"không đổi được giọng vai: {p.stderr.decode(errors='replace')[-200:]}")
+    ra, dai = array("h", p.stdout), round(len(pcm) / nhanh)
+    ra = ra[:dai] + array("h", [0] * (dai - len(ra)))
+    return ra, [[c, t / nhanh] for c, t in chu]
+
+
+def ham_voi(clip: dict[str, Clip], d: dict[str, Any]) -> tuple[dict[str, Clip], dict[str, float]]:
+    """Câu người kể nhanh hơn «toi_da» thì đọc chậm lại → (clip, {khóa câu đã hãm: còn mấy lần tốc độ}). Câu khác giữ nguyên."""
+    ra, ham = dict(clip), {}
+    if d["toi_da"] is None:
+        return ra, ham
+    mien = nhan_vat(d["vai"])
+    da_cham = {k: min(1, v.get("nhanh", 1)) for v in d["vai"].values() for k in v["cau"]}  # vai đã chỉnh chậm thì tính gộp vào mức tối đa
+    for k, (pcm, chu) in clip.items():
+        v = toc_do(" ".join(c for c, _ in chu), len(pcm) / HZ)
+        x = max(HAM_TOI_DA / da_cham.get(k, 1), d["toi_da"] / v)
+        if k not in mien and x < 1:
+            ham[k], ra[k] = x, doi_vai(clip[k], 0, x)
+    return ra, ham
+
+
 def ghep(clip: dict[str, Clip], d: dict[str, Any]) -> tuple[array[int], dict[str, Any]]:
     """Xếp các câu theo thứ tự của lời, nghỉ sau từng câu → (giọng cả bài, cau.json)."""
     out, cau = array("h", [0] * int(d["dau"] * HZ)), []
+    cua = {k: ten for ten, v in d["vai"].items() for k in v["cau"]}
     for k, loi in d["loi"]:
         if k not in clip:
             raise Loi(f"câu {k} chưa có trong «giong»")
@@ -140,7 +174,7 @@ def ghep(clip: dict[str, Clip], d: dict[str, Any]) -> tuple[array[int], dict[str
         if noi.split() != " ".join(c for c, _ in bo_the([[w, 0] for w in loi.split()])).split():
             raise Loi(f"câu {k}: giọng đọc «{noi}» khác lời «{loi}»")
         t = len(out) / HZ
-        cau.append({"k": k, "tu": round(t, 3), "den": round(t + len(p) / HZ, 3), "loi": noi, "chu": [[c, round(max(t, t + x), 3)] for c, x in chu]})
+        cau.append({"k": k, "tu": round(t, 3), "den": round(t + len(p) / HZ, 3), "loi": noi, **({"vai": cua[k]} if k in cua else {}), "chu": [[c, round(max(t, t + x), 3)] for c, x in chu]})
         out.frombytes(dsp._apply_linear_fade_pcm16(p.tobytes(), HZ, fade_ms=10))
         out.extend([0] * int(d["nghi"].get(k, d["nghi_thuong"]) * HZ))
     out.extend([0] * int(d["cuoi"] * HZ))
@@ -164,6 +198,13 @@ def lam(ds: list[str]) -> None:
     for k, cum in d["bo_cum"].items():
         if k in clip:
             clip[k] = bo_cum(clip[k], cum)
+    for v in d["vai"].values():
+        for k in v["cau"]:
+            if k in clip:
+                clip[k] = doi_vai(clip[k], v.get("cao", 0), v.get("nhanh", 1))
+    clip, ham = ham_voi(clip, d)
+    if ham:
+        print("HÃM câu vội (còn mấy lần tốc độ): " + " · ".join(f"{k} {x:.2f}" for k, x in ham.items()))
     giong, du = ghep(clip, d)
     tron = dong.tron(giong, HZ, dong.su_kien(d["tieng_dong"], du))
     (noi / "cau.json").unlink(missing_ok=True)  # ghi sau cùng: dừng giữa chừng thì không ai dùng nhầm tiếng cũ
