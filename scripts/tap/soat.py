@@ -88,6 +88,21 @@ def _dang_dem(d: dict[str, Any], cac: list[dict[str, Any]]) -> bool:
     return la_so(d["s"]) and any(la_so(x["s"]) and x["s"] != d["s"] and 0 < x["tu"] - t < .25 and all(abs((x["o"][0][2][i] + x["o"][0][2][i + 2]) - (o[i] + o[i + 2])) < 80 for i in (0, 1)) for x in cac)
 
 
+def _dang_go(d: dict[str, Any], cac: list[dict[str, Any]]) -> bool:
+    """Chữ đang được gõ hoặc xóa từng chữ cái (cùng chỗ, chữ này là phần đầu của chữ kia). Còn gõ tiếp hay đang xóa thì khỏi đòi
+    đủ giờ đọc; chữ gõ xong thì tính giờ đọc từ chữ cái đầu tiên, vì người xem đọc theo lúc gõ."""
+    def ke(a: dict[str, Any], b: dict[str, Any]) -> bool:  # b hiện ngay sau a, cùng chỗ
+        p, q = a["o"][-1][2], b["o"][0][2]
+        return 0 < b["tu"] - a["o"][-1][0] < .25 and abs(p[0] - q[0]) < 12 and abs(p[1] - q[1]) < 12 and a["s"] != b["s"]
+
+    if any(ke(d, x) and (x["s"].startswith(d["s"]) or d["s"].startswith(x["s"])) for x in cac) or any(ke(x, d) and x["s"].startswith(d["s"]) for x in cac):
+        return True
+    dau = d
+    while truoc := next((x for x in cac if ke(x, dau) and dau["s"].startswith(x["s"])), None):
+        dau = truoc
+    return dau is not d and d["o"][-1][0] - dau["tu"] + BUOC >= _gio_doc(d["s"]) - BUOC / 2 - .001
+
+
 def luat_chu(khung: list[dict[str, Any]]) -> list[LoiSoat]:
     """Chữ quá nhỏ; không đủ giờ để đọc (chỉ tính lúc chữ đã gần đủ to và nằm trọn trong khung)."""
     ra, cac = [], cac_dot(khung)
@@ -98,7 +113,7 @@ def luat_chu(khung: list[dict[str, Any]]) -> list[LoiSoat]:
         ro = [(t, o, .08 * (o[2] - o[0])) for t, co, o, _ in d["o"] if co >= .6 * to]
         trong = [t for t, o, le in ro if o[0] >= -le and o[2] <= RONG + le and o[1] >= 0 and o[3] <= CAO]
         thay, can = len(set(trong)) * BUOC, _gio_doc(s)
-        if thay < can - BUOC / 2 - .001 and not _dang_dem(d, cac):  # sai số nửa bước lấy mẫu
+        if thay < can - BUOC / 2 - .001 and not _dang_dem(d, cac) and not _dang_go(d, cac):  # sai số nửa bước lấy mẫu
             ngoai = len(trong) < len(ro)
             ra.append({"ma": f"{'ngoai' if ngoai else 'ngan'}:{s}", "giay": d["tu"],
                        "gi": f"chữ «{s}» đọc được {thay:.1f} giây, cần {can:.1f}" + (" (bị ra ngoài khung)" if ngoai else "")})

@@ -15,7 +15,7 @@ function chuDangGo(t, go) {   // chữ trong ô gõ ở giây t
   return s;
 }
 
-function khungChat(t, c, { x = 110, y = 130, rong = 860, cao = 500, hien = 1 } = {}) {
+function khungChat(t, c, { x = 90, y = 110, rong = 900, cao = 530, hien = 1 } = {}) {
   if (hien <= 0) return;
   const M = CHAT_MAU, dang = (t % 1.06) < .6, d = chuDangGo(t, c.go || []);
   trong(() => {
@@ -26,23 +26,23 @@ function khungChat(t, c, { x = 110, y = 130, rong = 860, cao = 500, hien = 1 } =
     tron(70, 52, 33, c.mau || "#b9c2d6");
     if (c.ten) chu(c.ten, 124, 66, 40, M.chu, "left"); else o(124, 39, 210, 26, 13, "#d5dae6");
     // tin nhắn xếp từ dưới lên, ngay trên ô gõ
-    let day = cao - 136;
+    let day = cao - 148;
     if ((c.cham || []).some(([a, b]) => t >= a && t < b)) {
-      o(34, day - 82, 150, 82, 38, M.kia);
-      [0, 1, 2].forEach((i) => tron(74 + i * 35, day - 41 - 7 * Math.max(0, Math.sin(t * 7 - i * .9)), 11, "#7c859c"));
-      day -= 100;
+      o(34, day - 100, 170, 100, 44, M.kia);
+      [0, 1, 2].forEach((i) => tron(79 + i * 40, day - 50 - 7 * Math.max(0, Math.sin(t * 7 - i * .9)), 11, "#7c859c"));
+      day -= 118;
     }
     for (const m of (c.tin || []).filter((m) => t >= (m.tu ?? -1)).reverse()) {
-      g.font = "600 44px BVN";
-      const w = g.measureText(m.s).width + 68, vao = m.tu == null ? 1 : nay(clamp((t - m.tu) / .3)), x0 = m.toi ? rong - 34 - w : 34;
-      phong(m.toi ? rong - 34 : 34, day, vao, () => { o(m.toi ? -w : 0, -82, w, 82, 38, m.toi ? M.toi : M.kia); chu(m.s, (m.toi ? -w : 0) + 34, -27, 44, m.toi ? "#fff" : M.chu, "left", 600); });
-      day -= 100;
+      g.font = "600 56px BVN";
+      const w = g.measureText(m.s).width + 72, vao = m.tu == null ? 1 : nay(clamp((t - m.tu) / .3)), x0 = m.toi ? rong - 34 - w : 34;
+      phong(m.toi ? rong - 34 : 34, day, vao, () => { o(m.toi ? -w : 0, -100, w, 100, 44, m.toi ? M.toi : M.kia); chu(m.s, (m.toi ? -w : 0) + 36, -31, 56, m.toi ? "#fff" : M.chu, "left", 600); });
+      day -= 118;
     }
-    if (c.ngay) chu(c.ngay, rong / 2, day - 8, 30, M.mo, "center", 600);
+    if (c.ngay) chu(c.ngay, rong / 2, day - 16, 44, M.mo, "center", 600);
     // ô gõ
-    o(28, cao - 112, rong - 56, 86, 43, "#ffffff", 3, M.o);
-    if (d) chu(d, 62, cao - 54, 44, M.chu, "left", 600);
-    g.font = "600 44px BVN";
-    if (dang || d) o(64 + (d ? g.measureText(d).width + 4 : 0), cao - 93, 4, 48, 2, M.toi);
+    o(28, cao - 126, rong - 56, 100, 50, "#ffffff", 3, M.o);
+    if (d) chu(d, 66, cao - 56, 56, M.chu, "left", 600);
+    g.font = "600 56px BVN";
+    if (dang || d) o(68 + (d ? g.measureText(d).width + 4 : 0), cao - 106, 5, 60, 2, M.toi);
   });
 }

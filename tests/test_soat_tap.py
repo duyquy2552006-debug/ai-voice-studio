@@ -49,6 +49,14 @@ def _bao_loi(ham: Any, *a: Any) -> str:
 def test_luat_chu() -> None:
     assert soat.luat_chu(_khung(_chu("TẠP HÓA", 1, 3), _chu("?", 0, .4))) == [], "bản sạch phải im"
     assert _ma(soat.luat_chu(_khung(_chu("bạn ấy đoán", 0, 4, co=30)))) == ["nho:bạn ấy đoán"]
+    chat = "Dạo này sao rồi?"
+    o = lambda s: (200, 700, 200 + 25 * len(s), 750)  # noqa: E731
+    go = [_chu(chat[:i], round(1 + .1 * (i - 1), 2), round(1 + .1 * i, 2), o=o(chat[:i])) for i in range(1, len(chat))]
+    xoa = [_chu(chat[:i], round(5 + .05 * (len(chat) - i), 2), round(5.1 + .05 * (len(chat) - i), 2), o=o(chat[:i])) for i in range(len(chat), 0, -2)]
+    assert soat.luat_chu(_khung(*go, _chu(chat, 2.5, 2.7, o=o(chat)), *xoa)) == [], "gõ dần rồi xóa dần: người xem đọc theo"
+    assert _ma(soat.luat_chu(_khung(_chu(chat, 2.5, 2.7, o=o(chat))))) == [f"ngan:{chat}"], "hiện nguyên câu rồi tắt thì vẫn báo"
+    nhanh = [_chu(chat[:8], 1, 1.1, o=o(chat[:8])), _chu(chat, 1.1, 1.3, o=o(chat))]
+    assert _ma(soat.luat_chu(_khung(*nhanh))) == [f"ngan:{chat}"], "gõ quá nhanh, đọc không kịp"
     assert soat.luat_chu(_khung(_chu("M", 0, 4, co=14))) == [], "1 chữ cái trên nhãn áo là trang trí"
     # chữ dài hiện 0,5 giây; hiện 2 đợt, mỗi đợt đều ngắn thì báo cả 2
     dai = "THẺ CĂN CƯỚC CÔNG DÂN MỚI"
