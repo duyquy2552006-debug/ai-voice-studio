@@ -400,8 +400,10 @@ def test_khung_chat() -> None:
             assert "đã đổi" not in e.js("render(3.5); render(3.95); 'ok'")
         do = soat.do_hinh(t.noi, t.du)
         assert soat.luat_chim(do["khung"]) == [] and soat.luat_de(do["khung"]) == [], (soat.luat_chim(do["khung"]), soat.luat_de(do["khung"]))
-        thay = {c["s"] for k in do["khung"] if 3.4 < k["t"] < 3.7 for c in k["chu"] if not c["pd"]}
-        assert {"Ê.", "Hôm nào rảnh", "04/02/2022"} <= thay, thay
+        thay_luc = lambda a, b: {c["s"] for k in do["khung"] if a < k["t"] < b for c in k["chu"] if not c["pd"]}  # noqa: E731
+        assert {"Hôm nào rảnh", "04/02/2022"} <= thay_luc(1, 2.9)
+        thay = thay_luc(3.4, 3.7)  # 3 hàng: ngày trôi lên khuất, không được đè lên thanh tên
+        assert {"Ê.", "Hôm nào rảnh"} <= thay and "04/02/2022" not in thay, thay
         assert not [c for k in do["khung"] if k["t"] > 3.92 for c in k["chu"] if not c["pd"]], "hien = 0 thì không vẽ gì"
 
 

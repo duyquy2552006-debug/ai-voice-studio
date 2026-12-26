@@ -175,6 +175,10 @@ def test_luat_nghe() -> None:
     assert soat.luat_nghe([[x(5, "vịt", "vít")], [x(5.2, "bơi", "bay")]]) == []
     assert _ma(soat.luat_nghe([[x(16, "", "á")], [x(16.3, "", "á")]])) == ["nghe:+á"], "tiếng thừa phải có mã riêng để bỏ qua được"
     assert soat.luat_nghe([[x(16, "", "á")], [x(16.3, "", "ừ")]]) == []
+    assert soat.luat_nghe([[x(5, "tui", "tôi")], [x(5, "tui", "ờ tôi")]]) == [], "tiếng miền Nam, AI tự viết thành chữ phổ thông"
+    assert soat.luat_nghe([[x(5, "tui tui", "tôi tôi")], [x(5, "tui tui", "tôi tôi")]]) == []
+    assert soat.luat_nghe([[x(5, "", "á")], [x(5, "", "á")]]) != [], "tiếng thừa không được coi là tiếng miền"
+    assert _ma(soat.luat_nghe([[x(5, "tui", "tôi")], [x(5, "tui", "túi")]])) == ["nghe:tui"], "đọc sai dấu thật thì vẫn báo"
 
 
 def test_bo_qua() -> None:

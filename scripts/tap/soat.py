@@ -39,6 +39,7 @@ KHUC = 600  # khung mỗi lần hỏi trang vẽ (1 phút video, vài giây máy
 KHUC_PHIM = 100  # tập 3D mỗi khung soát phải nạp 1 ảnh, khúc ngắn để không quá giờ chờ
 LAN_NGHE = 2  # chỉ báo lỗi đọc có ở cả 2 lượt: 1 lượt hay báo nhầm
 VOI = 4.2  # tiếng/giây: câu người kể nhanh hơn mức này nghe vội (bản được khen không có câu nào quá)
+TIENG_MIEN = {"tui": "tôi"}  # giọng miền Nam: AI nghe đúng tiếng nhưng tự viết thành chữ phổ thông, không phải lỗi giọng
 VOI_TU = 8  # tiếng: câu ngắn hơn thì đọc nhanh vẫn kịp nghe, số đo cũng dao động mạnh
 GOI_Y_TOI_DA = 3.6  # «toi_da» khuyên ghi vào tap.json: chừa khoảng cách an toàn dưới VOI
 
@@ -246,7 +247,7 @@ def luat_nghe(luot: list[list[dict[str, Any]]]) -> list[LoiSoat]:
     ra = []
     for x in dau:
         trung = [next((y for y in kia if cung_cho(x, y)), None) for kia in con]
-        if all(trung):
+        if all(trung) and not all(y["want"] and set(y["want"].split()) <= set(TIENG_MIEN) and {TIENG_MIEN[w] for w in y["want"].split()} <= set(y["got"].split()) for y in (x, *trung)):
             got = ", ".join(dict.fromkeys(f"«{y['got']}»" for y in (x, *trung)))
             ra.append({"ma": f"nghe:{x['want']}" if x["want"] else f"nghe:+{x['got']}", "giay": x["sec"],
                        "gi": f"phải là «{x['want']}», AI nghe thành {got}" if x["want"] else f"AI nghe thừa tiếng {got}"})
