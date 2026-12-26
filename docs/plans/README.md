@@ -6,8 +6,9 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 ## Đang có
 | Kế hoạch | Người làm | Trạng thái | Nhánh / PR |
 |---|---|---|---|
+| [2026-12-26-chore-nen-mong-kenh](2026-12-26-chore-nen-mong-kenh.md) | Claude + người dùng | Nháp | làm trước tập «Tin nhắn» |
 | [2026-12-26-chore-tap-tin-nhan](2026-12-26-chore-tap-tin-nhan.md) | Claude | Nháp | chờ duyệt lời và tiền đọc giọng |
-| [2026-12-26-chore-cham-dang-tin](2026-12-26-chore-cham-dang-tin.md) | Claude | Nháp | chờ duyệt |
+| [2026-12-26-chore-cham-dang-tin](2026-12-26-chore-cham-dang-tin.md) | Claude | Hoãn | đã gộp vào tập «Tin nhắn», giữ số đo |
 | [2026-12-25-chore-kenh-cam-xuc](2026-12-25-chore-kenh-cam-xuc.md) | Claude | Đang làm | bộ chấm #49, tập đầu đang làm |
 | [2026-11-26-chore-quy-trinh-v2](2026-11-26-chore-quy-trinh-v2.md) | Claude | Xong | PR #1 |
 | [2026-11-27-feat-loi-am-thanh-tts](2026-11-27-feat-loi-am-thanh-tts.md) | Gemini | Xong | PR #3 |

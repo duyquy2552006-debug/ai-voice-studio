@@ -6,6 +6,7 @@ Mỗi dòng: ngày – chốt gì – vì sao. Muốn làm ngược lại → h�
 - 23/12/2026 – **App chỉ nhận yêu cầu từ chính nó (`routes/guard.py`), không CORS; `/media` chỉ phát `uploads` + `outputs`.** Vì: trước đó trang web lạ đọc được cả thư mục chứa API key và gửi được lệnh vào app; chỉ bỏ CORS thì chưa chặn được lệnh ngầm và tên miền giả.
 
 ## Video kiến thức (spec: docs/specs/video_kien_thuc.md)
+- 26/12/2026 – **Hướng kênh là loạt phim về cuộc sống của Ngơ, với bộ ba nhân vật cố định (Ngơ, Cục Lo, Tỉnh); mỗi tập một chuyện và một kiểu kết khác nhau.** Vì: chỉ kể chuyện ngượng thì mau hết; nhân vật cố định khó chép và làm lâu dài được; luật YouTube cấm lặp cùng tình huống, cùng kết quả. Chi tiết: PRODUCT.md. Đổi một phần dòng 25/12 «Kênh mang cảm xúc, hài…»: giữ giá trị, thêm nhân vật.
 - 26/12/2026 – **Hướng phát triển ghi ở mục «Hướng đang theo» của `docs/PRODUCT.md`, skill `len-ke-hoach` đọc mục đó trước tiên.** Vì: người dùng phải nhắc lại hướng ở mỗi kế hoạch.
 - 26/12/2026 – **Kho vẽ dùng chung: đồ vật, dáng diễn, bối cảnh vẽ cho một tập thì cất vào `scripts/tap/` để tập sau dùng lại.** Đổi một phần dòng «Làm tập có nhân vật 2D…» (bộ chỉ giữ công cụ); vẫn không làm khuôn cảnh điền chữ. Vì: xe buýt, con mèo, vali của tập đầu nằm trong thư mục tập nên tập sau phải chép lại.
 - 26/12/2026 – **Bỏ trần 80 giây cho mỗi tập; giữ trên 1 phút, bản ngắn dưới 3 phút.** Vì: 80 là số tự đặt; người dùng cần hay, không cần ngắn. `soat.py` nới theo ở kế hoạch tập «Tin nhắn».

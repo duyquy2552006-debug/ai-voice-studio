@@ -1,5 +1,5 @@
 # Chấm lời đáng tin hơn: xếp hạng nhiều câu cùng lúc, có câu bẫy, có bài thi
-Trạng thái: Nháp · Người làm: Claude
+Trạng thái: Hoãn (việc đã gộp vào [tập «Tin nhắn»](2026-12-26-chore-tap-tin-nhan.md); file này giữ số đo) · Người làm: Claude
 Nhánh: chore/cham-dang-tin · PR: — · Tạo: 2026-12-26 · Cập nhật: 2026-12-26
 
 ## Nhật ký

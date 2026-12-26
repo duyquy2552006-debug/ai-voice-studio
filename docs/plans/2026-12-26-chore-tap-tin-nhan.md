@@ -4,6 +4,7 @@ Nhánh: chore/tap-tin-nhan · PR: — · Tạo: 2026-12-26 · Cập nhật: 2026
 
 ## Nhật ký
 - 2026-12-26: người dùng bỏ giới hạn giây, muốn tập này hay hết mức; đã gộp 2 lời ngắn thành 1 lời dài, chưa đọc giọng · Bước tiếp: người dùng gật lời và tiền đọc giọng.
+- 2026-12-26: gộp kế hoạch chấm vào đây, xếp hạng xong 4 chỗ, thay 3 câu · Bước tiếp: người dùng gật `loi_chot2.txt`; Gemini có lại hạn mức thì chấm cả bài.
 
 ## Bối cảnh
 Người dùng hỏi: Gemini viết, Claude soát, làm video, Gemini chê, Claude chốt lời rồi ra video cuối có hay hơn không. Giữ ý đó, chỉ đổi chỗ chê: chê lúc mới có **tiếng**, vì vẽ cảnh tốn công nhất và đổi lời sau khi vẽ là vẽ lại.
@@ -29,13 +30,15 @@ Kiếm tiền: 1) khác tập trước: chuyện 2 đầu màn hình, không di�
 ## Phạm vi
 - Làm: 1 tập dọc, dài theo chuyện (61–180 giây); nới luật `dai` của máy soát; ghi cách làm vào spec. KHÔNG làm: nút mới trong app, bản ngang, tự đăng.
 
-## Các bước
-- [ ] 1. `soat.py`: `DAI = (61, 180)`, sửa câu báo lỗi nếu có ghi số; `test_soat_tap.py`: 60,4 và 181 giây bị bắt, 61, 90 và 180 giây im. Người dùng đọc `loi_chot.txt`, sửa chữ nào không giống miệng mình, thêm 1 chi tiết thật nếu có. Lời hiện tại đã ĐẠT. Có đổi thì chấm lại; tôi phải viết lại câu nào thì người dùng gật lại câu đó rồi mới sang bước 2.
-- [ ] 2. Đọc giọng 1 lần, `tieng.py`, `soat.py --chi-tieng`. Quãng nghỉ đặt theo nhịp chuyện, không ép cho ngắn.
-- [ ] 3. Gemini nghe 4 lượt bằng `nghe_yeu.py` đã chạy thử (`tron.wav` → MP3, gọi `motion_review._ask` có rào, trả JSON), nêu 3 đoạn yếu nhất. Trùng đoạn = cùng câu; dưới 3 lượt trả lời được thì chạy lại. Chỉ xét sửa chỗ ≥ 3/4 lượt nêu; sửa quãng nghỉ trước, sửa lời sau, đọc lại riêng câu đổi. Tối đa 2 vòng, vòng 2 chỉ khi vòng 1 còn chỗ ≥ 3/4 lượt nêu. Người dùng nghe tiếng 1 lần, gật là **khóa lời**.
-- [ ] 4. Kho vẽ: thêm `scripts/tap/kho.js` (nạp sau `ve.js`), cất điện thoại, khung chat, ba dấu chấm, chia đôi màn hình, phòng ngủ đêm, và chuyển xe buýt, mèo, vali từ tập «Vẫy nhầm»; làm 1 tờ ảnh cả kho cho người dùng xem; đếm món dùng lại và món vẽ mới. Vẽ cảnh (gồm 2 dòng nghiên cứu ở bước 5): hai căn phòng, hai đầu điện thoại, đổi hình mỗi 2–3 giây ở đoạn kể; máy soát sạch, `xuat.py`, `cham_video.py video`. Từ đây chỉ sửa hình, nghỉ, tiếng động.
-- [ ] 5. Nghiên cứu lên hình 2 dòng ngắn, hiện ≥ 4 giây: «Thử ở nước ngoài, gần 6.000 người» / «người nhận vui hơn người gửi đoán»; soạn mô tả video có nguồn đầy đủ và dòng nhãn AI.
-- [ ] 6. Spec `kenh_cam_xuc.md`: cách làm này; «lời đọc phải nói ra» nới thành «lời đọc hoặc chữ trên hình». DECISIONS 1 dòng. Tạo `docs/SO_VIDEO.md` (tập, ai viết, phút làm, số lần xuất, ⭐ Hình/Giọng, điểm AI, % xem so với vuốt, % thời lượng, chia sẻ, theo dõi mới).
+## Các bước (gộp cả kế hoạch chấm đáng tin; làm nối tiếp, 1 người làm)
+- [x] 0. Xếp hạng 5 cách viết cho 4 chỗ (`xep.py`, 0đ, 11/12 lượt chạy được, cả 11 lượt bẫy ≤ 3 điểm): thay 3 chỗ hơn câu cũ ≥ 2 điểm (đếm tiền 7,0 → 9,2 · nó gõ lại 6,2 → 8,8 · câu cuối 7,2 → 9,2), giữ câu mở đầu (9,0, câu hơn nhất 9,2). Tra mạng: đùa «mượn tiền / mời cưới» đã quen (https://vnexpress.net/moi-cuoi-kieu-tan-thu-4199778.html); phần mới là cú lật: bên kia đếm sẵn tiền cho mượn.
+- [ ] 1. Người dùng đọc `loi_chot2.txt`, sửa chữ không giống miệng mình, thêm 1 chi tiết thật nếu có. Hết chờ hạn mức thì `cham_video.py loi` cả bài phải ĐẠT; tôi phải viết lại câu nào thì người dùng gật lại câu đó. **Chưa đủ 2 điều này thì chưa đọc giọng.**
+- [ ] 2. `soat.py`: `DAI = (61, 180)`; `test_soat_tap.py`: 60,4 và 181 giây bị bắt, 61, 90 và 180 giây im.
+- [ ] 3. Đọc giọng 1 lần, `tieng.py`, `soat.py --chi-tieng`. Quãng nghỉ đặt theo nhịp chuyện.
+- [ ] 4. Gemini nghe 4 lượt bằng `nghe_yeu.py` (đã chạy thử), nêu 3 đoạn yếu nhất. Trùng đoạn = cùng câu; chỉ xét chỗ ≥ 3/4 lượt nêu; sửa quãng nghỉ trước, sửa lời sau, đọc lại riêng câu đổi. Tối đa 2 vòng. Người dùng nghe 1 lần, gật là **khóa lời**.
+- [ ] 5. Kho vẽ `scripts/tap/kho.js` (nạp sau `ve.js`): dùng lại người, giường, phòng ngủ, bong bóng thoại; vẽ mới điện thoại, khung chat, ba dấu chấm, chia đôi màn hình, đêm, tiền, heo đất; chuyển vào kho xe buýt, mèo, vali của «Vẫy nhầm» (tập cũ giữ bản của nó, không sửa). Test: mọi món vẽ được, không lỗi. 1 tờ ảnh cả kho cho người dùng xem.
+- [ ] 6. Vẽ cảnh: hai căn phòng, đổi hình mỗi 2–3 giây ở đoạn kể; 2 dòng nghiên cứu ngắn, hiện ≥ 4 giây: «Thử ở nước ngoài, gần 6.000 người» / «người nhận vui hơn người gửi đoán». Máy soát sạch, `xuat.py`, `cham_video.py video`. Từ đây không đổi lời.
+- [ ] 7. Mô tả video có nguồn và dòng nhãn AI. Spec `kenh_cam_xuc.md` (mục 2, 3, 4), DECISIONS, `docs/ideas.md` (che câu chốt; lệnh `xep_hang.py`), tạo `docs/SO_VIDEO.md` (tập, ai viết, phút làm, số lần xuất, món vẽ mới / dùng lại, ⭐ Hình/Giọng, điểm AI, % xem so với vuốt, % thời lượng, chia sẻ, theo dõi mới).
 
 **Giữ hay bỏ sau tập này:** nghe thử bắt được ≥ 1 chỗ người dùng cũng thấy dở, và không phải đổi lời sau khi vẽ → giữ, đưa câu hỏi vào `cham_video.py`. Không thì bỏ.
 **Cần xin phép:** đọc giọng tối đa 1.000đ cho cả tập (cả bài khoảng 300đ + đọc lại vài câu).
@@ -49,4 +52,5 @@ Kiếm tiền: 1) khác tập trước: chuyện 2 đầu màn hình, không di�
 Gemini phản biện (5 ý): nhận 4: bỏ video nháp và cờ `--nhap`, nghe tiếng thay cho xem hình · bắt lời ĐẠT trước khi đọc, xin chi tiết thật · chữ nghiên cứu tách 2 dòng, ghi việc nới quy ước · thêm thước đo và ngưỡng giữ/bỏ. Nhận một nửa 1 ý: không cần `shrink` vì chỉ gửi MP3.
 Lượt soát sau Gemini: chạy thử câu hỏi nghe trên bản cũ trước khi đưa vào kế hoạch; tính lại độ dài (226 tiếng = 69 giây) 2 lời ngắn đều ĐẠT; sau khi bỏ giới hạn giây thì gộp thành 1 lời dài.
 Gemini phản biện lần 2 (sau khi bỏ giới hạn giây): nhận 5/5: gật lại câu bị viết lại · chốt cách đếm trùng · nhãn AI Việt Nam · vẽ dòng nghiên cứu trước khi soát · đủ cột sổ video.
+Lượt gộp 2 kế hoạch: tự soát (thứ tự, cổng trước khi tốn tiền, không sửa tập cũ); Gemini phản biện lần 3: không chạy được (hết hạn mức gói Pro).
 Qua các lượt soát: đã đổi từ «video nháp + sửa code» sang «nghe tiếng»; bỏ câu kể nghiên cứu khỏi lời.
