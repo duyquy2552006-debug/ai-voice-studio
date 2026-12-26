@@ -6,7 +6,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 ## Đang có
 | Kế hoạch | Người làm | Trạng thái | Nhánh / PR |
 |---|---|---|---|
-| [2026-12-26-feat-kho-3d](2026-12-26-feat-kho-3d.md) | Claude | Nháp | phim đầu sinh ra kho 3D; chờ duyệt, cài Blender, kho riêng tư |
+| [2026-12-26-feat-kho-3d](2026-12-26-feat-kho-3d.md) | Claude | Đang làm | đã duyệt, làm từ bước 1; phim đầu sinh ra kho 3D |
 | [2026-12-26-chore-nen-mong-kenh](2026-12-26-chore-nen-mong-kenh.md) | Claude + người dùng | Nháp | làm trước tập «Tin nhắn» |
 | [2026-12-26-chore-tap-tin-nhan](2026-12-26-chore-tap-tin-nhan.md) | Claude | Nháp | phim 3D đầu tiên; chờ duyệt kế hoạch và tiền đọc giọng |
 | [2026-12-26-chore-cham-dang-tin](2026-12-26-chore-cham-dang-tin.md) | Claude | Hoãn | đã gộp vào tập «Tin nhắn», giữ số đo |
