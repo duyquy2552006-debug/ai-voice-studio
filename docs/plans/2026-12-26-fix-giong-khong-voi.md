@@ -1,6 +1,6 @@
 # Giọng kể không đờ, không vội ngay từ lần đọc đầu
 Trạng thái: Đang làm · Người làm: Claude
-Nhánh: fix/giong-khong-voi · PR: — · Tạo: 2026-12-26 · Cập nhật: 2026-12-26
+Nhánh: fix/giong-khong-voi · PR: #55 · Tạo: 2026-12-26 · Cập nhật: 2026-12-26
 
 ## Nhật ký
 - 2026-12-26: người dùng ưng giọng bản `tin-nhan-4`, hỏi vì sao bản đầu không được vậy và muốn sửa tận gốc · Bước tiếp: làm 7 bước.
