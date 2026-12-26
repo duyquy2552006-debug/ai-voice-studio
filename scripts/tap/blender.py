@@ -167,17 +167,24 @@ def giu_mieng(thu: Path, moi: dict[str, list[float]], n: int) -> tuple[bool, dic
 
 
 # ---------- khung trên đĩa ----------
-def dau_kho(kho: Path) -> str:
-    h = hashlib.sha256()
-    for f in sorted(kho.rglob("*.py"), key=lambda f: f.relative_to(kho).as_posix()):
+def dau_kho(kho: Path, viec: Canh) -> str:
+    """Dấu của các file .py trong kho mà cảnh này cần. Món (mon/<tên>.py) chỉ tính khi cảnh hoặc phần lõi của kho gọi tên:
+    thêm món mới cho cảnh sau thì cảnh đã vẽ xong không phải vẽ lại."""
+    h, file = hashlib.sha256(), {}
+    for f in kho.rglob("*.py"):
         r = f.relative_to(kho)
         if not BO_QUA & set(r.parts[:-1]):
-            h.update(r.as_posix().encode() + b"\0" + f.read_bytes() + b"\0")
+            file[r.as_posix()] = f.read_bytes()
+    goi = json.dumps(viec, ensure_ascii=False).encode() + b"".join(x for r, x in file.items() if not r.startswith("mon/"))
+    for r in sorted(file):
+        mon = re.fullmatch(r"mon/(\w+)\.py", r)
+        if not mon or mon[1] == "__init__" or re.search(rb"\b" + mon[1].encode() + rb"\b", goi):
+            h.update(r.encode() + b"\0" + file[r] + b"\0")
     return h.hexdigest()
 
 
-def ten_thu_muc(c: Canh, co: tuple[int, int], kho: str) -> str:
-    goc = json.dumps([c["viec"], co, FPS, kho], ensure_ascii=False, sort_keys=True)
+def ten_thu_muc(c: Canh, co: tuple[int, int], kho: Path) -> str:
+    goc = json.dumps([c["viec"], co, FPS, dau_kho(kho, c["viec"])], ensure_ascii=False, sort_keys=True)
     return f"{c['ten']}-{hashlib.sha256(goc.encode()).hexdigest()[:12]}"
 
 
@@ -297,12 +304,12 @@ def lam(ds: list[str]) -> int:
         raise Loi(f"thiếu kho «{ten_kho}»: không thấy {kho / 'quay_phim.py'}")
     do_mieng(du, tieng.doc_wav(noi / "giong.wav"), canh)
 
-    khung, co, ma_kho = noi / "khung", NHAP if nhap else CO, dau_kho(kho)
+    khung, co = noi / "khung", NHAP if nhap else CO
     ve: list[dict[str, Any]] = []
     can: dict[str, tuple[int, int]] = {}
     thieu: list[str] = []
     for c in canh:
-        c["thu"] = khung / ten_thu_muc(c, co, ma_kho)
+        c["thu"] = khung / ten_thu_muc(c, co, kho)
         lech, mieng = giu_mieng(c["thu"], c["mieng"], c["n"])
         if not lech and du_khung(c["thu"], c["n"]):
             continue
@@ -334,7 +341,7 @@ def lam(ds: list[str]) -> int:
         return 0
     ghi_json(khung / "khung.json", {"goc": goc, "nhap": nhap, "fps": FPS,
                                     "canh": [{"ten": c["ten"], "bat": c["bat"], "khung": c["n"], "thu_muc": c["thu"].name} for c in canh]})
-    don(khung, {ten_thu_muc(c, cc, ma_kho) for c in canh for cc in (CO, NHAP)})  # giữ cả khung nháp lẫn khung thật
+    don(khung, {ten_thu_muc(c, cc, kho) for c in canh for cc in (CO, NHAP)})  # giữ cả khung nháp lẫn khung thật
     print(f"DAT {khung / 'khung.json'} · {len(canh)} cảnh · vẽ {len(ve)} cảnh" + (" · bản NHÁP" if nhap else ""))
     return 0
 

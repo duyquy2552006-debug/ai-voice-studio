@@ -2,7 +2,7 @@
 <html lang="vi"><meta charset="utf-8"><title>Tập video</title>
 <style>@font-face{font-family:BVN;font-weight:600;src:url(../../static/fonts/BeVietnamPro-SemiBold.ttf)}@font-face{font-family:BVN;font-weight:800;src:url(../../static/fonts/BeVietnamPro-ExtraBold.ttf)}body{margin:0;background:#222}canvas{max-height:98vh}</style>
 <!-- Trang vẽ, do chung.mo_trang() mở: nạp canh.js của tập (khai báo CANH = {khóa câu: (t, u) => vẽ}) rồi gọi datMoc. -->
-<canvas id="cv"></canvas><script src="ve.js"></script><script>
+<canvas id="cv"></canvas><script src="ve.js"></script><script src="chat.js"></script><script>
 "use strict";
 const cv = document.getElementById("cv"), ctx = cv.getContext("2d"), tam = new OffscreenCanvas(1080, 1920), tg = tam.getContext("2d");
 const W = 1080, H = 1920;

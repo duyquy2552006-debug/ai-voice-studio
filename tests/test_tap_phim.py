@@ -246,6 +246,16 @@ def test_chi_ve_lai_cho_doi() -> None:
         (t.kho / "nguoi").mkdir()
         (t.kho / "nguoi" / "ngo.py").write_text("x", encoding="utf-8")
         assert set(t.vua_ve()) == {"mo-dau", "go-1", "tra-loi"}, "đổi mô hình trong kho thì vẽ lại"
+        # món: chỉ cảnh có gọi tên mới phải vẽ lại; món phần lõi dùng thì mọi cảnh
+        (t.kho / "mon").mkdir()
+        (t.kho / "mon" / "xe_may.py").write_text("x", encoding="utf-8")
+        assert t.vua_ve() == {}, "thêm món chưa cảnh nào dùng"
+        (t.kho / "mon" / "quan_an.py").write_text("x", encoding="utf-8")
+        assert set(t.vua_ve()) == {"tra-loi"}
+        (t.kho / "quay_phim.py").write_text('nap("dien_thoai")', encoding="utf-8")
+        t.ve()
+        (t.kho / "mon" / "dien_thoai.py").write_text("x", encoding="utf-8")
+        assert set(t.vua_ve()) == {"mo-dau", "go-1", "tra-loi"}
         assert set(t.vua_ve("--nhap")) == {"mo-dau", "go-1", "tra-loi"}
         assert t.goi()[-1]["viec"]["rong"] == 540 and t.bang()["nhap"] is True
         assert t.vua_ve() == {} and t.bang()["nhap"] is False, "xem nháp không được làm mất khung thật"
@@ -364,6 +374,27 @@ def test_trang_ve_va_may_soat_that() -> None:
         with patch.object(soat, "nghe", lambda *_: []), contextlib.redirect_stdout(io.StringIO()) as ra_soat:
             con = soat.soat(t.noi, t.du)
         assert "khung nháp" in ra_soat.getvalue() and "mat:TRÊN MẶT" in [x["ma"] for x in con], ra_soat.getvalue()
+
+
+def test_khung_chat() -> None:
+    if not tim_edge():
+        print("BO QUA: máy không có Edge")
+        return
+    chat = """const CHAT = { ngay: "04/02/2022", tin: [{ s: "Hôm nào rảnh" }, { s: "Ê.", toi: true, tu: 3 }], cham: [[3.4, 3.8]],
+      go: [[1, 2, "Ê, khỏe không?"], [2.2, 2.6, "Ê, khỏe không?", "xoa"]] };
+    const ve = (t) => { g.fillStyle = "#304070"; g.fillRect(0, 0, W, H); khungChat(t, CHAT, { hien: t < 3.9 ? 1 : 0 }); }, CANH = { K1: ve, K2: ve, K3: ve };"""
+    with _tap() as t:
+        (t.noi / "canh.json").unlink()
+        (t.noi / "canh.js").write_text(chat, encoding="utf-8")
+        with chung.mo_trang(t.noi, t.du) as e:
+            go = lambda x: e.js(f"chuDangGo({x}, CHAT.go)")  # noqa: E731
+            assert [go(x) for x in (.5, 1.5, 2.1, 2.4, 2.7)] == ["", "Ê, khỏe", "Ê, khỏe không?", "Ê, khỏe", ""]
+            assert "đã đổi" not in e.js("render(3.5); render(3.95); 'ok'")
+        do = soat.do_hinh(t.noi, t.du)
+        assert soat.luat_chim(do["khung"]) == [] and soat.luat_de(do["khung"]) == [], (soat.luat_chim(do["khung"]), soat.luat_de(do["khung"]))
+        thay = {c["s"] for k in do["khung"] if 3.4 < k["t"] < 3.7 for c in k["chu"] if not c["pd"]}
+        assert {"Ê.", "Hôm nào rảnh", "04/02/2022"} <= thay, thay
+        assert not [c for k in do["khung"] if k["t"] > 3.92 for c in k["chu"] if not c["pd"]], "hien = 0 thì không vẽ gì"
 
 
 def test_xuat_that() -> None:
