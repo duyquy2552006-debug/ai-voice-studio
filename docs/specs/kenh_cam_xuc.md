@@ -54,6 +54,8 @@ Trước khi làm tập nào thì mở nguồn gốc của tập đó kiểm l�
 
 **Soát từng câu (từ 26/12/2026):** bài qua được bảng trên thì máy đánh số câu, Gemini chấm độ cuốn từng câu 3 lần. Câu dưới 3 điểm hoặc bị nêu tụt nhịp ≥ 2/3 lần thì viết lại; 3 câu liền toàn 3 điểm thì chỉ nhắc. Lý do: điểm cả bài che mất câu dở. Đạt rồi **người dùng đọc lời và gật** mới đọc giọng: AI không biết bài có buồn cười thật không.
 
+**Người lạ kể lại (từ 26/12/2026, bắt buộc trước khi đưa lời cho người dùng):** mỗi bản lời cho ít nhất 2 agent mới, chưa biết chuyện, đọc đúng 1 lần (kèm hình trong ngoặc tròn), rồi hỏi: kể lại 4 câu · ai kể, ai là ai, vì sao · chép câu phải khựng. Kể sai ai hoặc vì sao → viết lại, thử bằng agent mới. Thêm 1 agent biên tập giọng miền Nam soát câu gượng và lỗ hổng. Lý do: Gemini cho bản cũ «dễ hiểu 5/5» trong khi 2/2 người thật không hiểu; agent đọc lạ vấp đúng chỗ người thật vấp. Gemini chỉ dùng để bắt câu tụt nhịp. Sau đó vẫn cần 2 người thật kể lại đúng rồi mới đọc giọng.
+
 Hình thêm nhóm hồn: **nhân vật** (có biểu cảm, hành động gây cười hoặc chạm) · **khoảng nghỉ** (có nghỉ trước câu bất ngờ và sau câu chạm). Mọi điểm phải kèm câu hoặc giây làm bằng chứng. Không chấm chất giọng: đã thử, AI cho 2 video khác nhau điểm y hệt; giọng hay hay không do bạn nghe.
 **Bài kiểm bộ chấm:** bài sến, bài hài vô duyên và bài sách giáo khoa phải trượt; bài khô nhưng đúng («23 người trùng sinh nhật») phải thua rõ ở nhóm hồn.
 
