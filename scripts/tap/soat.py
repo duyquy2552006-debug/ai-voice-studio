@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import tieng
-from chung import DAY, Loi, chay, doc_cau, doc_tap, doc_tap_tai, js, mo_trang, nhan_vat, toc_do
+from chung import DAY, Loi, chay, doc_cau, doc_tap, doc_tap_tai, js, mo_trang, nhan_vat, so_tieng, toc_do
 
 import agy_cli
 from routes import motion_review, review_text
@@ -153,7 +153,7 @@ def luat_voi(du: dict[str, Any], vai: dict[str, Any]) -> list[LoiSoat]:
     """Câu người kể đủ dài mà đọc vội. Câu của nhân vật được miễn."""
     mien, ra = nhan_vat(vai), []
     for c in du["cau"]:
-        if c["k"] in mien or len(c["loi"].split()) < VOI_TU:
+        if c["k"] in mien or so_tieng(c["loi"]) < VOI_TU:
             continue
         v = toc_do(c["loi"], c["den"] - c["tu"])
         if v > VOI + 1e-6:  # đúng ngưỡng thì thôi, không để sai số số lẻ quyết định

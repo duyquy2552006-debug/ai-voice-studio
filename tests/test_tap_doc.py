@@ -7,6 +7,7 @@ import contextlib
 import io
 import socket
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -19,9 +20,11 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tests"), str(ROOT / "scripts" / "tap")]
 import chung  # noqa: E402
 import doc  # noqa: E402
 import httpx  # noqa: E402
+import tieng  # noqa: E402
 import uvicorn  # noqa: E402
+from fastapi import HTTPException  # noqa: E402
 from edge_cdp import tim_edge  # noqa: E402
-from routes import motion_read  # noqa: E402
+from routes import motion_read, motion_store  # noqa: E402
 from test_motion_read import _cai, _ok, _sandbox  # noqa: E402
 
 NGU = asyncio.sleep  # _sandbox bỏ mọi quãng chờ, mà máy chủ thật cần chờ để nhường lượt
@@ -111,6 +114,40 @@ def test_doc_that_voi_google_gia() -> None:
         assert (noi / "du_an.txt").read_text(encoding="utf-8") == du_an, "chạy lại vẫn đúng dự án cũ"
         ma, ra = _chay(noi, _tap(), goc, 1000, True)
         assert ma == 0 and "không mua gì" in ra and len(google.calls) == 1, "viết lại lời cũ thì dùng lại giọng cũ"
+
+        # Xóa câu, đổi thứ tự: không mua gì nhưng dự án phải lưu lời mới, tieng.py đọc ở đó.
+        ma, ra = _chay(noi, _tap(loi=[LOI[2], LOI[0]], luot=[]), goc, 1000, False)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tam:
+            nhip = tieng.doc_du_an(du_an, Path(tam))[1]
+        assert ma == 0 and "không mua gì" in ra and [n["chu"][0][0] for n in nhip] == ["Hết", "Nó"] and all(n["co"] and not n["cu"] for n in nhip), (ra, nhip)
+
+        # Mua xong mà lưu hỏng 1 lần: bấm thử lại, không mua lượt đó lần nữa.
+        google.calls.clear()
+        that, hong = motion_store.save_project, []
+
+        def luu(*a: Any) -> Any:
+            if google.calls and not hong:
+                hong.append(1)
+                raise HTTPException(status_code=500, detail="đĩa đầy")
+            return that(*a)
+
+        with patch.object(motion_store, "save_project", luu):
+            ma, ra = _chay(noi, _tap(loi=[["K1", "Một câu hoàn toàn khác hẳn."]], luot=[]), goc, 1000, True)
+        assert hong and ma == 0 and "ĐỦ GIỌNG" in ra and "đĩa đầy" in ra and len(google.calls) == 1, ra
+        with patch.object(motion_store, "save_project", lambda *a: that(*a) if len(google.calls) < 2 else (_ for _ in ()).throw(HTTPException(status_code=500, detail="đĩa đầy"))):
+            try:
+                _chay(noi, _tap(loi=[["K1", "Lại thêm lời mới toanh nữa nè."]], luot=[]), goc, 1000, True)
+            except chung.Loi as exc:
+                assert "đã mua" in str(exc) and len(google.calls) == 2, exc
+            else:
+                raise AssertionError("lưu hỏng mãi thì phải báo tiếng đã mua nằm ở đâu")
+
+        try:
+            doc.doc(noi, _tap(giong=[{"du_an": "du-an-khac", "cau": ["K1", "K2", "K3"]}]), goc, 1000, True)
+        except chung.Loi as exc:
+            assert "giong" in str(exc) and len(google.calls) == 2, exc
+        else:
+            raise AssertionError("tập lấy giọng từ dự án khác thì không được mua vào dự án này")
 
         google.calls.clear()
         try:

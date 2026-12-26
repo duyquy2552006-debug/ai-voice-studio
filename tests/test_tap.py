@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -111,6 +112,16 @@ def test_sua_loi_ma_chua_ghep_lai() -> None:
         assert chung.doc_cau(noi)["dai"] == 1
         (noi / "tap.json").write_text('{"ten": "b"}', encoding="utf-8")
         assert "chạy lại" in _loi(chung.doc_cau, noi)
+        cu = chung.dau_tap(noi)
+        (noi / "du_an.txt").write_text("abc", encoding="utf-8")
+        assert chung.dau_tap(noi) != cu, "giọng lấy theo du_an.txt thì đổi dự án phải ghép lại"
+        (noi / "tap.json").write_text('{"giong": [{}]}', encoding="utf-8")
+        assert chung.dau_tap(noi) == hashlib.sha256(b'{"giong": [{}]}').hexdigest()[:16], "tập tự ghi giọng giữ dấu như cũ"
+
+
+def test_so_tieng() -> None:
+    for chu, n in (("Bạn vẫy nhầm người.", 4), ("nợ 1.500.000 đồng", 7), ("a – b … c", 3), ("Năm 2024", 5), ("«Ê.»", 1)):
+        assert chung.so_tieng(chu) == n, (chu, chung.so_tieng(chu))
 
 
 def test_bo_cum_va_chinh_to() -> None:
@@ -144,7 +155,7 @@ def test_doi_vai() -> None:
     d = {"ten": "a", "loi": LOI, "vai": {"cuc-lo": {"cau": ["K2"], "cao": 5, "nhanh": 1.25}}}
     a, b = tieng.ghep(clip, chung.kiem_tap(d))[1]["cau"]
     assert "vai" not in a and b["vai"] == "cuc-lo"
-    for vai in ([], {"x": {}}, {"x": {"cau": ["K9"]}}, {"x": {"cau": ["K1"], "cao": 20}}, {"x": {"cau": ["K1"], "nhanh": 0}}, {"x": {"cau": ["K1"], "la": 1}}, {"x": {"cau": ["K1"]}, "y": {"cau": ["K1"]}}):
+    for vai in ([], {"x": {}}, {"x": {"cau": ["K9"]}}, {"x": {"cau": ["K1"], "cao": 20}}, {"x": {"cau": ["K1"], "nhanh": 0}}, {"x": {"cau": ["K1"], "la": 1}}, {"x": {"cau": ["K1", "K1"]}}, {"x": {"cau": ["K1"]}, "y": {"cau": ["K1"]}}):
         assert "vai" in _loi(chung.kiem_tap, {**d, "vai": vai}), vai
 
 

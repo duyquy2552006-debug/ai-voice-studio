@@ -29,6 +29,7 @@ DAY = Path(__file__).resolve().parent
 ROOT = DAY.parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
+import vi_text  # noqa: E402
 from edge_cdp import Edge  # noqa: E402
 
 TAP = ROOT / "workspace_data" / "tap"
@@ -115,9 +116,14 @@ def nhan_vat(vai: dict[str, Any]) -> set[str]:
     return {k for v in vai.values() if abs(v.get("cao", 0)) >= NHAN_VAT_CAO for k in v["cau"]}
 
 
+def so_tieng(chu: str) -> int:
+    """Số tiếng khi đọc: số và đơn vị đổi ra chữ, dấu đứng riêng không tính. Số còn sót (năm 2024) ước mỗi chữ số 1 tiếng."""
+    return sum(max(1, sum(c.isdigit() for c in x)) for x in vi_text.normalize_vietnamese_for_tts(chu).split() if any(c.isalnum() for c in x))
+
+
 def toc_do(chu: str, giay: float) -> float:
-    """Tiếng/giây: mỗi cụm cách nhau bằng khoảng trắng là 1 tiếng."""
-    return len(chu.split()) / giay
+    """Tiếng/giây khi đọc thành lời."""
+    return so_tieng(chu) / giay
 
 
 def kiem_vai(vai: Any, khoa: list[str]) -> None:
@@ -127,16 +133,20 @@ def kiem_vai(vai: Any, khoa: list[str]) -> None:
     for ten, v in vai.items():
         if not isinstance(v, dict) or not set(v) <= {"cau", "cao", "nhanh"} or not isinstance(v.get("cau"), list) or not _so(v.get("cao", 0), -12, 12) or not _so(v.get("nhanh", 1), .5, 2):
             raise Loi(f"tap.json: vai «{ten}» cần cau: [khóa câu], cao: -12 đến 12, nhanh: 0.5 đến 2")
-        if la := [k for k in v["cau"] if k not in khoa or k in da]:
-            raise Loi(f"tap.json: vai «{ten}» nhắc câu không có trong lời hoặc đã thuộc vai khác: {la}")
+        if la := [k for i, k in enumerate(v["cau"]) if k not in khoa or k in da or k in v["cau"][:i]]:
+            raise Loi(f"tap.json: vai «{ten}» nhắc câu không có trong lời, ghi 2 lần hoặc đã thuộc vai khác: {la}")
         da |= set(v["cau"])
+
+
+def ma_du_an(noi: Path) -> str:
+    f = noi / "du_an.txt"
+    return f.read_text(encoding="utf-8-sig").strip() if f.is_file() else ""
 
 
 def doc_tap_tai(noi: Path) -> dict[str, Any]:
     """tap.json của thư mục tập, đã kiểm; «giong» trống thì lấy dự án ghi ở du_an.txt."""
     d = kiem_tap(_doc_json(noi / "tap.json"))
-    f = noi / "du_an.txt"
-    if not d["giong"] and f.is_file() and (ma := f.read_text(encoding="utf-8-sig").strip()):
+    if not d["giong"] and (ma := ma_du_an(noi)):
         d["giong"] = [{"du_an": ma, "cau": [k for k, _ in d["loi"]]}]
     return d
 
@@ -147,8 +157,10 @@ def doc_tap(ten: str) -> tuple[Path, dict[str, Any]]:
 
 
 def dau_tap(noi: Path) -> str:
-    """Dấu của tap.json lúc ghép tiếng: sửa lời, quãng nghỉ, tiếng động mà quên ghép lại thì bị chặn."""
-    return hashlib.sha256((noi / "tap.json").read_bytes()).hexdigest()[:16]
+    """Dấu của tap.json lúc ghép tiếng: sửa lời, quãng nghỉ, tiếng động mà quên ghép lại thì bị chặn.
+    Giọng lấy theo du_an.txt thì đổi dự án cũng phải ghép lại; tập tự ghi «giong» giữ dấu như cũ."""
+    them = "" if _doc_json(noi / "tap.json").get("giong") else ma_du_an(noi)
+    return hashlib.sha256((noi / "tap.json").read_bytes() + them.encode()).hexdigest()[:16]
 
 
 def doc_cau(noi: Path) -> dict[str, Any]:

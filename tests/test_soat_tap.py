@@ -127,6 +127,8 @@ def test_luat_voi() -> None:
     assert soat.luat_voi(du(10, 2.0), {"cuc-lo": {"cau": ["K1"], "cao": 5}}) == []
     assert _ma(soat.luat_voi(du(10, 2.0), {"chot": {"cau": ["K1"], "cao": -1.2}})) == ["voi:K1"]
     assert soat.bo_qua(soat.luat_voi(du(10, 2.0), {}), {"voi:K1": "cố ý đọc dồn"})[0] == []
+    so = {"dai": 20.0, "cau": [{"k": "K1", "tu": 0, "den": 2.0, "loi": "Tui nợ 1.500.000 đồng – trời ơi", "chu": []}]}
+    assert _ma(soat.luat_voi(so, {})) == ["voi:K1"], "số phải tính theo số tiếng đọc ra"
     hai = {"dai": 10.0, "cau": [{"k": "K1", "tu": 0, "den": 2, "loi": "a b c d"}, {"k": "K2", "tu": 3, "den": 4, "loi": "a b c d e f g h i"}]}
     ra_ = soat.nhip_doc(hai, {"v": {"cau": ["K2"], "cao": 5}})
     assert "2.00 tiếng/giây" in ra_ and "10% thời lượng" in ra_, ra_

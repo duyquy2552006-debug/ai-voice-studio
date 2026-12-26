@@ -138,7 +138,7 @@ def doi_vai(clip: Clip, cao: float = 0, nhanh: float = 1) -> Clip:
     if not cao and nhanh == 1:
         return clip
     loc = f"rubberband=pitch={2 ** (cao / 12):.6f}:tempo={nhanh:.4f}:transients=crisp"
-    p = subprocess.run(["ffmpeg", "-v", "error", "-f", "s16le", "-ar", str(HZ), "-ac", "1", "-i", "-", "-af", loc, "-f", "s16le", "-ar", str(HZ), "-ac", "1", "-"], input=pcm.tobytes(), capture_output=True)
+    p = subprocess.run([dsp._require_bin("ffmpeg"), "-v", "error", "-f", "s16le", "-ar", str(HZ), "-ac", "1", "-i", "-", "-af", loc, "-f", "s16le", "-ar", str(HZ), "-ac", "1", "-"], input=pcm.tobytes(), capture_output=True)
     if p.returncode or not p.stdout:
         thieu = b"No such filter" in p.stderr
         raise Loi("ffmpeg máy này thiếu bộ lọc rubberband nên không đổi được giọng vai" if thieu else f"không đổi được giọng vai: {p.stderr.decode(errors='replace')[-200:]}")
