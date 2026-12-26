@@ -9,6 +9,7 @@ Luật chung (phân loại task, plan mode, nhánh, commit) nằm ở AGENTS.md;
 Việc nhỏ (1 file, rõ ràng) → bỏ skill này, làm luôn.
 
 ## 0. Đã có chưa (1 lượt, gửi cùng lúc)
+- **Đọc trước tiên mục «Hướng đang theo» ở `docs/PRODUCT.md`**: kế hoạch theo đúng hướng đó, không bắt người dùng nhắc lại, không hỏi lại điều đã chốt. Người dùng nêu hướng mới hoặc đổi ý → sửa mục đó ngay trong lượt kế hoạch này.
 - `docs/BUOI_THU.md`: quá 5 mục chưa thử → KHÔNG lên tính năng mới, nhắc người dùng thử + sửa lỗi họ báo.
 - Grep `docs/DECISIONS.md`, `docs/ideas.md` (nếu có), `docs/plans/README.md` theo 2–3 từ khóa: đã bác? đã có? đã nằm trong lộ trình? Không hỏi người dùng thứ đã có.
 - Phiên mới không rõ làm gì → đọc Nhật ký kế hoạch đang làm (hook SessionStart đã in), đề xuất bước tiếp.

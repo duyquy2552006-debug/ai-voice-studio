@@ -62,6 +62,7 @@
 - **Thước đo & lịch thử:** `docs/PRODUCT.md` (⭐ Hình/Giọng, phút/video, 0đ) · `docs/BUOI_THU.md` (quá 5 mục chưa thử → không làm tính năng mới) · `docs/DECISIONS.md` (quyết định đã chốt, không làm ngược khi chưa hỏi).
 - **File code mới ≤ 400 dòng** (tách trước khi vượt). Lên kế hoạch theo skill `len-ke-hoach`; nhờ Gemini nghĩ hướng + phản biện kế hoạch (chỉ đọc) bằng `scripts/hoi_gemini.py`. **Không tự gọi `--review-diff`** (trùng `/code-review`), chỉ chạy khi người dùng yêu cầu.
 - **Cổng 4 sao:** `scripts/cham_video.py loi|video <file…>` (3 lần/bản, 0đ, gửi Google; chỉ cho video thuộc kế hoạch đã duyệt), tiêu chí ở `scripts/prompts/cham_*.txt`, mức đạt ở docs/DECISIONS.md. Hết 3 vòng lời / 3 bản video thì rẽ hướng, không sửa mãi theo điểm AI.
+- **Hướng đang theo:** mục cùng tên ở `docs/PRODUCT.md`, đọc trước mọi kế hoạch hay việc làm tập; người dùng đổi hướng thì sửa ở đó.
 - **Hướng kênh:** cảm xúc, hài, giá trị tinh thần; viết lời hay chọn chủ đề thì đọc `docs/specs/kenh_cam_xuc.md` trước. Chuyện đời thật chỉ người dùng góp, không bịa.
 - **Agent phụ:** `lam-gd` (code 1 GĐ trong worktree), `soat-loi` (soát diff rủi ro cao, chỉ đọc); cổng chung vẫn `/kiem-tra`.
 - **Tài liệu liên quan:** `docs/LAM_VIEC_VOI_CLAUDE.md` (cheat sheet người dùng), `docs/SAN_XUAT_GIONG.md` (cài và dùng giọng của bạn).
