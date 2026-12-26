@@ -1,52 +1,54 @@
-# Tập «Tin nhắn gõ rồi xóa»: hai AI cùng làm lời, nghe thử trước khi vẽ
+# Tập «Tin nhắn»: phim 3D đầu tiên của Ngơ, kết đám cưới
 Trạng thái: Nháp · Người làm: Claude
 Nhánh: chore/tap-tin-nhan · PR: — · Tạo: 2026-12-26 · Cập nhật: 2026-12-26
 
 ## Nhật ký
-- 2026-12-26: người dùng bỏ giới hạn giây, muốn tập này hay hết mức; đã gộp 2 lời ngắn thành 1 lời dài, chưa đọc giọng · Bước tiếp: người dùng gật lời và tiền đọc giọng.
+- 2026-12-26: bản kế hoạch đầu (2D, lời «Tao bao. Tối đa hai trăm.») bỏ vì đổi hướng; xem lại ở commit f7b62e7.
+- 2026-12-26: có bộ ba 3D bản 1 và lời `loi_cuoi3.txt`; người dùng thấy lời ổn nhưng **chưa xúc động** · Bước tiếp: người dùng duyệt kế hoạch này và tiền đọc giọng.
 
 ## Bối cảnh
-Người dùng hỏi: Gemini viết, Claude soát, làm video, Gemini chê, Claude chốt lời rồi ra video cuối có hay hơn không. Giữ ý đó, chỉ đổi chỗ chê: chê lúc mới có **tiếng**, vì vẽ cảnh tốn công nhất và đổi lời sau khi vẽ là vẽ lại.
-**Đã thử thật (0đ):** Gemini viết 2 bài, Claude viết 1 bài, Claude sửa thành 2 lời cuối, Gemini phiên mới soát từng câu. Hai lời có mượn ý nhau và đều qua tay Claude nên chọn mù 1 lần chỉ là gợi ý.
-**Chỗ kẹt đo được:** 4/4 lượt soát từng câu của lời có kể nghiên cứu đều chê câu nghiên cứu. Kể chuyện thay vào đó thì hết bị chê chỗ này.
-**Nghe thử có ích không:** cho Gemini nghe tiếng bản cũ «Vẫy nhầm», 4/4 lượt chỉ trúng đoạn thí nghiệm giây 18–22 và câu giảng «Đội nguyên con vịt…», 3/4 lượt chỉ câu đệm «Mắt bạn tinh thật» (2 trong 3 chỗ đã có trong sổ lỗi). Câu hỏi bắt nêu đủ 3 đoạn nên bài hay cũng bị nêu: chỉ dùng để xem lại, không để đậu hay trượt.
+Mục tiêu: ra 1 video đăng được, người dùng cho ≥ 4 sao và **thấy gì đó** ở đoạn cuối. Rủi ro lớn nhất là dựng xong 3D mới biết chuyện không chạm, nên phải cảm được ở bản nháp rẻ trước.
+**Đã đổi so với bản đầu:** 2D → 3D cộng nét truyện tranh · người áo vàng → bộ ba có dấu riêng · lời lộ kết ngay câu đầu → giấu, lật ở đám cưới · chấm điểm lời → thêm phép thử «cho AI đoán kết».
+**Số đo:** kết cũ bị đoán 5/5; bản mới: «bên kia cũng ngại» 5/5, thiệp cưới là ý đoán phụ 3/5, người kể là chú rể 0/5 (đo ở `loi_cuoi2.txt`, bản 3 chưa đo). Gemini đọc 3 lượt: cười 7, xúc động 8, bất ngờ 6,5–7. 3D xuất khoảng 86 ms/khung khi Edge được dùng chip đồ họa. `rubberband` của ffmpeg chỉnh được giọng cũ thành giọng Cục Lo (0đ).
 
-**Bỏ trần 80 giây (người dùng, 26/12/2026):** 80 là số tự đặt, không phải luật nền tảng. Giữ sàn 61 giây; trần mới 180 giây vì quá 3 phút YouTube không xếp vào Shorts. Dài ra chỉ khi có thêm chuyện: bản dài đầu lặp trò «gõ rồi xóa» lần thứ 4 là bị chê ngay.
+Thước đo (docs/PRODUCT.md): ⭐ Hình, ⭐ Giọng, số chỗ cười, phút làm · Loại: ngắn, dọc, 61–180 giây
+Tra ngoài: Shorts tối đa 3 phút (https://support.google.com/youtube/answer/15424877) · làm phim hoạt hình thì dựng nháp có tiếng để sửa nhịp trước (https://blog.frame.io/2019/07/15/animation-editing/) · hình có AI giúp cần phần người làm quyết định, giữ hồ sơ (https://baochinhphu.vn/dieu-kien-de-tac-pham-do-ai-ho-tro-tao-ra-duoc-phap-luat-bao-ho-quyen-tac-gia-102260415163902936.htm)
+Kiếm tiền: 1) có, chuyện và cú lật riêng, chỉ dùng chung nhân vật 2) lời viết riêng, giọng và tật thật của người dùng 3) nhân vật diễn theo từng câu 4) nhân vật đồ chơi, không giống người thật; giọng máy vẫn bật nhãn AI 5) bản dọc trước, khung 3D xoay sang ngang được
 
-Thước đo (docs/PRODUCT.md): ⭐ Giọng và nhịp, phút làm 1 video · Loại: ngắn, dọc
-Tra ngoài: Shorts dài tối đa 3 phút (https://support.google.com/youtube/answer/15424877) · nghiên cứu: người nhận vui hơn người gửi đoán, 13 thí nghiệm, gần 6.000 người (https://business.ku.edu/people-underestimate-surprising-impact-reaching-out-study-finds, https://www.apa.org/news/press/releases/2022/07/friends-enjoy-being-reached) · AI hay thiên vị bài của chính nó (https://arxiv.org/abs/2404.13076) nên người dùng chọn mù · phim hoạt hình dựng nháp để sửa nhịp trước khi vẽ (https://blog.frame.io/2019/07/15/animation-editing/)
-Kiếm tiền: 1) khác tập trước: chuyện 2 đầu màn hình, không diễn lại thí nghiệm 2) lời viết riêng, giọng của người dùng; xin thêm 1 câu chuyện thật nếu có, không bịa 3) hình vẽ chuyển động theo từng câu 4) nhân vật vẽ; giọng máy phải bật nhãn AI ở TikTok, Facebook và ghi ở mô tả theo luật Việt Nam 5) làm bản dọc; bản ngang chờ gom 4–5 tập
-
-## Các hướng (Claude + Gemini nghĩ riêng)
+## Các hướng
 | Hướng | Được gì | Giá phải trả | Chọn |
 |---|---|---|---|
-| Khóa lời rồi vẽ luôn (Gemini khuyên), KHÔNG CODE | nhanh nhất | không bắt được chỗ chững chỉ lộ khi nghe | dự phòng |
-| Chọn mù 2 lời ngắn (cả hai phía nêu), KHÔNG CODE | bớt thiên vị AI tự khen | mỗi lời chỉ kể được nửa chuyện | đổi: gộp thành 1 lời dài |
-| Nghe thử tiếng rồi mới vẽ (Gemini phản biện), KHÔNG CODE | sửa lời, nhịp khi còn rẻ | thêm 1 lượt nghe khoảng 1 phút | có |
-| Video nháp hình đứng (Claude) | thấy cả hình | sửa `xuat.py`, vẽ 2 lần, hình đứng gây chê nhầm | bỏ |
-| Làm video đẹp rồi mới chê, sửa lời | thấy đúng bản cuối | đổi lời là vẽ lại | bỏ |
+| Dựng 3D luôn theo lời hiện tại | nhanh ra hình | lời không chạm thì bỏ hết phần dựng | không |
+| Nháp có giọng thật + hình đứng, gật rồi mới dựng | biết sớm chuyện có chạm không | khoảng 350đ, thêm 1 lượt xem | **có** |
+| Chỉ nghe tiếng, KHÔNG CODE | rẻ nhất | cú lật nằm ở hình đám cưới, nghe không thì thiếu | dự phòng |
 
 ## Phạm vi
-- Làm: 1 tập dọc, dài theo chuyện (61–180 giây); nới luật `dai` của máy soát; ghi cách làm vào spec. KHÔNG làm: nút mới trong app, bản ngang, tự đăng.
+- Làm: 1 tập dọc; xưởng 3D đủ cho tập này. KHÔNG làm: nút mới trong app, bản ngang, cảnh không dùng tới, tự đăng, đụng `dsp.py`.
 
-## Các bước
-- [ ] 1. `soat.py`: `DAI = (61, 180)`, sửa câu báo lỗi nếu có ghi số; `test_soat_tap.py`: 60,4 và 181 giây bị bắt, 61, 90 và 180 giây im. Người dùng đọc `loi_chot.txt`, sửa chữ nào không giống miệng mình, thêm 1 chi tiết thật nếu có. Lời hiện tại đã ĐẠT. Có đổi thì chấm lại; tôi phải viết lại câu nào thì người dùng gật lại câu đó rồi mới sang bước 2.
-- [ ] 2. Đọc giọng 1 lần, `tieng.py`, `soat.py --chi-tieng`. Quãng nghỉ đặt theo nhịp chuyện, không ép cho ngắn.
-- [ ] 3. Gemini nghe 4 lượt bằng `nghe_yeu.py` đã chạy thử (`tron.wav` → MP3, gọi `motion_review._ask` có rào, trả JSON), nêu 3 đoạn yếu nhất. Trùng đoạn = cùng câu; dưới 3 lượt trả lời được thì chạy lại. Chỉ xét sửa chỗ ≥ 3/4 lượt nêu; sửa quãng nghỉ trước, sửa lời sau, đọc lại riêng câu đổi. Tối đa 2 vòng, vòng 2 chỉ khi vòng 1 còn chỗ ≥ 3/4 lượt nêu. Người dùng nghe tiếng 1 lần, gật là **khóa lời**.
-- [ ] 4. Kho vẽ: thêm `scripts/tap/kho.js` (nạp sau `ve.js`), cất điện thoại, khung chat, ba dấu chấm, chia đôi màn hình, phòng ngủ đêm, và chuyển xe buýt, mèo, vali từ tập «Vẫy nhầm»; làm 1 tờ ảnh cả kho cho người dùng xem; đếm món dùng lại và món vẽ mới. Vẽ cảnh (gồm 2 dòng nghiên cứu ở bước 5): hai căn phòng, hai đầu điện thoại, đổi hình mỗi 2–3 giây ở đoạn kể; máy soát sạch, `xuat.py`, `cham_video.py video`. Từ đây chỉ sửa hình, nghỉ, tiếng động.
-- [ ] 5. Nghiên cứu lên hình 2 dòng ngắn, hiện ≥ 4 giây: «Thử ở nước ngoài, gần 6.000 người» / «người nhận vui hơn người gửi đoán»; soạn mô tả video có nguồn đầy đủ và dòng nhãn AI.
-- [ ] 6. Spec `kenh_cam_xuc.md`: cách làm này; «lời đọc phải nói ra» nới thành «lời đọc hoặc chữ trên hình». DECISIONS 1 dòng. Tạo `docs/SO_VIDEO.md` (tập, ai viết, phút làm, số lần xuất, ⭐ Hình/Giọng, điểm AI, % xem so với vuốt, % thời lượng, chia sẻ, theo dõi mới).
+## Phiếu kịch bản
+Tưởng: Ngơ làm phiền bạn vì chuyện không đâu · Thật ra: bạn nó đang ôm tấm thiệp ghi tên Ngơ mà không dám gửi, ba dấu chấm làm nó đổi ý · Đẹp hơn: hai mươi phút Ngơ xấu hổ nhất là lúc bạn nó cần nó nhất · Hai việc rời nhau: câu đùa «thiệp cưới» và đám cưới · Lặp lại lần hai thấy: người kể biết hết vì Ngơ đã khai ở quán phở.
+**Dùng lại:** Ngơ, Cục Lo, bong bóng, khung chat, tiếng động, máy soát. **Làm mới:** chú rể, 4 bối cảnh, các động tác.
 
-**Giữ hay bỏ sau tập này:** nghe thử bắt được ≥ 1 chỗ người dùng cũng thấy dở, và không phải đổi lời sau khi vẽ → giữ, đưa câu hỏi vào `cham_video.py`. Không thì bỏ.
-**Cần xin phép:** đọc giọng tối đa 1.000đ cho cả tập (cả bài khoảng 300đ + đọc lại vài câu).
-**Hoàn tác:** dữ liệu nằm riêng ở `workspace_data/tap/tin-nhan/`; tài liệu thì hoàn lại commit.
+## Các bước (nối tiếp; 🧑 = chờ người dùng)
+**Đợt A: chuyện có chạm không (rẻ)**
+- [ ] 1. 🧑 **Khóa lời.** Người dùng nêu câu không giống miệng mình. Thử thêm một nhịp ở quán phở: bạn nghe Ngơ khai thì khựng lại, không lộ thiệp. Đo đoán kết 5 lượt; «trúng» = ý đoán chính nói ra đám cưới hoặc người kể là chú rể; ≥ 2/5 thì viết lại. `cham_video.py loi` phải ĐẠT. Tối đa 3 vòng.
+- [ ] 2. **Tiếng.** `tap.json` thêm mục `vai` (khóa câu → cao, nhanh; bỏ trống = như cũ) trong `chung.py`, `tieng.py`: chỉnh sau `bo_cum`, co mốc từng chữ theo độ dài mới, `rubberband` với `transients=crisp`, thiếu thì báo rõ. `soat.py`: `DAI = (61, 180)`. Test: mốc chữ khớp sau khi chỉnh, tập cũ không đổi, 60,4 và 181 giây bị bắt, 61, 90, 180 im.
+- [ ] 3. **Đọc giọng** 1 lần (khoảng 350đ) → `tieng.py` → `soat.py --chi-tieng` sạch.
+- [ ] 4. 🧑 **Nháp cảm xúc:** giọng thật + khoảng 12 hình đứng + tiếng động, nhạc + quãng im ở 3 chỗ (trước cú lật, sau «Đứa đó là tui», trước câu cuối của Cục Lo), ghép bằng ffmpeg, không thêm code vào bộ. Người dùng xem 1 lần, không giải thích trước. Không thấy gì → sửa chuyện, đọc lại riêng câu đổi; quá 2 vòng thì **đổi chuyện khác, không dựng 3D**.
+**Đợt B: dựng phim (chỉ mở khi bước 4 gật; PR riêng).** Bước 5–7 làm theo [2026-12-26-feat-kho-3d.md](2026-12-26-feat-kho-3d.md) nếu kế hoạch đó được duyệt; bước 5–7 dưới đây chỉ dùng khi Blender không đạt.
+- [ ] 5. 🧑 **Khóa hình:** tra trùng tên và hình; Cục Lo ngồi hẳn lên vai, tay có ngón, thử quay nghiêng; thêm chú rể. Tối đa 2 vòng. Mỗi bản giữ hình, câu lệnh, ý sửa của người dùng theo ngày.
+- [ ] 6. **Xưởng 3D** `scripts/tap/ba_d.js` (WebGL thuần, không thư viện; ≤ 400 dòng, vượt thì tách `ba_d_nguoi.js`) từ `phac/bo_ba_3d.js`: tư thế, mắt, miệng, góc máy đổi theo giây; vẽ vào canvas chung nên giữ được mờ cảnh và phụ đề. `Edge(gpu=False)` mặc định như cũ; tập 3D bật bằng `"ba_d": true` trong `tap.json`, thiếu file thì coi là 2D. Trình duyệt báo đang vẽ bằng CPU → dừng với 1 câu dễ hiểu. Test: tập 2D cũ y nguyên, cờ `gpu`, câu báo lỗi; CI không cần chip đồ họa.
+- [ ] 7. **4 bối cảnh:** phòng ngủ Ngơ · quán phở · phòng bên kia (giấu mặt) · đám cưới. **Diễn:** gõ và xóa, gãi đầu, cười trừ, trùm mền, sặc nước lèo; Cục Lo xù dần; máy lùi ra ở cú lật. Lúc hiện chữ chat, nhân vật vẫn cử động. Soi tờ ảnh từng cảnh trước khi nối.
+- [ ] 8. Chữ biển hiệu khai trong `soat.js`. Máy soát SẠCH → `xuat.py` → `cham_video.py video`.
+- [ ] 9. 🧑 Người dùng cho sao. ≥ 4: viết tiêu đề, mô tả (tự viết, tự dựng, giọng máy từ giọng của mình), nhãn AI theo bảng từng nơi ở `docs/KIEM_TIEN.md`; người dùng tự đăng; ghi `docs/SO_VIDEO.md`. Dưới 4: sửa đúng chỗ bị chê, tối đa 3 bản.
+
+**Cần xin phép:** (a) đọc giọng trả phí, tối đa 1.000đ cho cả tập (b) làm xưởng 3D dù `docs/BUOI_THU.md` còn 9 mục chưa thử. **Hoàn tác:** dữ liệu ở `workspace_data/tap/tin-nhan/`; code hoàn lại commit.
 
 ## File ảnh hưởng
-`scripts/tap/soat.py`, `scripts/tap/kho.js`, `scripts/tap/video.html`, `tests/test_soat_tap.py`, `tests/test_tap.py`, `docs/specs/kenh_cam_xuc.md` (mục 2, câu dưới bảng mục 3, hàng `dai` ở sổ lỗi), `docs/DECISIONS.md`, `docs/SO_VIDEO.md`, `docs/plans/README.md`
+A: `scripts/tap/{chung,tieng,soat}.py` · B: `scripts/tap/{ba_d.js,video.html,soat.js,xuat.py,soi.py}`, `scripts/edge_cdp.py` · `tests/test_{tap,soat_tap}.py`, `docs/specs/kenh_cam_xuc.md`, `docs/{DECISIONS,SO_VIDEO}.md`
 ## Kiểm tra
-- `/kiem-tra` → `KIEM_TRA: DAT` · máy soát tập → SẠCH · `cham_video.py video` → ĐẠT · người dùng cho ≥ 4 sao
+- `/kiem-tra` → `KIEM_TRA: DAT` · máy soát → SẠCH · người dùng ≥ 4 sao
 
-Gemini phản biện (5 ý): nhận 4: bỏ video nháp và cờ `--nhap`, nghe tiếng thay cho xem hình · bắt lời ĐẠT trước khi đọc, xin chi tiết thật · chữ nghiên cứu tách 2 dòng, ghi việc nới quy ước · thêm thước đo và ngưỡng giữ/bỏ. Nhận một nửa 1 ý: không cần `shrink` vì chỉ gửi MP3.
-Lượt soát sau Gemini: chạy thử câu hỏi nghe trên bản cũ trước khi đưa vào kế hoạch; tính lại độ dài (226 tiếng = 69 giây) 2 lời ngắn đều ĐẠT; sau khi bỏ giới hạn giây thì gộp thành 1 lời dài.
-Gemini phản biện lần 2 (sau khi bỏ giới hạn giây): nhận 5/5: gật lại câu bị viết lại · chốt cách đếm trùng · nhãn AI Việt Nam · vẽ dòng nghiên cứu trước khi soát · đủ cột sổ video.
-Qua các lượt soát: đã đổi từ «video nháp + sửa code» sang «nghe tiếng»; bỏ câu kể nghiên cứu khỏi lời.
+Gemini phản biện: nhận 5/5 ý, bác một phần 2 ý: không tách thành kế hoạch thứ hai mà chia 2 đợt, 2 PR; không thêm cách chỉnh giọng dự phòng vì ffmpeg máy này có `rubberband`, thiếu thì báo.
+Lượt soát sau Gemini: mốc chữ của câu Cục Lo, tập 2D cũ không có `tap.json`, trần số vòng đều đã vào bước 2, 4, 6.
+Qua các lượt soát: đã đổi từ «dựng 3D rồi xem» sang «cảm được ở bản nháp rồi mới dựng».
