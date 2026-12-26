@@ -24,7 +24,7 @@ function khungChat(t, c, { x = 90, y = 110, rong = 900, cao = 530, hien = 1 } = 
     trong(() => { g.shadowColor = "rgba(8,10,30,.45)"; g.shadowBlur = 50; g.shadowOffsetY = 18; o(0, 0, rong, cao, 44, M.nen); });
     trong(() => { g.beginPath(); g.roundRect(0, 0, rong, cao, 44); g.clip(); o(0, 0, rong, 104, 0, M.dau); o(0, 102, rong, 3, 0, M.vien); });
     tron(70, 52, 33, c.mau || "#b9c2d6");
-    if (c.ten) chu(c.ten, 124, 66, 40, M.chu, "left"); else o(124, 39, 210, 26, 13, "#d5dae6");
+    if (c.ten) chu(c.ten, 124, 68, 48, M.chu, "left"); else o(124, 39, 210, 26, 13, "#d5dae6");
     // tin nhắn xếp từ dưới lên, ngay trên ô gõ
     let day = cao - 148;
     if ((c.cham || []).some(([a, b]) => t >= a && t < b)) {
