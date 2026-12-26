@@ -11,7 +11,8 @@ Mỗi tập lấy một nỗi lo nhỏ đời thường, cười với nó, đem
 | Cảm xúc | đầu tập ngượng hoặc lo, cuối tập nhẹ | nhạc buồn, mẹ già, nước mắt, ép người ta thấy có lỗi |
 | Tinh thần | bớt một mình, tin người hơn, dám làm một việc nhỏ | «hãy», «bạn phải», câu hay dán vào bài nào cũng được, khuyên như bác sĩ tâm lý |
 
-## 2. Khung 1 tập (60–80 giây)
+## 2. Khung 1 tập (dài theo chuyện: 61–180 giây)
+Số giây dưới đây là của tập đầu, để hình dung thứ tự, không phải mức phải theo (người dùng bỏ giới hạn 26/12/2026).
 1. **Quê** (0–8 giây): một cảnh ngượng cụ thể, nói tỉnh bơ.
 2. **Phóng to** (8–18): trong đầu mình chuyện đó to cỡ nào. Chỗ cười thứ nhất, bằng hình.
 3. **Đem ra thử** (18–40): đoán trước, rồi thí nghiệm thật hoặc máy chạy thử.
