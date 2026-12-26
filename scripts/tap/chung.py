@@ -84,7 +84,7 @@ def kiem_tap(d: Any) -> dict[str, Any]:
 def kieu_dan() -> set[str]:
     """Các kiểu dặn đọc, nguồn duy nhất là KIEU của routes/motion_read.py. Nạp muộn: chỉ tập có khai «luot» mới cần."""
     from routes import motion_read
-    return set(getattr(motion_read, "KIEU", {"nen": 0, "hai": 0}))
+    return set(motion_read.KIEU)
 
 
 def kiem_luot(luot: Any, khoa: list[str]) -> list[dict[str, Any]]:

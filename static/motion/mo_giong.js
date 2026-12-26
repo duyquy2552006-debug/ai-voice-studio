@@ -7,8 +7,7 @@
   const CONFIG = "/api/motion/voice-config";
   // Giá đọc (đồng cho 1 phút tiếng), dòng mới nhất đứng đầu. Ngày đổi giá tính theo giờ máy.
   const GIA = [{ tu: new Date(2027, 0, 1), dong: 470 }, { tu: new Date(0), dong: 230 }];
-  // LOT ký tự, LOT_CANH cảnh: trần của 1 lượt gộp. Lượt ngắn thì giọng ít đờ (nghe mù, 3 câu/lượt thắng).
-  // Ký tự. LOT: lời của 1 lần gọi gộp nhiều cảnh. MAX: máy chủ nhận nhiều nhất, tính cả PAUSE cho thẻ nghỉ giữa 2 nhịp.
+  // LOT ký tự, LOT_CANH cảnh: trần của 1 lượt gộp nhiều cảnh. Lượt ngắn thì giọng ít đờ (nghe mù, 3 câu/lượt thắng). MAX (ký tự): máy chủ nhận nhiều nhất, tính cả PAUSE cho thẻ nghỉ giữa 2 nhịp.
   // SAFE: lô gộp chừa chỗ cho số và chữ viết tắt đọc ra dài hơn; vẫn quá thì máy chủ báo 413 (chưa mua) và lô được chẻ đôi.
   const LOT = 200, LOT_CANH = 3, MAX = 750, PAUSE = 15, SAFE = 600;
 

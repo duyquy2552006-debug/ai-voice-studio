@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import io
 import socket
@@ -10,6 +11,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Any, Iterator
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "tests"), str(ROOT / "scripts" / "tap")]
@@ -19,9 +21,10 @@ import doc  # noqa: E402
 import httpx  # noqa: E402
 import uvicorn  # noqa: E402
 from edge_cdp import tim_edge  # noqa: E402
-from routes import motion_read, motion_store  # noqa: E402
+from routes import motion_read  # noqa: E402
 from test_motion_read import _cai, _ok, _sandbox  # noqa: E402
 
+NGU = asyncio.sleep  # _sandbox bỏ mọi quãng chờ, mà máy chủ thật cần chờ để nhường lượt
 LOI = [["K1", "Nó tên Ngơ."], ["K2", "Nó gõ: «Ê, khỏe không?»"], ["K3", "Hết chuyện rồi nha."]]
 LUOT = [{"cau": ["K1", "K2"], "kieu": "hai"}, {"cau": ["K3"]}]
 
@@ -75,7 +78,7 @@ def test_doc_that_voi_google_gia() -> None:
     if not tim_edge():
         print("BO QUA: máy không có Edge")
         return
-    with _sandbox() as (google, _, tmp), _phong() as goc:
+    with _sandbox() as (google, _, tmp), patch.object(asyncio, "sleep", NGU), _phong() as goc:
         _cai()
         noi, d = tmp / "thu", _tap()
         noi.mkdir()
@@ -105,7 +108,9 @@ def test_doc_that_voi_google_gia() -> None:
         d["loi"] = [LOI[0], ["K2", "Nó gõ: «Dạo này sao rồi?»"], LOI[2]]
         ma, ra = _chay(noi, d, goc, 1000, True)
         assert ma == 0 and len(loi()) == 1 and "Dạo này" in loi()[0] and "Ngơ" not in loi()[0], (ra, loi())
-        assert (noi / "du_an.txt").read_text(encoding="utf-8") == du_an and len(motion_store.load_project(du_an)["segments"]) == 3
+        assert (noi / "du_an.txt").read_text(encoding="utf-8") == du_an, "chạy lại vẫn đúng dự án cũ"
+        ma, ra = _chay(noi, _tap(), goc, 1000, True)
+        assert ma == 0 and "không mua gì" in ra and len(google.calls) == 1, "viết lại lời cũ thì dùng lại giọng cũ"
 
         google.calls.clear()
         try:
