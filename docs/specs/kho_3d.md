@@ -8,23 +8,29 @@ Kế hoạch làm: [../plans/2026-12-26-feat-kho-3d.md](../plans/2026-12-26-feat
 4. **Mỗi món là một đoạn lệnh dựng ra nó**, file mô hình chỉ là bản sinh ra. Mất file thì chạy lại lệnh là có.
 5. **Bộ ba tự làm hoàn toàn.** Đồ phụ được lấy gói miễn phí cho dùng kiếm tiền (CC0), đổi về bảng màu của kênh. Mỗi gói ghi tên, link, giấy phép, ngày tải vào `nguon.csv`. Món không rõ giấy phép thì không dùng.
 
-## Tầng 1: làm sẵn trước phim đầu (tập nào cũng dùng)
+## Tầng 1: thứ tập nào cũng dùng
+Cột «Phim đầu» làm cùng «Tin nhắn»; còn lại chờ phim đầu đăng.
 | Nhóm | Số | Món |
 |---|---|---|
-| Bộ ba | 3 | Ngơ (chỏm tóc cong, sơ mi vàng cài lệch nút) · Cục Lo (cuộn len rối, xù to dần theo mức lo) · Tỉnh (ly trà đá) |
-| Người phụ | 1 người gốc | đổi 4 kiểu tóc, 3 màu da, 3 dáng người, 6 màu áo; đủ làm chú rể, chủ quán, sếp, khách. Hình đơn giản hơn bộ ba để không lấn vai |
+| Phim đầu | 3 | Ngơ (chỏm tóc cong, sơ mi vàng cài lệch nút) · Cục Lo (cuộn len rối) · **đứa bạn, chính là chú rể**: làm kỹ ngang bộ ba, có 1 dấu riêng nhận ra được ở quán phở, phòng riêng, đám cưới |
+| Sau | 1 | Tỉnh (ly trà đá): lời «Tin nhắn» không có câu nào của Tỉnh |
+| Cục Lo diễn | 4 + 3 | yên, giật mình, la, xẹp · sợi len: lỏng, quấn chặt, tuột |
+| Người phụ | 1 người gốc | đổi 4 kiểu tóc, 3 màu da, 3 dáng người, 6 màu áo; đủ làm khách cưới, chủ quán, sếp. Hình đơn giản hơn bộ ba để không lấn vai |
 | Áo của Ngơ | 3 | sơ mi vàng · đồ ngủ · đồ đi tiệc; màu vàng luôn còn ở một chỗ để nhận ra |
-| Nét mặt | 8 | bình thường · cười trừ · cười thật · ngại · hoảng · buồn · đơ · rưng rưng |
-| Động tác | 10 | đứng thở · đi · ngồi xuống · nhìn quanh · gãi đầu · cầm và bấm điện thoại · úp điện thoại · trùm mền · ăn · vẫy tay |
+| Nét mặt | 8 | bình thường · cười trừ · cười thật · ngại · hoảng · buồn · đơ · rưng rưng. Ghép từ mày, mí, miệng rời để mùa sau thêm đắc ý, uể oải, xót của |
+| Hướng nhìn | mọi vai | liếc trộm, nhìn đồ vật, nhìn máy |
+| Động tác, phim đầu | 9 | đứng thở · ngồi · gãi đầu · bấm điện thoại · úp điện thoại · trùm mền · ăn · cười sặc · **cầm, ôm, đưa, cất một món bất kỳ** (thiệp, ví, micro) |
+| Động tác, sau | 3 | đi · nhìn quanh · vẫy tay |
+| Tiếng | 5 + 1 | điện thoại rung · quán đông · tiệc cưới · sột soạt mền · tiếng riêng của Cục Lo · 1 đoạn nhạc ngắn làm dấu của kênh (ghi nguồn; nhạc AI phải khai báo) |
 | Ánh sáng | 3 | sáng · chiều · đêm |
-| Máy quay | 4 | toàn cảnh · nửa người · cận mặt · lùi ra; bản đầu khung dọc, khung ngang thêm khi làm phim dài |
+| Máy quay | 6 | toàn cảnh · nửa người · cận mặt · lùi ra · cận đồ vật, màn hình · sau lưng (giấu mặt); bản đầu khung dọc, khung ngang thêm khi làm phim dài |
 
 ## Tầng 2: mảnh lắp phòng
 **12 mảnh:** tường, sàn, trần, cửa đi, cửa sổ, rèm, giường, bàn, ghế, tủ kệ, đèn, bảng hiệu. Đổi màu và cách xếp ra phòng khác.
 | Nơi | Khi nào làm | Tập «Tin nhắn» dùng |
 |---|---|---|
-| Phòng ngủ Ngơ | làm sẵn | có; đổi màu, đổi đồ thành phòng bên kia |
-| Quán ăn vỉa hè | làm sẵn | có, thành quán phở |
+| Phòng ngủ Ngơ | phim đầu | có; đổi màu, đổi đồ thành phòng bên kia |
+| Quán ăn vỉa hè | phim đầu | có, thành quán phở |
 | Hội trường tiệc cưới | khi lời «Tin nhắn» được khóa | có |
 | Đường phố · văn phòng hoặc lớp học | khi có tập cần | không |
 
@@ -37,7 +43,7 @@ Kế hoạch làm: [../plans/2026-12-26-feat-kho-3d.md](../plans/2026-12-26-feat
 - Có ảnh nhỏ trong tờ ảnh kho, tên tiếng Việt, dòng nguồn; đổi màu không phải sửa hình.
 
 ## Mỗi tập phải có cái riêng
-≥ 1 nơi hoặc 1 món đáng nhớ chưa từng dùng · góc máy và diễn xuất viết riêng theo lời · kết khác tập trước. Phiếu tập ghi: món dùng lại, món mới.
+≥ 1 nơi hoặc 1 món đáng nhớ chưa từng dùng · góc máy và diễn xuất viết riêng theo lời . Phiếu tập ghi món dùng lại, món mới và 4 dòng: tình huống · kiểu lật · ai thay đổi · kết. So với 5 tập gần nhất, trùng từ 2 dòng thì đổi chuyện: YouTube xét chuyện lặp, thêm một món đồ không cứu được.
 
 ## Đo kho có ích không (xem lại sau tập 3 và tập 5)
 | Dấu hiệu | Có ích | Phí công thì làm gì |
