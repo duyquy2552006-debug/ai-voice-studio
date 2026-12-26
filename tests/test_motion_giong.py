@@ -64,8 +64,8 @@ async function fetchFake(url, o) {
   }
   const id = url.split("?")[0].split("/projects")[1].split("/")[1];
   if (url.endsWith("/read")) {
-    const { scenes } = JSON.parse(o.body), n = goi.filter((g) => g[1] === "read").length + 1;
-    goi.push(["POST", "read", scenes]);
+    const { scenes, ...them } = JSON.parse(o.body), n = goi.filter((g) => g[1] === "read").length + 1;
+    goi.push(["POST", "read", scenes, them]);
     if (giu) await giu;
     if (hong.dai && scenes.length > hong.dai) return res(413, { detail: "Lời quá dài cho 1 lượt đọc." });
     if (hong.read === n) return res(502, { detail: "Google đang bận, thử lại sau." });
@@ -99,6 +99,7 @@ const go = async (text) => { $("moScript").value = text; $("moScript").fire("inp
 const bam = async (id) => { await $(id).fire("click"); await wait(); };
 const nut = (i, cls) => $("moScenes").kids[i].kids.slice(-1)[0].kids.find((k) => (k.className || "").includes(cls));
 const doc = () => goi.filter((g) => g[1] === "read").map((g) => g[2]);
+const kem = () => goi.filter((g) => g[1] === "read").map((g) => g[3]);   // phần gửi thêm ngoài lời
 const xoa = () => { goi.length = 0; for (const k in hong) delete hong[k]; };
 const duAnMoi = async () => { answer = true; await bam("moNew"); xoa(); soTieng = 0; };
 const hienTai = () => db[$("moProject").value];
@@ -181,9 +182,9 @@ const moiChu = () => Object.values(els).flatMap(function all(e) { return [e.valu
   await go("Một ngắn.\n**hai**\n**" + "ba ".repeat(260).trim() + "**"); xoa(); await bam("moDocHet");
   r.canh_sau_qua_dai = [doc().length, status().includes("cảnh 3 dài quá")];
 
-  // Chia lô: cảnh liền nhau gộp tới 320 ký tự; cảnh dài hơn đứng riêng.
+  // Chia lô: cảnh liền nhau gộp tới 200 ký tự và 3 cảnh; cảnh dài hơn đứng riêng.
   const chu = (n, c) => "**" + (c + " ").repeat(n).trim() + "**";   // cảnh dài n*(len+1)-1 ký tự
-  const bai = [chu(40, "mèo"), chu(40, "chó"), chu(40, "gà"), chu(100, "cá"), chu(5, "bò")].join("\n");
+  const bai = [chu(25, "mèo"), chu(25, "chó"), chu(100, "cá"), chu(40, "gà"), chu(5, "bò")].join("\n");
   await duAnMoi(); await go(bai);
   const giaTruoc = nhan();
   await bam("moDocHet");
@@ -235,12 +236,37 @@ const moiChu = () => Object.values(els).flatMap(function all(e) { return [e.valu
   r.the_ngoac = ["<Tiếng Việt>", "<laugh>", "<short pause>", "a < b", "</b>", "<3", "< laugh >", "<short  pause >", "< Việt >"].map(speaks);
   r.the_gemini = ctx.window.MotionAlign.VOCAL;
   // Nhiều nhịp ngắn: thẻ nghỉ cũng tính vào độ dài. Máy chủ vẫn báo quá dài thì chẻ đôi, không dừng.
-  await duAnMoi(); await go(Array(9).fill(0).map((_, i) => "[sơ đồ] Học" + i + " -> Ôn -> Thi -> Nghỉ -> Chơi").join("\n")); await bam("moDocHet");
-  r.nhieu_nhip = [doc().length > 1, doc().every((l) => l.flat().reduce((n, t) => n + t.length + 15, 0) <= 600), doc().flat().length, $("moDocHet").disabled];
+  await duAnMoi(); await go(Array(9).fill(0).map((_, i) => "[sơ đồ] Học" + i + " -> Ôn -> Thi -> Nghỉ -> Chơi -> Ăn -> Ngủ -> Đi -> Về -> Xem -> Nghe -> Viết -> Vẽ -> Hát").join("\n")); await bam("moDocHet");
+  r.nhieu_nhip = [Math.max(...doc().map((l) => l.length)), doc().every((l) => l.flat().reduce((n, t) => n + t.length + 15, 0) <= 600), doc().flat().length, $("moDocHet").disabled];
   await duAnMoi(); await go("- " + Array(60).fill("a").join("\n- ")); await bam("moDocHet");
   r.canh_nhieu_nhip = [doc().length, status().includes("cảnh 1 dài quá")];
   await duAnMoi(); await go("**một con mèo**\n**hai con chó**\n**ba con gà**"); hong.dai = 1; await bam("moDocHet");
   r.che_doi = [doc().map((l) => l.length), taiLen().length, status(), $("moScript").readOnly];
+
+  // Lô ngắn mấy cũng tối đa 3 cảnh; 200 ký tự vừa đủ thì gộp, 201 thì tách.
+  await duAnMoi(); await go(Array(7).fill(0).map((_, i) => "**con số " + i + "**").join("\n")); await bam("moDocHet");
+  r.toi_da_3_canh = [doc().map((l) => l.length), kem()];
+  const canh = (...n) => M.parseScript(n.map((x) => "**" + "a".repeat(x) + "**").join("\n")).scenes;
+  r.tran_200 = [G.batches(canh(100, 100), [0, 1]).length, G.batches(canh(100, 101), [0, 1]).length];
+
+  // Bảng lượt của lệnh làm tập: gộp theo số lượt (bỏ trần 200 ký tự và 3 cảnh), gửi đúng kiểu.
+  const bang = (kieu, ...lo) => lo.map((l, i) => ({ lo: l, kieu: kieu[i] }));
+  const nam = [chu(25, "mèo"), chu(25, "chó"), chu(25, "bê"), chu(5, "bò"), chu(5, "dê")].join("\n");
+  r.lo_mac_dinh = G.lo;
+  await duAnMoi(); await go(nam); G.lo = bang(["hai", "hai", "hai", "hai", "nen"], 1, 1, 1, 1, 2); await bam("moDocHet");
+  r.lo_theo_bang = [doc().map((l) => l.length), kem(), doc()[0].flat().join("").length > 200, taiLen().length];
+  // 1 cảnh đã có tiếng → chạy lại chỉ mua phần thiếu, vẫn đúng lượt.
+  await duAnMoi(); await go(nam); G.lo = null; await nut(1, "mo-doc").fire("click"); await wait();
+  xoa(); G.lo = bang(["hai", "hai", "hai", "hai", "nen"], 1, 1, 1, 1, 2); await bam("moDocHet");
+  r.lo_chi_phan_thieu = [doc().map((l) => l.length), kem(), $("moDocHet").disabled];
+  // Bảng lệch số cảnh → báo lỗi, không mua gì, không lưu.
+  await duAnMoi(); await go(nam); G.lo = bang(["nen"], 1); await bam("moDocHet");
+  r.lo_sai_do_dai = [goi.filter((g) => g[0] === "POST" || g[0] === "PUT").length, status(), $("moScript").readOnly];
+  // Lượt quá SAFE vẫn tách; máy chủ báo quá dài thì chẻ đôi, 2 nửa giữ kiểu.
+  r.lo_giu_safe = G.batches(M.parseScript([chu(100, "cá"), chu(100, "bê")].join("\n")).scenes, [0, 1], bang(["nen", "nen"], 1, 1)).length;
+  await duAnMoi(); await go("**một con mèo**\n**hai con chó**\n**ba con gà**"); G.lo = bang(["hai", "hai", "hai"], 1, 1, 1); hong.dai = 1; await bam("moDocHet");
+  r.lo_che_doi = [doc().map((l) => l.length), kem().every((t) => t.kieu === "hai"), taiLen().length];
+  G.lo = null;
 
   // Đang đọc: khóa nút, ô kịch bản, đóng trang thì hỏi; bấm đúp chỉ 1 lần gọi.
   await duAnMoi(); await go("- mèo con ngủ trưa\n**chó con chạy**");
@@ -307,9 +333,17 @@ MONG_DOI = {
     "nhip_cuoi_video": [True, True, True],
     "the_ngoac": [True, False, False, True, False, True, False, False, True],
     "the_gemini": ", ".join(vi_text.GEMINI_VOCAL_TAGS),
-    "nhieu_nhip": [True, True, 9, True],
+    "nhieu_nhip": [2, True, 9, True],
     "canh_nhieu_nhip": [0, True],
     "che_doi": [[3, 2, 1, 1, 1], 3, "Đã đọc 3 cảnh. Bấm Phát để nghe.", False],
+    "toi_da_3_canh": [[3, 3, 1], [{}, {}, {}]],
+    "tran_200": [1, 2],
+    "lo_mac_dinh": None,
+    "lo_theo_bang": [[4, 1], [{"kieu": "hai"}, {}], True, 5],
+    "lo_chi_phan_thieu": [[1, 2, 1], [{"kieu": "hai"}, {"kieu": "hai"}, {}], True],
+    "lo_sai_do_dai": [0, "Lỗi: bảng lượt đọc có 1 dòng, kịch bản có 5 cảnh.", False],
+    "lo_giu_safe": 2,
+    "lo_che_doi": [[3, 2, 1, 1, 1], True, 3],
     "dang_doc": [1, [True] * 9, [True, True], True, 1, "Đang đọc lô 1/1…"],
     "ve_lai_van_khoa": [True, True],
     "doc_xong_mo_khoa": [False, False, False, False, 1],
