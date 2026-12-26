@@ -128,6 +128,26 @@ def test_bo_cum_va_chinh_to() -> None:
     assert max(map(abs, tieng.chinh_to(clip, 1e9)["K1"][0])) <= 32000, "không được vỡ tiếng"
 
 
+def test_doi_vai() -> None:
+    x = _clip()
+    clip = tieng.cat_cau(x["pcm"], x["nhip"], ["K1", "K2"])
+    assert tieng.doi_vai(clip["K1"]) is clip["K1"], "không khai vai thì giữ nguyên từng mẫu"
+    pcm, chu = tieng.doi_vai(clip["K2"], cao=5, nhanh=1.25)
+    assert abs(len(pcm) * 1.25 - len(clip["K2"][0])) < 3 and [c for c, _ in chu] == [c for c, _ in clip["K2"][1]]
+    for (c, t), sau in zip(chu, [*(t for _, t in chu[1:]), None]):  # tiếng .16 giây rồi lặng .08 giây, đúng theo giờ mới
+        giua, lang = int((t + .08) * HZ), int((t + .20) * HZ)
+        assert max(map(abs, pcm[giua:giua + 400])) > 3000, f"«{c}» phải có tiếng ở giờ mới"
+        assert sau is None or max(map(abs, pcm[lang - 100:lang + 100])) < 2500, f"sau «{c}» phải lặng"
+    qua = lambda p, a: sum((p[i] < 0) != (p[i + 1] < 0) for i in range(a, a + int(.1 * HZ)))  # noqa: E731
+    tang = qua(pcm, int((chu[1][1] + .03) * HZ)) / qua(clip["K2"][0], int((clip["K2"][1][1][1] + .05) * HZ))
+    assert abs(tang - 2 ** (5 / 12)) < .12, f"cao thêm 5 nửa cung phải là 1,33 lần, đo {tang:.2f}"
+    d = {"ten": "a", "loi": LOI, "vai": {"cuc-lo": {"cau": ["K2"], "cao": 5, "nhanh": 1.25}}}
+    a, b = tieng.ghep(clip, chung.kiem_tap(d))[1]["cau"]
+    assert "vai" not in a and b["vai"] == "cuc-lo"
+    for vai in ([], {"x": {}}, {"x": {"cau": ["K9"]}}, {"x": {"cau": ["K1"], "cao": 20}}, {"x": {"cau": ["K1"], "nhanh": 0}}, {"x": {"cau": ["K1"], "la": 1}}, {"x": {"cau": ["K1"]}, "y": {"cau": ["K1"]}}):
+        assert "vai" in _loi(chung.kiem_tap, {**d, "vai": vai}), vai
+
+
 def test_tieng_dong() -> None:
     x = _clip()
     giong, du = tieng.ghep(tieng.cat_cau(x["pcm"], x["nhip"], ["K1", "K2"]), chung.kiem_tap({"ten": "a", "loi": LOI}))

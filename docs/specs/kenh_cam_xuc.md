@@ -83,7 +83,7 @@ Lưu ý: bài và câu lệnh chấm đều do Claude viết nên điểm này c
 | Chữ đè nhau, đè phụ đề, ra ngoài khung | ảnh nhỏ tua lại đè phụ đề (bản vẫy nhầm mới) | `de`, `ngoai` |
 | Chữ chìm vào nền | dòng nguồn trên nền tối (bản vẫy nhầm mới) | `chim` (tương phản < 2) |
 | Giọng đọc sai chữ, tiếng động át chữ | câu con vịt của bản cú té phải đọc lại | `nghe` (2 lượt), `dong` |
-| Video dưới 1 phút | TikTok không trả tiền | `dai` (61–80 giây) |
+| Video dưới 1 phút | TikTok không trả tiền | `dai` (61–180 giây) |
 | **Máy không bắt được** | bàn tay chỉ lên dễ hiểu nhầm là cử chỉ tục; nhân vật đổi màu áo; nhạt, không buồn cười | xem tờ ảnh `soi.py` + người dùng xem |
 
 ## 5. AI không phải người quyết định cuối

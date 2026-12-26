@@ -33,7 +33,7 @@ RONG, CAO, BUOC = 1080, 1920, .1
 CO_CHU = 44  # px nhỏ nhất đọc được trên điện thoại
 NOI = 2.0  # độ tương phản chữ / nền tối thiểu (1 = chìm hẳn, 21 = đen trên trắng)
 DOI_HINH, HINH_DUNG = .25, 5.0  # hình «đã khác» khi > 25% số điểm đổi; không được đứng lâu hơn 5 giây
-DAI = (61, 80)  # giây; TikTok chỉ trả tiền cho video trên 1 phút
+DAI = (61, 180)  # giây; TikTok chỉ trả tiền cho video trên 1 phút, Shorts tối đa 3 phút
 LAN_NGHE = 2  # chỉ báo lỗi đọc có ở cả 2 lượt: 1 lượt hay báo nhầm
 
 LoiSoat = dict[str, Any]  # {"ma": mã để ghi bo_qua.json, "giay": lúc nào, "gi": lỗi gì}

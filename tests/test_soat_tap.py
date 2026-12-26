@@ -111,7 +111,8 @@ def test_luat_dung_hinh_va_do_dai() -> None:
     assert _ma(soat.luat_dung_hinh([0, 6.5, *deu[3:]], DU)) == ["dung:K1", "dung:K2"], "6,5 giây ở K1 và 5,5 giây ở K2"
     assert soat.luat_dung_hinh([0, 3.3, 8.3, *[8.3 + i * 4 for i in range(1, 14)]], DU) == [], "đúng 5 giây (8.3 - 3.3 > 5 vì số lẻ) thì không phải lỗi"
     assert _ma(soat.luat_dung_hinh(deu[:-2], DU)) == ["dung:K2"], "đứng hình ở cuối bài cũng phải bắt"
-    assert soat.luat_do_dai(DU) == [] and _ma(soat.luat_do_dai({"dai": 60.4})) == ["dai"] and _ma(soat.luat_do_dai({"dai": 90})) == ["dai"]
+    assert soat.luat_do_dai(DU) == [] and _ma(soat.luat_do_dai({"dai": 60.4})) == ["dai"] and _ma(soat.luat_do_dai({"dai": 181})) == ["dai"]
+    assert not any(soat.luat_do_dai({"dai": x}) for x in (61, 90, 180))
 
 
 def _pcm(to: int, giay: float = 9.5) -> array[int]:
