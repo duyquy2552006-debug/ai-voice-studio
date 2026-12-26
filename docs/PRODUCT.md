@@ -8,6 +8,7 @@ Mọi ý tưởng và kế hoạch phải qua 5 câu hỏi ở [KIEM_TIEN.md](KI
 ## Hướng đang theo (đọc trước mọi kế hoạch, không hỏi lại; người dùng đổi ý thì sửa ngay ở đây)
 **Câu hướng kênh (26/12/2026, Claude chốt theo yêu cầu người dùng, đổi được):** loạt phim hoạt hình hài kể cuộc sống của **Ngơ**, nhìn từ cái đầu hay lo của nó. Xem xong bật cười vì thấy chính mình, rồi nhẹ lòng.
 - **Bộ ba** (tên tạm, chưa tra trùng): Ngơ (áo vàng, tốt bụng, hay ngại) · Cục Lo (cục tròn nhỏ ngồi trên vai, chuyện nhỏ cũng la như tận thế) · Tỉnh (bạn thân, tỉnh bơ, nói một câu là xong). Cục Lo không ở trong đầu, chỉ có một con, để khác phim Inside Out.
+- **Hình 3D kiểu đồ chơi** (người dùng chọn 26/12/2026 sau khi xem cùng một cảnh bằng 2D và 3D). Nhân vật phải là của riêng: mỗi đứa có 2–3 dấu riêng, tô đen cả người vẫn nhận ra; người dùng vẽ phác tay trước, Claude dựng theo; giữ hết bản phác, câu lệnh, bản sửa vào thư mục có ngày. Không dùng Cục Lo màu tím mắt to như bản thử (giống nhân vật Fear của phim Inside Out).
 - **Đi theo mùa:** ngượng → lười → tiếc tiền → lo xa → sĩ diện → nhớ, thương. Mùa đầu là ngượng.
 - **Mỗi tập một chuyện và một kiểu kết khác nhau.** YouTube tắt tiền kênh có nhân vật gặp đi gặp lại một tình huống với cùng kết quả (https://support.google.com/youtube/answer/1311392). Cho xem «đầu bên kia» chỉ là một cách lật, không dùng ở mọi tập.
 - **Ý tưởng phải qua 3 câu:** có «đúng là mình» không · có chỗ bật cười không · xem xong có nhẹ hơn không.
