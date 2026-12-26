@@ -153,11 +153,12 @@ def ham_voi(clip: dict[str, Clip], d: dict[str, Any]) -> tuple[dict[str, Clip], 
     if d["toi_da"] is None:
         return ra, ham
     mien = nhan_vat(d["vai"])
+    da_cham = {k: min(1, v.get("nhanh", 1)) for v in d["vai"].values() for k in v["cau"]}  # vai đã chỉnh chậm thì tính gộp vào mức tối đa
     for k, (pcm, chu) in clip.items():
         v = toc_do(" ".join(c for c, _ in chu), len(pcm) / HZ)
-        if k not in mien and v > d["toi_da"]:
-            ham[k] = max(HAM_TOI_DA, d["toi_da"] / v)
-            ra[k] = doi_vai(clip[k], 0, ham[k])
+        x = max(HAM_TOI_DA / da_cham.get(k, 1), d["toi_da"] / v)
+        if k not in mien and x < 1:
+            ham[k], ra[k] = x, doi_vai(clip[k], 0, x)
     return ra, ham
 
 

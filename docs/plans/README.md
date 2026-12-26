@@ -6,9 +6,10 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 ## Đang có
 | Kế hoạch | Người làm | Trạng thái | Nhánh / PR |
 |---|---|---|---|
-| [2026-12-26-feat-kho-3d](2026-12-26-feat-kho-3d.md) | Claude | Đang làm | xong bước 1–4, đã chọn Blender; bước 5 chờ nháp cảm xúc «Tin nhắn» |
+| [2026-12-26-fix-giong-khong-voi](2026-12-26-fix-giong-khong-voi.md) | Claude | Đang làm | đọc lượt ngắn, hãm và soát câu vội |
+| [2026-12-26-feat-kho-3d](2026-12-26-feat-kho-3d.md) | Claude | Đang làm | xong bước 1–4, đã chọn Blender; nháp «Tin nhắn» đã được khen, bước 5 làm được |
 | [2026-12-26-chore-nen-mong-kenh](2026-12-26-chore-nen-mong-kenh.md) | Claude + người dùng | Nháp | làm trước tập «Tin nhắn» |
-| [2026-12-26-chore-tap-tin-nhan](2026-12-26-chore-tap-tin-nhan.md) | Claude | Đang làm | phim 3D đầu tiên; chờ người dùng gật bản lời cuối |
+| [2026-12-26-chore-tap-tin-nhan](2026-12-26-chore-tap-tin-nhan.md) | Claude | Đang làm | phim 3D đầu tiên; giọng và nháp đã được khen, tiếp theo là dựng 3D |
 | [2026-12-26-chore-cham-dang-tin](2026-12-26-chore-cham-dang-tin.md) | Claude | Hoãn | đã gộp vào tập «Tin nhắn», giữ số đo |
 | [2026-12-25-chore-kenh-cam-xuc](2026-12-25-chore-kenh-cam-xuc.md) | Claude | Đang làm | bộ chấm #49, tập đầu đang làm |
 | [2026-11-26-chore-quy-trinh-v2](2026-11-26-chore-quy-trinh-v2.md) | Claude | Xong | PR #1 |

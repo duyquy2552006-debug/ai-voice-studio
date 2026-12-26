@@ -193,6 +193,8 @@ def test_ham_voi() -> None:
     ra, ham = tieng.ham_voi(goc, nv)
     assert "K2" not in ham and ra["K2"] is goc["K2"], "nhân vật không bị hãm"
     assert "K2" in tieng.ham_voi(goc, {**nv, "vai": {"chot": {"cau": ["K2"], "cao": -1.2}}})[1], "vai chỉnh nhẹ vẫn là người kể"
+    cham = lambda nhanh: tieng.ham_voi(goc, {**nv, "vai": {"chot": {"cau": ["K2"], "nhanh": nhanh}}})[1]  # noqa: E731
+    assert "K2" not in cham(.82) and abs(cham(.9)["K2"] * .9 - tieng.HAM_TOI_DA) < 1e-9, "vai đã chỉnh chậm: hai lần hãm cộng lại không quá mức"
 
 
 def test_tieng_dong() -> None:
