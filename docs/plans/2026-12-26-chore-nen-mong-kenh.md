@@ -10,6 +10,7 @@ Nhánh: chore/tap-tin-nhan · PR: — · Tạo: 2026-12-26 · Cập nhật: 2026
 - 2026-12-26: người dùng góp tật thật khi ngại, hay nhất là cười trừ, rồi gãi đầu, bấm điện thoại giả bộ bận → xếp thành 3 nấc ngại của Ngơ; dựng xong bộ ba 3D bản 1 (`bo_ba_3d.js`) · Bước tiếp: người dùng sửa tối đa 2 vòng rồi khóa hình; sau đó sửa lời «Tin nhắn» cho bộ ba.
 - 2026-12-26: người dùng thêm luật kể chuyện «tưởng vậy mà không phải vậy» (docs/PRODUCT.md) · Bước tiếp: viết lại «Tin nhắn» theo luật này, vì lời cũ lộ đầu bên kia ngay câu đầu.
 - 2026-12-26: đo độ dễ đoán (`tin-nhan/doan_ket*.py`): kết cũ của «Tin nhắn» bị đoán 5/5; hướng mới «thiệp cưới» chưa bị đoán lần nào ở phần thiệp (0/5), phần người kể là đứa bạn thì bị đoán 5/5 nhưng đề đã mách trước. Gemini hết hạn mức tới khoảng 30/12 · Bước tiếp: người dùng gật hướng thiệp cưới thì viết lời.
+- 2026-12-26: Gemini có lại hạn mức; viết `tin-nhan/loi_cuoi3.txt` (kết đám cưới). Bản 2 bị đoán: bên kia cũng ngại 5/5, thiệp cưới là ý đoán phụ 3/5, người kể là chú rể 0/5; bản 3 chưa đo lại · Bước tiếp: người dùng đọc và sửa lời, rồi đo lại, khóa lời.
 
 ## Bối cảnh
 Người dùng muốn làm tốt từng thứ dùng chung trước, rồi mới tới kịch bản. Kẹt thật: sổ gu 0 dòng, 0 video đã đăng, «Vẫy nhầm» chưa có sao, hướng kênh chưa chốt câu cuối. Nền móng chỉ biết đúng hay sai khi đem làm một tập thật, nên làm vừa đủ dùng rồi thử ngay bằng «Tin nhắn», không mài mãi.
