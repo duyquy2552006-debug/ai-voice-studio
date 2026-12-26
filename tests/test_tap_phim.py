@@ -65,7 +65,7 @@ for c in viec["canh"]:
         if cfg.get("dung_sau") is not None and tong >= cfg["dung_sau"]:
             luu()
             print("Error: tắt ngang")
-            sys.exit(3)
+            sys.exit(cfg.get("ma", 3))
         bmp(f, 60 if c.get("dung_yen") else j * 3 % 256, c.get("mau", 40), 128)
         ve.append(j)
         tong += 1
@@ -263,12 +263,20 @@ def test_chi_ve_lai_cho_doi() -> None:
 
 def test_tat_giua_chung_va_chon_canh() -> None:
     with _tap() as t:
-        t.cfg(dung_sau=20)
+        t.cfg(dung_sau=0)
+        assert "mã 3" in _loi(blender.lam, ["phim-thu"]) and len(t.goi()) == 1, "sập mà không vẽ được khung nào thì báo, không chạy lại mãi"
+        t.cfg(dung_sau=20, ma=1)
         ra = _loi(blender.lam, ["phim-thu"])
-        assert "mã 3" in ra and "tắt ngang" in ra and not (t.noi / "khung" / "khung.json").exists(), ra
+        assert len(t.goi()) == 2, "lỗi Python trong kho thì không chạy lại"
+        assert "mã 1" in ra and "tắt ngang" in ra and not (t.noi / "khung" / "khung.json").exists(), ra
         t.cfg()
         assert t.vua_ve() == {"go-1": list(range(11, 45)), "tra-loi": list(range(66))}, "chỉ vẽ phần thiếu"
         assert t.bang()["canh"]
+    with _tap() as t:
+        t.cfg(dung_sau=50)
+        assert t.ve().count("tự vẽ tiếp") == 2 and len(t.goi()) == 3, "sập giữa chừng thì tự vẽ tiếp"
+        ve = [(ten, j) for x in t.goi() for ten, ds in x["ve"].items() for j in ds]
+        assert len(ve) == len(set(ve)) == 120 and t.bang()["canh"], "đủ khung, không khung nào vẽ 2 lần"
     with _tap() as t:
         ra = t.ve("--canh", "go-1")
         assert "còn thiếu cảnh: mo-dau, tra-loi" in ra and not (t.noi / "khung" / "khung.json").exists(), ra

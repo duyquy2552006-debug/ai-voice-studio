@@ -238,6 +238,10 @@ def _doc_dong(f: Any, q: queue.Queue[str | None]) -> None:
     q.put(None)
 
 
+class Sap(Loi):
+    """Blender tắt ngang (trình điều khiển đồ họa sập), không phải lỗi của kho hay canh.json."""
+
+
 def goi_blender(lenh: list[str], kho: Path, viec: Path, can: dict[str, tuple[int, int]]) -> None:
     """Chạy quay_phim.py. can = {tên cảnh: (khung đã có, tổng khung)}, để báo tiến độ thưa kèm thời gian còn lại."""
     p = subprocess.Popen([*lenh, "-b", "--factory-startup", "--gpu-backend", "vulkan", "--python-exit-code", "1", "-P", str(kho / "quay_phim.py"), "--", str(viec)],
@@ -280,8 +284,8 @@ def goi_blender(lenh: list[str], kho: Path, viec: Path, can: dict[str, tuple[int
             p.stdout.close()
     if loi:
         raise Loi(loi)
-    if ma:
-        raise Loi(f"Blender thoát với mã {ma}: " + " | ".join(cuoi))
+    if ma:  # mã 1 là lỗi Python trong kho, chạy lại cũng thế
+        raise (Loi if ma == 1 else Sap)(f"Blender thoát với mã {ma}: " + " | ".join(cuoi))
 
 
 def lam(ds: list[str]) -> int:
@@ -339,7 +343,16 @@ def lam(ds: list[str]) -> int:
         kiem_ban(lenh, ban)
         ghi_json(khung / "viec.json", {"rong": co[0], "cao": co[1], "fps": FPS, "canh": ve})
         print(f"Vẽ {sum(n - da for da, n in can.values())} khung của {len(ve)} cảnh ({co[0]}x{co[1]}).", flush=True)
-        goi_blender(lenh, kho, (khung / "viec.json").resolve(), can)
+        while True:
+            try:
+                goi_blender(lenh, kho, (khung / "viec.json").resolve(), can)
+                break
+            except Sap:  # chip Intel hay sập sau vài trăm khung: vẽ thêm được khung nào thì mở lại, vẽ tiếp
+                moi = {c["ten"]: (sum((c["thu"] / f"{j:04}.jpg").is_file() for j in range(0, c["n"], c["buoc"])), can[c["ten"]][1]) for c in canh if c["ten"] in can}
+                if moi == can:
+                    raise
+                can = moi
+                print(f"  Blender tắt ngang, tự vẽ tiếp {sum(n - da for da, n in can.values())} khung.", flush=True)
         if hut := [c["ten"] for c in canh if c["ten"] in can and not du_khung(c["thu"], c["n"], c["buoc"])]:
             raise Loi(f"Blender chạy xong mà cảnh {', '.join(hut)} còn thiếu khung hoặc mat.json")
     if thieu:
