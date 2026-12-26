@@ -18,7 +18,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 import dsp
 import tts_engine
@@ -38,6 +38,11 @@ PAD_HEAD_MS, PAD_TAIL_SEC = 300, 0.5
 # Câu dặn lấy từ app ghép video (chủ dự án nghe mù chọn 17/12). Không dặn vùng miền: đo 14/12 dặn thì kém giống (0,78 so với 0,84).
 STYLE = ("Vietnamese short-video narration, one continuous flowing talk. "
          "Keep the voice clean: no added laughs, chuckles, giggles or breaths.")
+# Lời dặn theo kiểu đoạn. Thêm kiểu mới = thêm 1 dòng ở đây.
+KIEU: dict[str, str] = {
+    "nen": STYLE,
+    "hai": "Direction: Quick comic timing, a tiny pause right before each punchline.\n" + STYLE,
+}
 _BUSY: set[str] = set()  # dự án đang đọc: bấm đúp không trả tiền 2 lần
 
 
@@ -48,6 +53,14 @@ class VoiceConfigRequest(BaseModel):
 
 class ReadRequest(BaseModel):
     scenes: list[list[str]]
+    kieu: str = "nen"
+
+    @field_validator("kieu")
+    @classmethod
+    def _kieu_co_that(cls, value: str) -> str:
+        if value not in KIEU:
+            raise ValueError("kiểu đọc không có")
+        return value
 
 
 @router.get("/api/motion/voice-config")
@@ -145,14 +158,14 @@ def _keep(src: Path, raw: Path) -> None:
         raise
 
 
-async def _buy(text: str, api_key: str, voice_id: str, raw: Path) -> None:
+async def _buy(text: str, api_key: str, voice_id: str, raw: Path, style: str) -> None:
     """Đúng 1 lượt gọi Google. Gọi thẳng hàm của lõi vì synthesize_with_dsp luôn tự gọi lại 3 lần (có thể trả tiền 4 lần)."""
     tmp_dir = Path(tempfile.mkdtemp(prefix="avs_doc_"))
     try:
         try:
             paths = await tts_engine._synthesize_gemini_chunks(
                 chunks=[text], chosen_voice=voice_id, api_key=api_key, tts_model="lite",
-                effective_style=STYLE, tmp_dir=tmp_dir, max_retries=0,
+                effective_style=style, tmp_dir=tmp_dir, max_retries=0,
             )
         except Exception as exc:
             raise _upstream_error(exc) from None
@@ -165,15 +178,18 @@ async def _buy(text: str, api_key: str, voice_id: str, raw: Path) -> None:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
-async def _speak(project_id: str, text: str, api_key: str, voice_id: str) -> dict[str, Any]:
+async def _speak(project_id: str, text: str, api_key: str, voice_id: str, kieu: str) -> dict[str, Any]:
     folder = _takes_dir(project_id)
     folder.mkdir(parents=True, exist_ok=True)
     dest = folder / f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}.wav"
     # Tiếng thô vừa mua đặt tên theo lời + giọng: bước sau hỏng thì lần bấm lại dùng luôn, không mua nữa.
-    raw = folder / f"mua-{hashlib.sha256(f'{voice_id}|{text}'.encode()).hexdigest()[:24]}.wav"
+    # Kiểu khác "nen" tính thêm tên kiểu + câu dặn; "nen" giữ công thức cũ để tiếng mua dở bản trước còn dùng được.
+    style = KIEU[kieu]
+    seed = f"{voice_id}|{text}" + ("" if kieu == "nen" else f"|{kieu}|{style}")
+    raw = folder / f"mua-{hashlib.sha256(seed.encode()).hexdigest()[:24]}.wav"
     reused = raw.is_file()
     if not reused:
-        await _buy(text, api_key, voice_id, raw)
+        await _buy(text, api_key, voice_id, raw, style)
     try:
         duration = await run_in_threadpool(_pad, raw, dest)
     except BaseException as exc:  # cả khi bị hủy giữa chừng
@@ -222,7 +238,7 @@ async def read_scenes(project_id: str, req: ReadRequest) -> dict[str, Any]:
         raise HTTPException(status_code=409, detail="Dự án này đang được đọc. Đợi lượt trước xong.")
     _BUSY.add(project_id)  # không có await giữa kiểm và thêm
     try:
-        result = await _speak(project_id, chunks[0], api_key, voice_id)
+        result = await _speak(project_id, chunks[0], api_key, voice_id, req.kieu)
         try:
             await run_in_threadpool(_prune, project_id, True)
         except Exception:
