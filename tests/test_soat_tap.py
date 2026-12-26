@@ -113,6 +113,8 @@ def test_luat_dung_hinh_va_do_dai() -> None:
     assert _ma(soat.luat_dung_hinh(deu[:-2], DU)) == ["dung:K2"], "đứng hình ở cuối bài cũng phải bắt"
     assert soat.luat_do_dai(DU) == [] and _ma(soat.luat_do_dai({"dai": 60.4})) == ["dai"] and _ma(soat.luat_do_dai({"dai": 181})) == ["dai"]
     assert not any(soat.luat_do_dai({"dai": x}) for x in (61, 90, 180))
+    assert "video_dai" in soat.luat_do_dai({"dai": 600})[0]["gi"]
+    assert not any(soat.luat_do_dai({"dai": x}, True) for x in (61, 600, 3600)) and _ma(soat.luat_do_dai({"dai": 3601}, True)) == ["dai"]
 
 
 def test_luat_voi() -> None:
@@ -256,6 +258,8 @@ def test_do_hinh_that() -> None:
     with _tap() as noi:
         (noi / "canh.js").write_text(canh, encoding="utf-8")
         h = soat.do_hinh(noi, {**DU, "dai": 13.0})
+        with patch.object(soat, "KHUC", 7):
+            assert soat.do_hinh(noi, {**DU, "dai": 13.0}) == h, "chia khúc không được đổi kết quả"
     assert sorted(_ma(soat.luat_chu(h["khung"]))) == ["ngan:chữ dài mà lướt nhanh quá", "ngoai:LÒI RA NGOÀI", "nho:chữ bé tí"], soat.luat_chu(h["khung"])
     assert sorted(_ma(soat.luat_chim(h["khung"]))) == ["chim:chìm nghỉm", "chim:mờ như sương"], soat.luat_chim(h["khung"])
     assert {x.split("|")[1] for x in _ma(soat.luat_de(h["khung"]))} == {"phụ đề"}, soat.luat_de(h["khung"])

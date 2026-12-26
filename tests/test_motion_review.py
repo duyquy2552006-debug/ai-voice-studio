@@ -61,6 +61,9 @@ def test_so_loi() -> None:
     assert "sở thích" in sai[0]["want"] and "thiết yếu" in sai[0]["got"] and 6.8 <= sai[0]["sec"] <= 7.2, sai[0]
     assert "phẩy tám" in sai[1]["want"] and "vịu" in sai[1]["got"] and 29 <= sai[1]["sec"] <= 32 and "hai mươi tám" in sai[1]["before"], sai[1]
     assert sai[2]["want"] == "tiêu trước để dành sau" and sai[2]["got"] == "" and 33 < sai[2]["sec"] < 35, sai[2]
+    tu = [c + v for c in "bdlmnrsv" for v in ("anh", "inh", "ong", "ung", "ênh")]  # 40 câu, mỗi câu sai tiếng cuối, cách nhau 2 tiếng nên không bị gộp
+    dai, nghe_sai = [(i, i + 1, f"{x} {x}h mèo.") for i, x in enumerate(tu)], " ".join(f"{x} {x}h gấu" for x in tu)
+    assert [len(review_text.compare(dai, nghe_sai, None, *them)) for them in ((), (None,))] == [review_text.MAX_DIFFS, 40]
     thua = review_text.compare(cues, "\n".join(DUNG) + " Cảm ơn nhé")
     assert [d["want"] for d in thua] == [""] and thua[0]["got"] == "cảm ơn nhé", thua
     # Sai số thật thì không được gộp mất: 20 khác 2, 12 khác 20.

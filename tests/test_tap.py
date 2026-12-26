@@ -67,6 +67,7 @@ def test_kiem_tap() -> None:
     assert "K9" in _loi(chung.kiem_tap, {"ten": "a", "loi": LOI, "nghi": {"K9": 1}})
     for loi in (None, [], [["K1"]], [["K1", " "]], "x"):
         assert "loi" in _loi(chung.kiem_tap, {"ten": "a", "loi": loi})
+    assert d["video_dai"] is False and "video_dai" in _loi(chung.kiem_tap, {"ten": "a", "loi": LOI, "video_dai": "co"})
     for ten in ("../motion", "khong-co", "", "A b"):
         assert "không thấy tập" in _loi(chung.thu_muc, ten)
 

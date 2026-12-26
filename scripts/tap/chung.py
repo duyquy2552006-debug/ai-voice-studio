@@ -9,6 +9,7 @@ tap.json: {"ten": "ten-file", "loi": [["K1", "lời câu 1"], …], "giong": [{"
   "vai": {"cuc-lo": {"cau": ["K2"], "cao": nửa cung cao thêm (-12–12), "nhanh": 1.1}}, vai nào không khai thì đọc bằng giọng gốc,
   "bo_cum": {"K2": "cụm chữ cắt khỏi giọng đã đọc"}, "nghi": {"K1": giây nghỉ sau câu}, "nghi_thuong": .28, "dau": .25, "cuoi": 2,
   "toi_da": 3.6 (tiếng/giây, 2–6; câu người kể nhanh hơn thì tieng.py tự hãm; không ghi = giữ nguyên),
+  "video_dai": true (bản dài: soat.py cho tới 1 giờ thay vì 3 phút),
   "luot": [{"cau": ["K1", "K2"], "kieu": "hai"}] (câu nào chung 1 lượt đọc; kieu không ghi = "nen"; khai thì phải đủ mọi câu, đúng thứ tự),
   "tieng_dong": [{"cau": "K1", "tai": "cụm từ | để trống = đầu câu | $ = cuối câu", "them": -.1, "am": "vut", "to": .3, "lap": 3, "cach": .4}]}
 «cau» của giọng xếp đúng thứ tự nhịp trong dự án, null = bỏ nhịp đó; câu có ở 2 dự án thì lấy dự án sau.
@@ -33,7 +34,7 @@ import vi_text  # noqa: E402
 from edge_cdp import Edge  # noqa: E402
 
 TAP = ROOT / "workspace_data" / "tap"
-CO = {"ten", "loi", "giong", "bo_cum", "vai", "nghi", "nghi_thuong", "dau", "cuoi", "tieng_dong", "toi_da", "luot"}
+CO = {"ten", "loi", "giong", "bo_cum", "vai", "nghi", "nghi_thuong", "dau", "cuoi", "tieng_dong", "toi_da", "luot", "video_dai"}
 TOI_DA = (2, 6)  # khoảng hợp lệ của «toi_da»: ngoài khoảng này tiếng Việt nghe lê thê hoặc hãm không còn tác dụng
 NHAN_VAT_CAO = 2  # nửa cung: đổi giọng từ mức này là nhân vật (đọc nhanh tùy ý); thấp hơn vẫn là người kể
 
@@ -63,7 +64,7 @@ def kiem_tap(d: Any) -> dict[str, Any]:
     """tap.json đúng mẫu → trả lại kèm giá trị mặc định. Sai thì nói rõ sai chỗ nào."""
     if not isinstance(d, dict) or not set(d) <= CO:
         raise Loi(f"tap.json có mục lạ: {sorted(set(d) - CO) if isinstance(d, dict) else d}")
-    d = {"giong": [], "bo_cum": {}, "vai": {}, "nghi": {}, "nghi_thuong": .28, "dau": .25, "cuoi": 2.0, "tieng_dong": [], "toi_da": None, "luot": [], **d}
+    d = {"giong": [], "bo_cum": {}, "vai": {}, "nghi": {}, "nghi_thuong": .28, "dau": .25, "cuoi": 2.0, "tieng_dong": [], "toi_da": None, "luot": [], "video_dai": False, **d}
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", str(d.get("ten") or "")):
         raise Loi("tap.json: «ten» chỉ gồm chữ không dấu, số, gạch ngang (thành tên file video)")
     loi = d.get("loi")
@@ -78,6 +79,8 @@ def kiem_tap(d: Any) -> dict[str, Any]:
     kiem_vai(d["vai"], khoa)
     if d["toi_da"] is not None and not _so(d["toi_da"], *TOI_DA):
         raise Loi(f"tap.json: «toi_da» là số tiếng/giây từ {TOI_DA[0]} đến {TOI_DA[1]}")
+    if not isinstance(d["video_dai"], bool):
+        raise Loi("tap.json: «video_dai» chỉ nhận true hoặc false")
     d["luot"] = kiem_luot(d["luot"], khoa)
     return d
 
