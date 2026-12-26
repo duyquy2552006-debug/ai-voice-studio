@@ -121,6 +121,19 @@ def test_doc_that_voi_google_gia() -> None:
             nhip = tieng.doc_du_an(du_an, Path(tam))[1]
         assert ma == 0 and "không mua gì" in ra and [n["chu"][0][0] for n in nhip] == ["Hết", "Nó"] and all(n["co"] and not n["cu"] for n in nhip), (ra, nhip)
 
+        # Trang còn đang lưu (nút bị khóa) thì chờ mở khóa mới bấm, không bấm hụt rồi báo «còn thiếu».
+        google.calls.clear()
+        that_mo = doc._mo_du_an
+
+        def mo_ma_con_ban(e: Any, *a: Any) -> str:
+            ma_ = that_mo(e, *a)
+            e.js("""(() => { const n = document.getElementById("moDocHet"); n.disabled = true; setTimeout(() => { n.disabled = false; }, 2500); })(); 0""")
+            return ma_
+
+        with patch.object(doc, "_mo_du_an", mo_ma_con_ban):
+            ma, ra = _chay(noi, _tap(loi=[["K1", "Câu này mua lúc trang còn bận."]], luot=[]), goc, 1000, True)
+        assert ma == 0 and "ĐỦ GIỌNG" in ra and len(google.calls) == 1, (ra, loi())
+
         # Mua xong mà lưu hỏng 1 lần: bấm thử lại, không mua lượt đó lần nữa.
         google.calls.clear()
         that, hong = motion_store.save_project, []
