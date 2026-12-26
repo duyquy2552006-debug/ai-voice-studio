@@ -187,6 +187,10 @@ def dau_phim(noi: Path) -> str:
     return h.hexdigest()[:16]
 
 
+def dau_file(x: bytes) -> str:
+    return hashlib.sha256(x).hexdigest()[:16]
+
+
 def doc_mat(thu: Path) -> list[Any]:
     """mat.json của 1 cảnh: ô mặt từng khung. Chưa có hoặc ghi dở thì coi như rỗng."""
     try:
@@ -206,6 +210,8 @@ def doc_phim(noi: Path) -> dict[str, Any] | None:
     p = _doc_json(noi / "khung" / "khung.json")
     if p.get("goc") != dau_phim(noi):
         raise Loi(f"lời, giọng hoặc canh.json đã đổi sau lần vẽ khung cuối, {lai}")
+    if lech := [f for f, dau in p.get("kho", {"(bảng khung bản cũ)": ""}).items() if not (TAP / f).is_file() or dau_file((TAP / f).read_bytes()) != dau]:
+        raise Loi(f"kho 3D đã đổi sau lần vẽ khung cuối ({', '.join(lech[:3])}), {lai}")
     for c in p["canh"]:
         mat = doc_mat(noi / "khung" / c["thu_muc"])
         if len(mat) < c["khung"]:

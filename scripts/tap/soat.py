@@ -133,6 +133,18 @@ def luat_chim(khung: list[dict[str, Any]]) -> list[LoiSoat]:
     return ra
 
 
+def dot_lau(t: list[float]) -> tuple[float, int]:
+    """(giờ bắt đầu, số lần lấy mẫu) của đợt liền nhau dài nhất; chạm nhau vài lần rời rạc thì không cộng dồn."""
+    dot = [[t[0]]]
+    for a, b in zip(t, t[1:]):
+        if b - a < 1.5 * BUOC:
+            dot[-1].append(b)
+        else:
+            dot.append([b])
+    dai = max(dot, key=len)
+    return dai[0], len(dai)
+
+
 def luat_de(khung: list[dict[str, Any]]) -> list[LoiSoat]:
     """Hai chữ (kể cả phụ đề) đè lên nhau từ 0,3 giây trở lên."""
     lau: dict[tuple[str, str], list[float]] = {}
@@ -149,7 +161,7 @@ def luat_de(khung: list[dict[str, Any]]) -> list[LoiSoat]:
                     thay.add((a["s"], "phụ đề" if b["pd"] else b["s"]))
         for cap in thay:
             lau.setdefault(cap, []).append(k["t"])
-    return [{"ma": f"de:{a}|{b}", "giay": t[0], "gi": f"chữ «{a}» và «{b}» đè nhau {len(t) * BUOC:.1f} giây"} for (a, b), t in lau.items() if len(t) >= 3]
+    return [{"ma": f"de:{a}|{b}", "giay": tu, "gi": f"chữ «{a}» và «{b}» đè nhau {n * BUOC:.1f} giây"} for (a, b), t in lau.items() for tu, n in [dot_lau(t)] if n >= 3]
 
 
 def luat_de_mat(khung: list[dict[str, Any]]) -> list[LoiSoat]:
@@ -166,7 +178,7 @@ def luat_de_mat(khung: list[dict[str, Any]]) -> list[LoiSoat]:
                 thay.add("phụ đề" if c["pd"] else c["s"])
         for s in thay:
             lau.setdefault(s, []).append(k["t"])
-    return [{"ma": f"mat:{s}", "giay": t[0], "gi": f"chữ «{s}» đè lên mặt {len(t) * BUOC:.1f} giây"} for s, t in lau.items() if len(t) >= 3]
+    return [{"ma": f"mat:{s}", "giay": tu, "gi": f"chữ «{s}» đè lên mặt {n * BUOC:.1f} giây"} for s, t in lau.items() for tu, n in [dot_lau(t)] if n >= 3]
 
 
 def luat_dung_hinh(doi: list[float], du: dict[str, Any]) -> list[LoiSoat]:

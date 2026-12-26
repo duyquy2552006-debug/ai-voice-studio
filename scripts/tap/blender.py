@@ -172,24 +172,31 @@ def giu_mieng(thu: Path, moi: dict[str, list[float]], n: int) -> tuple[bool, dic
 
 
 # ---------- khung trên đĩa ----------
-def dau_kho(kho: Path, viec: Canh) -> str:
-    """Dấu của các file .py trong kho mà cảnh này cần. Món (mon/<tên>.py) chỉ tính khi cảnh hoặc phần lõi của kho gọi tên:
+def doc_kho(kho: Path) -> dict[str, bytes]:
+    """Nội dung mọi file .py của kho lúc này. Đọc 1 lần trước khi vẽ, để sửa kho giữa chừng không làm lệch tên thư mục."""
+    ds = {f.relative_to(kho): f for f in kho.rglob("*.py")}
+    return {r.as_posix(): f.read_bytes() for r, f in ds.items() if not BO_QUA & set(r.parts)}
+
+
+def file_can(file: dict[str, bytes], viec: Canh) -> list[str]:
+    """Các file kho mà cảnh này cần. Món (mon/<tên>.py) chỉ tính khi cảnh, phần lõi hoặc món đang dùng gọi tên:
     thêm món mới cho cảnh sau thì cảnh đã vẽ xong không phải vẽ lại."""
-    h, file = hashlib.sha256(), {}
-    for f in kho.rglob("*.py"):
-        r = f.relative_to(kho)
-        if not BO_QUA & set(r.parts):
-            file[r.as_posix()] = f.read_bytes()
-    goi = json.dumps(viec, ensure_ascii=False).encode() + b"".join(x for r, x in file.items() if not r.startswith("mon/"))
-    for r in sorted(file):
-        mon = re.fullmatch(r"mon/(\w+)\.py", r)
-        if not mon or mon[1] == "__init__" or re.search(rb"\b" + mon[1].encode() + rb"\b", goi):
-            h.update(r.encode() + b"\0" + file[r] + b"\0")
-    return h.hexdigest()
+    mon = {r: m[1] for r in file if (m := re.fullmatch(r"mon/(\w+)\.py", r)) and m[1] != "__init__"}
+    can = {r for r in file if r not in mon}
+    moi = json.dumps(viec, ensure_ascii=False).encode() + b"".join(file[r] for r in can if not r.startswith("mon/"))
+    while moi:
+        them = [r for r, ten in mon.items() if r not in can and re.search(rb"\b" + ten.encode() + rb"\b", moi)]
+        can.update(them)
+        moi = b"\n".join(file[r] for r in them)
+    return sorted(can)
 
 
-def ten_thu_muc(c: Canh, co: tuple[int, int], kho: Path) -> str:
-    goc = json.dumps([c["viec"], co, FPS, c["buoc"], dau_kho(kho, c["viec"])], ensure_ascii=False, sort_keys=True)
+def dau_kho(file: dict[str, bytes], viec: Canh) -> str:
+    return hashlib.sha256(b"".join(r.encode() + b"\0" + file[r] + b"\0" for r in file_can(file, viec))).hexdigest()
+
+
+def ten_thu_muc(c: Canh, co: tuple[int, int], file: dict[str, bytes]) -> str:
+    goc = json.dumps([c["viec"], co, FPS, c["buoc"], dau_kho(file, c["viec"])], ensure_ascii=False, sort_keys=True)
     return f"{c['ten']}-{hashlib.sha256(goc.encode()).hexdigest()[:12]}"
 
 
@@ -312,13 +319,14 @@ def lam(ds: list[str]) -> int:
     if not (kho / "quay_phim.py").is_file():
         raise Loi(f"thiếu kho «{ten_kho}»: không thấy {kho / 'quay_phim.py'}")
     do_mieng(du, tieng.doc_wav(noi / "giong.wav"), canh)
+    file = doc_kho(kho)
 
     khung, co = noi / "khung", NHAP if nhap else CO
     ve: list[dict[str, Any]] = []
     can: dict[str, tuple[int, int]] = {}
     thieu: list[str] = []
     for c in canh:
-        c["thu"] = khung / ten_thu_muc(c, co, kho)
+        c["thu"] = khung / ten_thu_muc(c, co, file)
         lech, mieng = giu_mieng(c["thu"], c["mieng"], c["n"])
         if not lech and du_khung(c["thu"], c["n"], c["buoc"]):
             continue
@@ -333,6 +341,11 @@ def lam(ds: list[str]) -> int:
         ds = range(0, c["n"], c["buoc"])
         can[c["ten"]] = (sum((c["thu"] / f"{j:04}.jpg").is_file() for j in ds), len(ds))
         ve.append({**c["viec"], "thu_muc": str(c["thu"].resolve()), "khung": c["n"], "buoc": c["buoc"], "mieng": {v: x[:c["n"]] for v, x in mieng.items()}})
+
+    def kho_con_nguyen() -> None:
+        nay = doc_kho(kho)
+        if lech := [c["ten"] for c in canh if ten_thu_muc(c, co, nay) != c["thu"].name]:
+            raise Loi(f"kho đổi trong lúc đang vẽ, chạy lại để vẽ theo bản mới các cảnh: {', '.join(lech)} (khung cũ còn giữ, chưa dọn)")
 
     khung.mkdir(exist_ok=True)
     if ve or thieu:
@@ -351,16 +364,18 @@ def lam(ds: list[str]) -> int:
                 moi = {c["ten"]: (sum((c["thu"] / f"{j:04}.jpg").is_file() for j in range(0, c["n"], c["buoc"])), can[c["ten"]][1]) for c in canh if c["ten"] in can}
                 if moi == can:
                     raise
+                kho_con_nguyen()  # vẽ tiếp bằng kho khác thì 1 cảnh lẫn hình cũ với hình mới
                 can = moi
                 print(f"  Blender tắt ngang, tự vẽ tiếp {sum(n - da for da, n in can.values())} khung.", flush=True)
         if hut := [c["ten"] for c in canh if c["ten"] in can and not du_khung(c["thu"], c["n"], c["buoc"])]:
             raise Loi(f"Blender chạy xong mà cảnh {', '.join(hut)} còn thiếu khung hoặc mat.json")
+        kho_con_nguyen()
     if thieu:
         print(f"Chưa đủ để ghép, còn thiếu cảnh: {', '.join(thieu)}")
         return 0
-    ghi_json(khung / "khung.json", {"goc": goc, "nhap": nhap, "fps": FPS,
+    ghi_json(khung / "khung.json", {"goc": goc, "nhap": nhap, "fps": FPS, "kho": {f"{ten_kho}/{r}": chung.dau_file(file[r]) for r in sorted({r for c in canh for r in file_can(file, c["viec"])})},
                                     "canh": [{"ten": c["ten"], "bat": c["bat"], "khung": c["n"], "buoc": c["buoc"], "thu_muc": c["thu"].name} for c in canh]})
-    don(khung, {ten_thu_muc(c, cc, kho) for c in canh for cc in (CO, NHAP)})  # giữ cả khung nháp lẫn khung thật
+    don(khung, {ten_thu_muc(c, cc, file) for c in canh for cc in (CO, NHAP)})  # giữ cả khung nháp lẫn khung thật
     print(f"DAT {khung / 'khung.json'} · {len(canh)} cảnh · vẽ {len(ve)} cảnh" + (" · bản NHÁP" if nhap else ""))
     return 0
 
