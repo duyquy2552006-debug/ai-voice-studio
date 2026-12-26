@@ -5,15 +5,15 @@ Kế hoạch làm: [../plans/2026-12-26-feat-kho-3d.md](../plans/2026-12-26-feat
 1. **Người làm sẵn, nơi lắp từ mảnh, đồ vật để dành dần.** Không làm món nào khi chưa chỉ ra được chuyện nào cần nó, trừ tầng 1.
 2. **Cất đồ, không cất cảnh.** Diễn xuất, góc máy, nhịp dựng luôn làm riêng theo từng câu của từng tập.
 3. **Đổi nhẹ bằng một dòng:** áo, tóc, màu tường, giờ trong ngày là thông số, không phải mô hình mới.
-4. **Mỗi món là một đoạn lệnh dựng ra nó**, file mô hình chỉ là bản sinh ra. Mất file thì chạy lại lệnh là có.
+4. **Mỗi món là một đoạn lệnh dựng ra nó**, file mô hình chỉ là bản sinh ra. Mất file thì chạy lại lệnh là có. Riêng gói CC0 tải về thì cất cả file gốc, vì trang có thể gỡ.
 5. **Bộ ba tự làm hoàn toàn.** Đồ phụ được lấy gói miễn phí cho dùng kiếm tiền (CC0), đổi về bảng màu của kênh. Mỗi gói ghi tên, link, giấy phép, ngày tải vào `nguon.csv`. Món không rõ giấy phép thì không dùng.
 
 ## Tầng 1: thứ tập nào cũng dùng
-Cột «Phim đầu» làm cùng «Tin nhắn»; còn lại chờ phim đầu đăng.
+Phim đầu cần gì thì làm cùng «Tin nhắn»; còn lại chờ phim đầu đăng.
 | Nhóm | Số | Món |
 |---|---|---|
-| Phim đầu | 3 | Ngơ (chỏm tóc cong, sơ mi vàng cài lệch nút) · Cục Lo (cuộn len rối) · **đứa bạn, chính là chú rể**: làm kỹ ngang bộ ba, có 1 dấu riêng nhận ra được ở quán phở, phòng riêng, đám cưới |
-| Sau | 1 | Tỉnh (ly trà đá): lời «Tin nhắn» không có câu nào của Tỉnh |
+| Vai chính, phim đầu | 3 | Ngơ (chỏm tóc cong, sơ mi vàng cài lệch nút) · Cục Lo (cuộn len rối) · **đứa bạn, chính là chú rể**: làm kỹ ngang bộ ba, có 1 dấu riêng nhận ra được ở quán phở, phòng riêng, đám cưới |
+| Vai chính, sau | 1 | Tỉnh (ly trà đá): lời «Tin nhắn» không có câu nào của Tỉnh |
 | Cục Lo diễn | 4 + 3 | yên, giật mình, la, xẹp · sợi len: lỏng, quấn chặt, tuột |
 | Người phụ | 1 người gốc | đổi 4 kiểu tóc, 3 màu da, 3 dáng người, 6 màu áo; đủ làm khách cưới, chủ quán, sếp. Hình đơn giản hơn bộ ba để không lấn vai |
 | Áo của Ngơ | 3 | sơ mi vàng · đồ ngủ · đồ đi tiệc; màu vàng luôn còn ở một chỗ để nhận ra |
@@ -42,8 +42,29 @@ Cột «Phim đầu» làm cùng «Tin nhắn»; còn lại chờ phim đầu đ
 - Xem 4 phía không thủng, không xuyên vào nhau; đúng bảng màu; đúng cỡ so với Ngơ.
 - Có ảnh nhỏ trong tờ ảnh kho, tên tiếng Việt, dòng nguồn; đổi màu không phải sửa hình.
 
+## Giữ kho chạy đúng lâu dài
+**Dễ mở rộng**
+- **Mẫu một món:** mỗi món đúng 1 file, khai tên, thông số đổi được, cỡ, điểm cầm hoặc điểm đặt, nguồn. Thêm món là thêm 1 file, không sửa chỗ khác; thiếu mục nào thì máy không nhận.
+- **Một bộ xương chung cho mọi người:** làm một động tác thì Ngơ, đứa bạn, người phụ đều dùng được. Cục Lo có bộ riêng.
+- **Một bảng màu, một bảng cỡ** ở một chỗ. Đổi ở đó là cả kho đổi theo.
+
+**Dễ bảo trì**
+- **`kiem_kho.py`, một lệnh:** dựng lại mọi món từ đầu, kiểm theo cổng ở trên, chụp tờ ảnh cả kho rồi so với ảnh chuẩn. Món nào khác đi mà không cố ý thì báo đúng tên. Chạy sau mỗi lần sửa kho và trước mỗi tập.
+- Sửa hình vai chính thì tăng phiên bản. Tập cũ giữ phiên bản cũ, vẽ lại vẫn ra như lúc đăng.
+- Blender ghim một bản. Chỉ nâng giữa hai tập, và chỉ khi `kiem_kho.py` sạch trên bản mới.
+- Sao lưu sau mỗi lần kho đổi. Cứ 5 tập tải thử về thư mục mới, dựng 1 món: sao lưu chưa mở thử thì chưa tính là có.
+
+**Dễ chạy đúng**
+- Một lệnh cho một tập. Lỗi nào cũng ra 1 câu tiếng Việt nói thiếu gì, sửa ở đâu; không ra video nửa vời.
+- Trước khi vẽ thật máy kiểm: đúng bản Blender, có kho, món nào `canh.json` gọi cũng có, còn đủ ổ đĩa và RAM. Đổi máy cũng chạy lệnh kiểm này để biết phải cài gì.
+- Tắt máy giữa chừng thì chạy lại sẽ vẽ tiếp, không vẽ lại từ đầu. Ảnh trung gian chỉ dọn sau khi phim xuất xong.
+- GitHub tự kiểm không có Blender nên chỉ thử phần nối; phần hình do `kiem_kho.py` trên máy này lo.
+
+## Bằng chứng nhân vật là của mình
+Ngày tự ghi không chứng minh được gì. Dựa vào ngày do bên thứ ba giữ: gửi ảnh cho chính mình qua email mỗi lần chốt · đăng công khai · khi hình đã khóa và kênh có người xem thì xét đăng ký quyền tác giả (400.000đ/tác phẩm theo https://qinnlaw.vn/dang-ky-ban-quyen-tac-pham-my-thuat-ung-dung/, hỏi riêng trước khi nộp). Giữ các bản phác, lựa chọn và ý sửa của người dùng. Vẽ tay là tùy người dùng.
+
 ## Mỗi tập phải có cái riêng
-≥ 1 nơi hoặc 1 món đáng nhớ chưa từng dùng · góc máy và diễn xuất viết riêng theo lời . Phiếu tập ghi món dùng lại, món mới và 4 dòng: tình huống · kiểu lật · ai thay đổi · kết. So với 5 tập gần nhất, trùng từ 2 dòng thì đổi chuyện: YouTube xét chuyện lặp, thêm một món đồ không cứu được.
+≥ 1 nơi hoặc 1 món đáng nhớ chưa từng dùng · góc máy và diễn xuất viết riêng theo lời. Phiếu tập ghi món dùng lại, món mới và 4 dòng: tình huống · kiểu lật · ai thay đổi · kết. So với 5 tập gần nhất, trùng từ 2 dòng thì đổi chuyện: YouTube xét chuyện lặp, thêm một món đồ không cứu được.
 
 ## Đo kho có ích không (xem lại sau tập 3 và tập 5)
 | Dấu hiệu | Có ích | Phí công thì làm gì |
