@@ -129,7 +129,7 @@ def test_nhac_nhuong_giong_va_cho_im() -> None:
     y = chi([keo, {"kieu": "im", "tu": ["K2"], "den": ["K2", "$"]}])
     assert _doan(y, 5.3, 5.8) < .2 * _doan(x, 5.3, 5.8) and abs(_doan(y, 3.6, 4.6) / _doan(x, 3.6, 4.6) - 1) < .02
     to = chi([{**keo, "to": .02, "to_cuoi": .08}])
-    assert _doan(to, 7, 8) > 2 * _doan(to, 3.3, 4.3), "to dần"
+    assert _doan(to, 8, 9) > 2 * _doan(to, 0, 1), "to dần từ đầu tới cuối khoảng"
     nho = array("h", [v // 2 for v in giong])
     z = array("h", [a - b for a, b in zip(nhac.tron(nho, nho, HZ, [keo], du), nho)])
     assert abs(_doan(z, 3.6, 4.8) / _doan(x, 3.6, 4.8) - .5) < .05, "giọng nhỏ thì nhạc nhỏ theo"

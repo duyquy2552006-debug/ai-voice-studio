@@ -1,9 +1,10 @@
 """Đọc giọng cho 1 tập bằng phòng video: chia lượt theo bảng «luot» của tap.json. TỐN TIỀN khi có --bam, phải được người dùng cho phép trước.
 
-  doc.py <tên tập> --tran <đồng>          xem giá, xem lượt, 0đ
+  doc.py <tên tập> --tran <đồng>          xem giá, xem lượt, 0đ, không ghi gì
   doc.py <tên tập> --tran <đồng> --bam    giá ≤ trần thì bấm 🔊 đúng 1 lần
 
-Lần đầu tự tạo dự án phòng video, mã ghi ở du_an.txt; tap.json để trống «giong» thì tieng.py tự lấy dự án đó.
+Lần bấm đầu tự tạo dự án phòng video, mã ghi ở du_an.txt; tap.json để trống «giong» thì tieng.py tự lấy dự án đó.
+Mỗi dự án chỉ 1 tập được ghi vào (tên tập ở tap.txt của dự án); tập khác vẫn lấy giọng ra được.
 Chạy lại thì dùng đúng dự án đó và chỉ mua câu chưa có giọng: câu bị đứt lần trước, câu đã sửa lời.
 «luot» để trống thì phòng video tự chia lượt ngắn, dặn kiểu «nen».
 """
@@ -24,9 +25,10 @@ from typing import Any, Iterator
 from chung import ROOT, Loi, ma_du_an, chay, doc_tap, js
 
 from edge_cdp import Edge
+from routes import motion_store
 
 CONG = 8798  # không bao giờ dùng 8765 (app người dùng đang mở)
-CHO_MOI_LUOT = 150  # giây không có tin gì mới; tắt máy chủ giữa lúc Google đang đọc là mất tiền lượt đó nên chờ rộng tay
+CHO_MOI_LUOT = 240  # giây không có tin gì mới. Phải dài hơn mức app chờ Google (180): tắt máy chủ lúc Google đang đọc là mất tiền lượt đó
 THU_LAI = 2  # số lần bấm «Thử lại, không tốn tiền»
 CON_TIENG_CHO = "!document.getElementById('moRetry').hidden"
 CHU = "document.getElementById('%s').textContent"
@@ -92,42 +94,66 @@ def _kiem_loi(e: Edge, d: dict[str, Any], bai: str) -> None:
             raise Loi(f"câu {k}: phòng video sẽ đọc «{' / '.join(nhip)}», khác lời «{t}»")
 
 
-def _mo_du_an(e: Edge, noi: Path, bai: str) -> str:
-    """Tạo (lần đầu) hoặc mở lại dự án của tập, đưa lời mới nhất vào ô kịch bản → mã dự án."""
-    f = noi / "du_an.txt"
-    if not f.is_file():
-        f.write_text(js(e, """(async () => {
-          const script = %s, scenes = MotionCore.parseScript(script).scenes;
-          const r = await fetch('/api/motion/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ title: %s, aspect: '9:16', script, scenes }) });
-          const d = await r.json();
-          if (!r.ok) throw new Error('không tạo được dự án: ' + JSON.stringify(d).slice(0, 300));
-          return d.project.id;
-        })()""" % (json.dumps(bai), json.dumps(f"Tập {noi.name}, máy đọc"))), encoding="utf-8")
-        js(e, "location.reload(); 0")
-        time.sleep(1)
-    ma = ma_du_an(noi)
-    if not e.cho(f"[...document.querySelectorAll('#moProject option')].some((o) => o.value === {json.dumps(ma)})", 20):
-        raise Loi(f"không thấy dự án {ma} (du_an.txt) trong phòng video; dự án đã bị xóa thì xóa du_an.txt để tạo lại")
-    # Trang hỏi xác nhận gì thì trả lời «không»: lệnh này không được ghi đè thứ người dùng chưa đồng ý.
+def giu_du_an(noi: Path, ma: str) -> None:
+    """Chỉ 1 tập được ghi vào 1 dự án: tập sau dùng chung thì lời của nó đè mất lời tập trước."""
+    f = motion_store.project_dir(ma) / "tap.txt"
+    if f.is_file():
+        chu = [f.read_text(encoding="utf-8-sig").strip()]
+    else:  # dự án có từ trước khi ghi tên tập
+        chu = sorted(x.parent.name for x in noi.parent.glob("*/du_an.txt") if x.parent != noi and ma_du_an(x.parent) == ma) or [noi.name]
+    if chu != [noi.name]:
+        raise Loi(f"dự án giọng {ma} là của tập {', '.join(f'«{x}»' for x in chu)}, đọc cho «{noi.name}» sẽ đè mất lời ở đó. "
+                  f"Bỏ {noi.name}/du_an.txt rồi chạy lại thì có dự án riêng (muốn giữ giọng cũ thì ghi mục «giong» trong tap.json, xem chung.py)")
+    f.write_text(noi.name, encoding="utf-8")
+
+
+def _lenh_trang(e: Edge) -> None:
+    """Trang hỏi xác nhận gì thì trả lời «không»: lệnh này không được ghi đè thứ người dùng chưa đồng ý."""
     js(e, "window.confirm = () => false; 0")
-    da_luu = f"fetch('/api/motion/projects/{ma}').then((r) => r.json()).then((d) => d.project.script)"
-    cu = js(e, da_luu)
+
+
+def _mo_du_an(e: Edge, noi: Path, bai: str) -> str:
+    """Mở dự án của tập (chưa có thì để trang trống), đưa lời mới nhất vào ô kịch bản, chưa lưu gì → mã dự án hoặc ""."""
+    ma = ma_du_an(noi)
+    _lenh_trang(e)
+    if ma:
+        if not e.cho(f"[...document.querySelectorAll('#moProject option')].some((o) => o.value === {json.dumps(ma)})", 20):
+            raise Loi(f"không thấy dự án {ma} (du_an.txt) trong phòng video; dự án đã bị xóa thì xóa du_an.txt để tạo lại")
+        cu = js(e, f"fetch('/api/motion/projects/{ma}').then((r) => r.json()).then((d) => d.project.script)")
+        mo = """const s = document.getElementById('moProject'); s.value = %s; s.dispatchEvent(new Event('change'));""" % json.dumps(ma)
+    else:
+        cu, mo = "", "document.getElementById('moNew').click();"
     # Trang vừa mở còn tự nạp dự án gần nhất và bỏ qua lần chọn lúc đó: chọn lại tới khi đúng dự án của tập đã hiện.
     for _ in range(5):
-        js(e, """(() => { const s = document.getElementById('moProject');
-          document.getElementById('moScript').value = ''; s.value = %s; s.dispatchEvent(new Event('change')); })(); 0""" % json.dumps(ma))
-        if e.cho(f"document.getElementById('moProject').value === {json.dumps(ma)} && document.getElementById('moScript').value === {json.dumps(cu)}", 4):
+        if not e.cho("!document.getElementById('moNew').disabled", 20):
+            break
+        js(e, "(() => { document.getElementById('moScript').value = ''; %s })(); 0" % mo)
+        if e.cho(f"!document.getElementById('moNew').disabled && document.getElementById('moProject').value === {json.dumps(ma)} && document.getElementById('moScript').value === {json.dumps(cu)}", 4):
             break
     else:
         raise Loi("phòng video không mở được dự án: " + js(e, CHU % "moStatus"))
     js(e, """(() => { const o = document.getElementById('moScript'), bai = %s;
       if (o.value !== bai) { o.value = bai; o.dispatchEvent(new Event('input')); } })(); 0""" % json.dumps(bai))
     time.sleep(1.5)  # trang chờ ngừng gõ rồi mới tính lại giá
-    if cu != bai:  # lưu ngay: xóa câu, đổi thứ tự thì không phải mua gì, mà tieng.py đọc lời ở dự án đã lưu
-        js(e, "document.getElementById('moSave').click(); 0")
-        if not e.cho(f"{da_luu}.then((s) => s === {json.dumps(bai)})", 20):
-            raise Loi("không lưu được lời mới vào dự án: " + js(e, CHU % "moStatus"))
+    return ma
+
+
+def _luu_du_an(e: Edge, noi: Path, bai: str, ma: str) -> str:
+    """Lưu lời mới vào dự án của tập, lần đầu thì tạo → mã dự án. Lưu cả khi không phải mua gì: tieng.py đọc lời ở dự án đã lưu."""
+    if ma:
+        giu_du_an(noi, ma)
+    else:
+        js(e, """(() => { document.getElementById('moTitle').value = %s;
+          const a = document.getElementById('moAspect'); a.value = '9:16'; a.dispatchEvent(new Event('change')); })(); 0""" % json.dumps(f"Tập {noi.name}, máy đọc"))
+    js(e, "document.getElementById('moSave').click(); 0")
+    if not e.cho("!document.getElementById('moNew').disabled && !!document.getElementById('moProject').value", 20):
+        raise Loi("không lưu được lời mới vào dự án: " + js(e, CHU % "moStatus"))
+    if not ma:
+        ma = js(e, "document.getElementById('moProject').value")
+        (noi / "du_an.txt").write_text(ma, encoding="utf-8")
+        giu_du_an(noi, ma)
+    if not e.cho(f"fetch('/api/motion/projects/{ma}').then((r) => r.json()).then((d) => d.project.script === {json.dumps(bai)})", 20):
+        raise Loi("không lưu được lời mới vào dự án: " + js(e, CHU % "moStatus"))
     return ma
 
 
@@ -173,19 +199,28 @@ def doc(noi: Path, d: dict[str, Any], goc: str, tran: int, bam: bool) -> int:
             raise Loi("phòng video không tải xong trong 20 giây")
         _kiem_loi(e, d, bai)
         ma = _mo_du_an(e, noi, bai)
-        js(e, f"window.MotionGiong.lo = {json.dumps(lo)}; 0")
-        nhan = js(e, CHU % "moDocHet")
-        gia = gia_nut(nhan)
-        print(f"dự án {ma} · {len(d['loi'])} câu · " + (f"{len(d['luot'])} lượt theo bảng «luot»" if lo else "phòng video tự chia lượt") + f" · {nhan}")
+
+        def xem_gia() -> tuple[int, str]:
+            js(e, f"window.MotionGiong.lo = {json.dumps(lo)}; 0")
+            nhan = js(e, CHU % "moDocHet")
+            return gia_nut(nhan), nhan
+
+        gia, nhan = xem_gia()
+        print(f"dự án {ma or '(chưa có, bấm mua mới tạo)'} · {len(d['loi'])} câu · " + (f"{len(d['luot'])} lượt theo bảng «luot»" if lo else "phòng video tự chia lượt") + f" · {nhan}")
+        if gia > tran:
+            print(f"KHÔNG BẤM: giá {gia}đ, trần {tran}đ")
+            return 1
+        if not bam:
+            print(f"GIÁ {gia}đ, chưa bấm (thêm --bam sau khi người dùng cho phép)" if gia else "mọi câu đã có giọng, không mua gì (vừa đổi lời hay thứ tự câu thì thêm --bam để lưu, 0đ)")
+            return 0
+        ma = _luu_du_an(e, noi, bai, ma)
+        gia, nhan = xem_gia()
         if not gia:
             print("mọi câu đã có giọng, không mua gì")
             return 0
         if gia > tran:
             print(f"KHÔNG BẤM: giá {gia}đ, trần {tran}đ")
             return 1
-        if not bam:
-            print(f"GIÁ {gia}đ, chưa bấm (thêm --bam sau khi người dùng cho phép)")
-            return 0
         _bam(e, ma)
         con = gia_nut(js(e, CHU % "moDocHet"))
     print(f"CÒN THIẾU giọng (≈ {con}đ): chạy lại lệnh này chỉ mua phần thiếu" if con else f"ĐỦ GIỌNG, làm tiếp: tieng.py {noi.name}")

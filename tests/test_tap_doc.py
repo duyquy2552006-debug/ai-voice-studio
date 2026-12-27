@@ -21,6 +21,7 @@ import chung  # noqa: E402
 import doc  # noqa: E402
 import httpx  # noqa: E402
 import tieng  # noqa: E402
+import tts_engine  # noqa: E402
 import uvicorn  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 from edge_cdp import tim_edge  # noqa: E402
@@ -76,6 +77,18 @@ def _chay(noi: Path, d: dict[str, Any], goc: str, tran: int, bam: bool) -> tuple
     return ma, ra.getvalue()
 
 
+def _hong(ham: Any, *a: Any) -> str:
+    try:
+        ham(*a)
+    except chung.Loi as exc:
+        return str(exc)
+    raise AssertionError("phải báo lỗi")
+
+
+def test_cho_lau_hon_google() -> None:
+    assert doc.CHO_MOI_LUOT >= getattr(tts_engine, "CHO_GOOGLE_SEC", 180) + 30, "tắt máy chủ giữa lúc Google còn đọc là mất tiền"
+
+
 def test_doc_that_voi_google_gia() -> None:
     """Xem giá 0đ → quá trần không bấm → mua, lượt 2 hỏng → chạy lại chỉ mua phần thiếu → đủ thì không mua → sửa lời chỉ mua câu sửa."""
     if not tim_edge():
@@ -90,13 +103,15 @@ def test_doc_that_voi_google_gia() -> None:
 
         ma, ra = _chay(noi, d, goc, 1000, False)
         assert ma == 0 and "chưa bấm" in ra and not google.calls, ra
-        du_an = (noi / "du_an.txt").read_text(encoding="utf-8")
         ma, ra = _chay(noi, d, goc, 1, True)
         assert ma == 1 and "KHÔNG BẤM" in ra and not google.calls, ra
+        assert not (noi / "du_an.txt").exists() and len(motion_store.list_projects()) == 1, "chỉ xem giá thì không tạo, không ghi gì"
 
         google.reply = lambda: _ok() if len(google.calls) == 1 else httpx.Response(503, text="bận")
         ma, ra = _chay(noi, d, goc, 1000, True)
         assert ma == 1 and "CÒN THIẾU" in ra and len(google.calls) == 2, ra
+        du_an = (noi / "du_an.txt").read_text(encoding="utf-8")
+        assert len(motion_store.list_projects()) == 2 and motion_store.load_project(du_an)["title"] == "Tập thu, máy đọc" and motion_store.load_project(du_an)["aspect"] == "9:16"
         assert "Ngơ" in loi()[0] and "khỏe" in loi()[0] and "Hết chuyện" in loi()[1], loi()
         assert dan() == [motion_read.KIEU["hai"], motion_read.KIEU["nen"]], "mỗi lượt đúng kiểu dặn của nó"
 
@@ -109,6 +124,9 @@ def test_doc_that_voi_google_gia() -> None:
 
         google.calls.clear()
         d["loi"] = [LOI[0], ["K2", "Nó gõ: «Dạo này sao rồi?»"], LOI[2]]
+        cu = (motion_store.project_dir(du_an) / "project.json").read_bytes()
+        ma, ra = _chay(noi, d, goc, 1000, False)
+        assert ma == 0 and "chưa bấm" in ra and (motion_store.project_dir(du_an) / "project.json").read_bytes() == cu, "xem giá lời mới không được đè lời cũ"
         ma, ra = _chay(noi, d, goc, 1000, True)
         assert ma == 0 and len(loi()) == 1 and "Dạo này" in loi()[0] and "Ngơ" not in loi()[0], (ra, loi())
         assert (noi / "du_an.txt").read_text(encoding="utf-8") == du_an, "chạy lại vẫn đúng dự án cũ"
@@ -116,21 +134,44 @@ def test_doc_that_voi_google_gia() -> None:
         assert ma == 0 and "không mua gì" in ra and len(google.calls) == 1, "viết lại lời cũ thì dùng lại giọng cũ"
 
         # Xóa câu, đổi thứ tự: không mua gì nhưng dự án phải lưu lời mới, tieng.py đọc ở đó.
-        ma, ra = _chay(noi, _tap(loi=[LOI[2], LOI[0]], luot=[]), goc, 1000, False)
+        ma, ra = _chay(noi, _tap(loi=[LOI[2], LOI[0]], luot=[]), goc, 1000, True)
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tam:
             nhip = tieng.doc_du_an(du_an, Path(tam))[1]
         assert ma == 0 and "không mua gì" in ra and [n["chu"][0][0] for n in nhip] == ["Hết", "Nó"] and all(n["co"] and not n["cu"] for n in nhip), (ra, nhip)
 
+        # Tập khác trỏ vào cùng dự án: xem giá được, không được mua hay ghi vào đó.
+        google.calls.clear()
+        khac = tmp / "tap-khac"
+        khac.mkdir()
+        (khac / "du_an.txt").write_text(du_an, encoding="utf-8")
+        cu = (motion_store.project_dir(du_an) / "project.json").read_bytes()
+        d2 = _tap(loi=[["K1", "Lời của tập khác."]], luot=[])
+        assert _chay(khac, d2, goc, 1000, False)[0] == 0
+        try:
+            _chay(khac, d2, goc, 1000, True)
+        except chung.Loi as exc:
+            assert "«thu»" in str(exc) and "du_an.txt" in str(exc), exc
+        else:
+            raise AssertionError("tập sau không được đè lời tập trước")
+        assert not google.calls and (motion_store.project_dir(du_an) / "project.json").read_bytes() == cu
+        # Dự án cũ chưa ghi tên tập mà 2 tập cùng trỏ vào: không đoán là của ai.
+        (motion_store.project_dir(du_an) / "tap.txt").unlink()
+        for x in (noi, khac):
+            assert "tap-khac" in _hong(doc.giu_du_an, noi, du_an) and "thu" in _hong(doc.giu_du_an, khac, du_an)
+        (khac / "du_an.txt").unlink()
+        doc.giu_du_an(noi, du_an)
+        assert (motion_store.project_dir(du_an) / "tap.txt").read_text(encoding="utf-8") == "thu"
+
         # Trang còn đang lưu (nút bị khóa) thì chờ mở khóa mới bấm, không bấm hụt rồi báo «còn thiếu».
         google.calls.clear()
-        that_mo = doc._mo_du_an
+        that_mo = doc._luu_du_an
 
         def mo_ma_con_ban(e: Any, *a: Any) -> str:
             ma_ = that_mo(e, *a)
             e.js("""(() => { const n = document.getElementById("moDocHet"); n.disabled = true; setTimeout(() => { n.disabled = false; }, 2500); })(); 0""")
             return ma_
 
-        with patch.object(doc, "_mo_du_an", mo_ma_con_ban):
+        with patch.object(doc, "_luu_du_an", mo_ma_con_ban):
             ma, ra = _chay(noi, _tap(loi=[["K1", "Câu này mua lúc trang còn bận."]], luot=[]), goc, 1000, True)
         assert ma == 0 and "ĐỦ GIỌNG" in ra and len(google.calls) == 1, (ra, loi())
 
