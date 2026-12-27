@@ -1,6 +1,6 @@
-"""Ghép tiếng 1 tập: cắt giọng đã đọc theo câu, đặt quãng nghỉ có chủ ý, trộn tiếng động. Không gọi Google, không tốn tiền.
+"""Ghép tiếng 1 tập: cắt giọng đã đọc theo câu, đặt quãng nghỉ có chủ ý, trộn tiếng động và nhạc. Không gọi Google, không tốn tiền.
 
-  tieng.py <tên tập>   → giong.wav (chỉ giọng) + tron.wav (giọng + tiếng động) + cau.json (giây từng câu, từng chữ)
+  tieng.py <tên tập>   → giong.wav (chỉ giọng) + tron.wav (giọng + tiếng động + nhạc) + cau.json (giây từng câu, từng chữ)
   tap.json có «toi_da» thì câu người kể đọc vội được tự hãm lại (không bao giờ tăng tốc).
 """
 
@@ -17,7 +17,8 @@ from pathlib import Path
 from typing import Any
 
 import dong
-from chung import ROOT, Loi, chay, dau_tap, doc_tap, nhan_vat, toc_do
+import nhac
+from chung import ROOT, Loi, chay, dau_file, dau_giong, dau_tap, doc_tap, nhan_vat, toc_do
 
 import dsp
 import vi_text
@@ -183,6 +184,7 @@ def ghep(clip: dict[str, Clip], d: dict[str, Any]) -> tuple[array[int], dict[str
 
 def lam(ds: list[str]) -> None:
     noi, d = doc_tap(ds[0])
+    giong_goc = dau_giong(noi)  # lấy trước khi đọc: giọng đổi giữa chừng thì lần sau vẫn biết
     clip: dict[str, Clip] = {}
     chuan, ngo = 0.0, []
     with tempfile.TemporaryDirectory(prefix="avs_tieng_", ignore_cleanup_errors=True) as tam:
@@ -206,11 +208,11 @@ def lam(ds: list[str]) -> None:
     if ham:
         print("HÃM câu vội (còn mấy lần tốc độ): " + " · ".join(f"{k} {x:.2f}" for k, x in ham.items()))
     giong, du = ghep(clip, d)
-    tron = dong.tron(giong, HZ, dong.su_kien(d["tieng_dong"], du))
+    tron = nhac.tron(dong.tron(giong, HZ, dong.su_kien(d["tieng_dong"], du)), giong, HZ, d["nhac"], du)
     (noi / "cau.json").unlink(missing_ok=True)  # ghi sau cùng: dừng giữa chừng thì không ai dùng nhầm tiếng cũ
     ghi_wav(noi / "giong.wav", giong)
     ghi_wav(noi / "tron.wav", tron)
-    (noi / "cau.json").write_text(json.dumps({"goc": dau_tap(noi), **du}, ensure_ascii=False, indent=1), encoding="utf-8")
+    (noi / "cau.json").write_text(json.dumps({"goc": dau_tap(noi), "giong_goc": giong_goc, "nhac": len(d["nhac"]), "tron": dau_file((noi / "tron.wav").read_bytes()), **du}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"DAT tiếng {noi.name}: {du['dai']:.1f} giây · " + " ".join(f"{c['k']}@{c['tu']:.1f}" for c in du["cau"]))
     if ngo := [k for k, _ in d["loi"] if k in ngo]:
         print(f"NGHE LẠI câu {', '.join(ngo)}: máy không chắc chỗ cắt giữa 2 câu, có thể đứt chữ")

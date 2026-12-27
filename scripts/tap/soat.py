@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import tieng
-from chung import DAY, Loi, chay, doc_cau, doc_phim, doc_tap, doc_tap_tai, js, mo_trang, nhan_vat, so_tieng, toc_do
+from chung import DAY, Loi, chay, dau_file, doc_cau, doc_phim, doc_tap, doc_tap_tai, js, mo_trang, nhac_dau_giong, nhan_vat, so_tieng, toc_do
 
 import agy_cli
 from routes import motion_review, review_text
@@ -191,7 +191,7 @@ def luat_de_mat(khung: list[dict[str, Any]], du: dict[str, Any]) -> list[LoiSoat
                 thay.add("phụ đề" if c["pd"] else c["s"])
         for s in thay:
             lau.setdefault(s, []).append(k["t"])
-    return [{"ma": f"mat:{s}:{cau_luc(du, tu)}", "giay": tu, "gi": f"chữ «{s}» đè lên mặt {n * BUOC:.1f} giây"} for s, t in lau.items() for tu, n in dot_lau(t)]
+    return [{"ma": f"mat:{s}:{cau_luc(du, tu)}", "k": cau_luc(du, tu), "giay": tu, "gi": f"chữ «{s}» đè lên mặt {n * BUOC:.1f} giây"} for s, t in lau.items() for tu, n in dot_lau(t)]
 
 
 def luat_dung_hinh(doi: list[float], du: dict[str, Any]) -> list[LoiSoat]:
@@ -199,7 +199,7 @@ def luat_dung_hinh(doi: list[float], du: dict[str, Any]) -> list[LoiSoat]:
     ra = []
     for a, b in zip(doi, [*doi[1:], du["dai"]]):
         if b - a > HINH_DUNG + BUOC / 2:
-            ra.append({"ma": f"dung:{cau_luc(du, a)}", "giay": a, "gi": f"hình ít đổi {b - a:.1f} giây ({a:.1f}–{b:.1f}), tối đa {HINH_DUNG:g}"})
+            ra.append({"ma": f"dung:{cau_luc(du, a)}", "k": cau_luc(du, a), "giay": a, "gi": f"hình ít đổi {b - a:.1f} giây ({a:.1f}–{b:.1f}), tối đa {HINH_DUNG:g}"})
     return ra
 
 
@@ -216,7 +216,7 @@ def luat_voi(du: dict[str, Any], vai: dict[str, Any]) -> list[LoiSoat]:
             continue
         v = toc_do(c["loi"], c["den"] - c["tu"])
         if v > VOI + 1e-6:  # đúng ngưỡng thì thôi, không để sai số số lẻ quyết định
-            ra.append({"ma": f"voi:{c['k']}", "giay": c["tu"],
+            ra.append({"ma": f"voi:{c['k']}", "k": c["k"], "giay": c["tu"],
                        "gi": f"câu {c['k']} đọc vội {v:.2f} tiếng/giây, tối đa {VOI:g} (ghi \"toi_da\": {GOI_Y_TOI_DA:g} trong tap.json rồi chạy lại tieng.py; đã ghi mà vẫn vội thì đọc lại câu)"})
     return ra
 
@@ -242,7 +242,7 @@ def luat_tieng_dong(giong: array[int], tron: array[int], hz: int, du: dict[str, 
                 lien = lien + 1 if gg > len(g) * 400 ** 2 and dd > .25 * gg else 0
                 nhieu = max(nhieu, lien)
             if nhieu >= 3:
-                ra.append({"ma": f"dong:{c['k']}:{chu}", "giay": tu, "gi": f"tiếng động át chữ «{chu}» trong câu {c['k']} ({nhieu * .04:.2f} giây)"})
+                ra.append({"ma": f"dong:{c['k']}:{chu}", "k": c["k"], "giay": tu, "gi": f"tiếng động át chữ «{chu}» trong câu {c['k']} ({nhieu * .04:.2f} giây)"})
     return ra
 
 
@@ -277,6 +277,25 @@ def luat_nghe(luot: list[list[dict[str, Any]]]) -> list[LoiSoat]:
     return ra
 
 
+def luat_nhac(noi: Path, du: dict[str, Any], d: dict[str, Any]) -> list[LoiSoat]:
+    """Tập có nhạc mà bản tiếng đang dùng không có. Tập cũ trộn nhạc bằng nhap/tieng_nen.py: ghép lại tiếng là mất nhạc."""
+    cu = (noi / "nhap" / "tieng_nen.py").is_file() and not d["nhac"] and dau_file((noi / "tron.wav").read_bytes()) == du.get("tron")
+    if not cu and len(d["nhac"]) == du.get("nhac", 0):
+        return []
+    return [{"ma": "thieu-nhac", "giay": 0, "gi": "bản tiếng này chưa có nhạc, " + ("chép nhạc ở nhap/tieng_nen.py thành mục «nhac» của tap.json rồi " if cu else "") + f"chạy lại: tieng.py {noi.name}"}]
+
+
+def gan_dau(loi: list[LoiSoat], du: dict[str, Any]) -> list[LoiSoat]:
+    """Mã lỗi gắn với 1 câu thì kèm dấu của lời câu đó («voi:K1@3f2a»): đổi lời mà giữ mã câu thì dòng bỏ qua cũ hết tác dụng."""
+    cau = {c["k"]: c["loi"] for c in du["cau"]}
+
+    def dau(x: LoiSoat) -> str:
+        k = x.get("k") or (cau_luc(du, x["giay"]) if x["ma"].startswith("nghe:") else "")
+        return f"@{dau_file(cau[k].encode())[:4]}" if k else ""
+
+    return [{**x, "ma": x["ma"] + dau(x)} for x in loi]
+
+
 def danh_so(loi: list[LoiSoat]) -> list[LoiSoat]:
     """Xếp theo giờ; lỗi trùng mã thì thêm #2, #3… để bỏ qua 1 chỗ cố ý không che mất chỗ sai thật."""
     dem: Counter[str] = Counter()
@@ -291,6 +310,8 @@ def bo_qua(loi: list[LoiSoat], bang: Any) -> tuple[list[LoiSoat], list[str]]:
     """Trừ các lỗi cố ý → (lỗi còn lại, ghi chú để in)."""
     if not isinstance(bang, dict) or not all(isinstance(v, str) and len(v.split()) >= 3 for v in bang.values()):
         raise Loi('bo_qua.json phải là {"mã lỗi": "lý do"}, lý do ít nhất 3 chữ')
+    if any(k.startswith("chua-nghe") for k in bang):
+        raise Loi("bo_qua.json: không được bỏ qua «chua-nghe», phải có AI nghe bản tiếng này rồi mới xuất")
     co = {x["ma"] for x in loi}
     ghi = [f"bỏ qua {k}: {v}" for k, v in bang.items() if k in co] + [f"bo_qua.json thừa: {k}" for k in bang if k not in co]
     return [x for x in loi if x["ma"] not in bang], ghi
@@ -355,7 +376,7 @@ def soat(noi: Path, du: dict[str, Any], chi_tieng: bool = False) -> list[LoiSoat
     vai = d["vai"]
     with ThreadPoolExecutor(1) as pool:
         tai = pool.submit(nghe, noi, du)
-        loi = luat_do_dai(du, d["video_dai"]) + luat_voi(du, vai) + luat_tieng_dong(tieng.doc_wav(noi / "giong.wav"), tieng.doc_wav(noi / "tron.wav"), tieng.HZ, du)
+        loi = luat_do_dai(du, d["video_dai"]) + luat_voi(du, vai) + luat_nhac(noi, du, d) + luat_tieng_dong(tieng.doc_wav(noi / "giong.wav"), tieng.doc_wav(noi / "tron.wav"), tieng.HZ, du)
         if not chi_tieng:
             h = do_hinh(noi, du)
             loi += luat_chu(h["khung"]) + luat_chim(h["khung"]) + luat_de(h["khung"]) + luat_de_mat(h["khung"], du) + luat_dung_hinh(h["doi"], du)
@@ -365,8 +386,10 @@ def soat(noi: Path, du: dict[str, Any], chi_tieng: bool = False) -> list[LoiSoat
         bang = json.loads(f.read_text(encoding="utf-8-sig")) if f.is_file() else {}
     except ValueError as exc:
         raise Loi(f"bo_qua.json hỏng: {exc}") from exc
-    con, ghi = bo_qua(danh_so(loi), bang)
+    con, ghi = bo_qua(danh_so(gan_dau(loi, du)), bang)
     print(f"  · {nhip_doc(du, vai)}")
+    if nhac_cu := nhac_dau_giong(noi, du):
+        print(f"  · {nhac_cu}")
     if not chi_tieng and (p := doc_phim(noi)) and p["nhap"]:
         print(f"  · đang soát trên khung nháp; muốn xuất thì chạy lại blender.py {noi.name} không có --nhap")
     for x in con:

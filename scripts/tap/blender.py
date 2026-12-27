@@ -42,24 +42,6 @@ HINH = (30, 15, 10)
 
 
 # ---------- canh.json → giây ----------
-def moc(m: Any, cau: dict[str, Any], cho: str) -> float:
-    if not (isinstance(m, list) and 1 <= len(m) <= 3 and all(isinstance(s, str) for s in m[:2]) and (len(m) < 3 or chung._so(m[2], -3600, 3600))):
-        raise Loi(f'canh.json, {cho}: mốc phải là [khóa câu, "cụm từ", giây cộng thêm], đang là {m}')
-    if m[0] not in cau:
-        raise Loi(f"canh.json, {cho}: không có câu «{m[0]}»")
-    c, tai = cau[m[0]], m[1].strip() if len(m) > 1 else ""
-    if not tai:
-        t = c["tu"]
-    elif tai == "$":
-        t = c["den"]
-    else:
-        try:
-            t = dong.tim_chu(c, tai)
-        except Loi:
-            raise Loi(f"canh.json, {cho}: không thấy «{tai}» trong câu {c['k']}: {c['loi']}") from None
-    return t + (m[2] if len(m) > 2 else 0)
-
-
 def doi_dien(dien: Any, cau: dict[str, Any], tu: float, ten: str) -> dict[str, list[dict[str, Any]]]:
     """Mốc «tai», «den» của từng mục → «t», «den» là số giây tính từ lúc cảnh bắt đầu."""
     if not isinstance(dien, dict) or not all(isinstance(ds, list) and all(isinstance(x, dict) for x in ds) for ds in dien.values()):
@@ -72,9 +54,9 @@ def doi_dien(dien: Any, cau: dict[str, Any], tu: float, ten: str) -> dict[str, l
             if "tai" not in x:
                 raise Loi(f"canh.json, {cho}: thiếu «tai»")
             moi = {k: v for k, v in x.items() if k != "tai"}
-            moi["t"] = round(moc(x["tai"], cau, cho) - tu, 3) + 0.0
+            moi["t"] = round(dong.moc(x["tai"], cau, f"canh.json, {cho}") - tu, 3) + 0.0
             if "den" in x:
-                moi["den"] = round(moc(x["den"], cau, cho) - tu, 3) + 0.0
+                moi["den"] = round(dong.moc(x["den"], cau, f"canh.json, {cho}") - tu, 3) + 0.0
             ra[ai].append(moi)
     return ra
 
@@ -98,7 +80,7 @@ def doi_canh(d: Any, du: dict[str, Any]) -> tuple[str, list[Canh]]:
             raise Loi(f"canh.json: có 2 cảnh cùng tên {ten}")
         if "tu" not in x:
             raise Loi(f"canh.json, cảnh {ten}: thiếu «tu» (lúc cảnh bắt đầu)")
-        t = moc(x["tu"], cau, f"cảnh {ten}, mục tu")
+        t = dong.moc(x["tu"], cau, f"canh.json, cảnh {ten}, mục tu")
         t = t if i else 0.0
         bat = math.floor(t * FPS + .5)
         if ra and bat <= ra[-1]["bat"]:
