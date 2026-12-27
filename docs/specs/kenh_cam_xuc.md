@@ -45,7 +45,7 @@ Trước khi làm tập nào thì mở nguồn gốc của tập đó kiểm l�
 **Video dài (YouTube):** 4–5 tập cùng một câu hỏi lớn viết lại thành 1 bài 8–10 phút, ví dụ «Vì sao mình cứ tưởng ai cũng đang nhìn mình» (tập 1, 6, 8, 3). Viết lại lời nối, không dán các bản ngắn vào nhau.
 
 ## 3a. Làm một tập: 5 bước (người dùng chốt 27/12/2026)
-1. **5 chuyện, mỗi chuyện 3 câu, người dùng chọn 1.** Mỗi chuyện từ một gốc khác: chuyện người dùng góp, chuyện nhà, tiền, bạn bè, ngoài đường. Tự loại chuyện rớt cổng 3b trước khi đưa.
+1. **5 chuyện, mỗi chuyện 3 câu, người dùng chọn 1.** Mỗi chuyện từ một gốc khác: chuyện người dùng góp, chuyện nhà, tiền, bạn bè, ngoài đường. Làm theo skill `chon-chuyen`: đọc lại hướng kênh, điền phiếu, tự loại chuyện rớt trước khi đưa.
 2. **Viết lời**, `cham_video.py loi` tìm câu chững, 1 agent mới bắt lỗi vô lý. Báo «vô lý thật» thì sửa gốc hoặc đưa người dùng quyết, Claude không tự bỏ qua.
 3. **Phim phác 0đ, trọn bài:** `<tập>/phac.py` (mẫu `trom-phong-bi-phac/`) → `bash bl.sh thu/phac.py <tập>` (35 tranh khoảng 50 giây) → `thu/phac_phim.py <tập>` (15 giây). 1 agent mới xem tờ tranh, tìm chỗ tranh nói khác lời và đồ vật tự biến mất. Rồi người dùng xem; **sửa tối đa 2 lần, chưa ưng thì bỏ chuyện**. Nhờ được 1–2 người thật xem cùng thì tốt.
 4. **Hỏi giá → đọc giọng → dựng thật** từ chính các tranh đó → Claude và Gemini bắt lỗi hình, tiếng.
