@@ -254,17 +254,23 @@ def luat_nghe(luot: list[list[dict[str, Any]]]) -> list[LoiSoat]:
             return x["want"] == y["want"] and x["got"] == y["got"] and abs(y["sec"] - x["sec"]) < 1
         return bool(set(x["want"].split()) & set(y["want"].split())) and abs(y["sec"] - x["sec"]) < 1.5
 
-    def tieng_mien(x: dict[str, Any]) -> bool:
-        """AI nghe đúng, chỉ viết «tui» thành «tôi» (có thể thêm tiếng ậm ừ): phải khớp cả cụm, thừa hay thiếu chữ khác vẫn là lỗi."""
-        want, got = x["want"].split(), x["got"].split()
-        dung = [TIENG_MIEN.get(w, w) for w in want]
-        return dung != want and dung in (got, [w for w in got if w not in TU_DEM])
+    def tieng_mien(ds: list[dict[str, Any]]) -> bool:
+        """AI nghe đúng, chỉ viết «tui» thành «tôi»: lượt nào cũng nghe ra «tôi» và ít nhất 1 lượt khớp cả cụm (có thể thêm tiếng ậm ừ).
+        Lượt nào cũng thừa hoặc thiếu chữ khác thì vẫn là lỗi."""
+        khop = False
+        for x in ds:
+            want, got = x["want"].split(), x["got"].split()
+            dung = [TIENG_MIEN.get(w, w) for w in want]
+            if dung == want or not {TIENG_MIEN[w] for w in want if w in TIENG_MIEN} <= set(got):
+                return False
+            khop = khop or dung in (got, [w for w in got if w not in TU_DEM])
+        return khop
 
     dau, *con = luot
     ra = []
     for x in dau:
         trung = [next((y for y in kia if cung_cho(x, y)), None) for kia in con]
-        if all(trung) and not all(map(tieng_mien, (x, *trung))):
+        if all(trung) and not tieng_mien([x, *trung]):
             got = ", ".join(dict.fromkeys(f"«{y['got']}»" for y in (x, *trung)))
             ra.append({"ma": f"nghe:{x['want']}" if x["want"] else f"nghe:+{x['got']}", "giay": x["sec"],
                        "gi": f"phải là «{x['want']}», AI nghe thành {got}" if x["want"] else f"AI nghe thừa tiếng {got}"})

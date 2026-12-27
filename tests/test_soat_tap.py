@@ -187,6 +187,8 @@ def test_luat_nghe() -> None:
     assert _ma(soat.luat_nghe([[x(5, "tui", "tôi")], [x(5, "tui", "túi")]])) == ["nghe:tui"], "đọc sai dấu thật thì vẫn báo"
     for want, got in (("tui", "tôi không"), ("tui", "không tôi"), ("tui đi", "tôi"), ("tui tui", "tôi"), ("ừ tui", "tôi")):
         assert _ma(soat.luat_nghe([[x(5, want, got)], [x(5, want, got)]])) == [f"nghe:{want}"], f"«{want}» nghe thành «{got}» là đọc thừa hoặc thiếu chữ"
+    for a, b in (("tôi", "tôi không"), ("tôi không", "tôi")):
+        assert soat.luat_nghe([[x(5, "tui", a)], [x(5, "tui", b)]]) == [], "1 lượt nghe nhầm thêm chữ, lượt kia nghe đúng thì thôi"
     assert soat.luat_nghe([[x(5, "ờ tui", "ờ tôi")], [x(5, "ờ tui", "ờ tôi")]]) == []
 
 
