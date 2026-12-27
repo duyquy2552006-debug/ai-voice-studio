@@ -17,35 +17,37 @@
   };
 
   // Có look = kiểu mới (mo_look.js): 4 màu xoay vòng theo mục; ink: màu đó khi làm chữ trên thẻ; soft: bản nhạt làm ô hình;
+  // Cờ (test_motion_co kiểm): look = tên kiểu mới ("" = kiểu cũ); ground = hoa văn nền; blocks = mảng màu lớn, cột, thẻ đang đọc tô kín.
+  // vsBg/vsInk: huy hiệu VS; track: rãnh vòng tròn; ringOn: phần đã đầy của vòng trên thẻ tô kín.
   // on: chữ đặt trên màu đó; more: màu của phần thứ 5, 6 trong vòng tròn; mark: vệt tô dưới chữ chốt. Các khóa còn lại dùng chung với 2 kiểu cũ.
   const THEMES = {
     sang: {
-      label: "Sáng", look: "sang", bg: "#fff8ec", glow: "#ffe9c4", glow2: "#d9f2ec", rule: "",
+      label: "Sáng", look: "sang", ground: "dots", blocks: false, vsBg: "#1d2340", vsInk: "#ffffff", track: "#e9e6ee", ringOn: "#ffffff", bg: "#fff8ec", glow: "#ffe9c4", glow2: "#d9f2ec", rule: "",
       text: "#1d2340", muted: "#6b7191", accent: "#e04f2c", second: "#0c8577", onAccent: "#ffffff", box: "#ffffff",
       colors: ["#ff6b4a", "#ffb020", "#12a594", "#5b5bd6"], ink: ["#e04f2c", "#b86e00", "#0c8577", "#5b5bd6"],
       soft: ["#ffe4dc", "#fff0cf", "#d3f3ee", "#e3e3fb"], on: ["#ffffff", "#1d2340", "#ffffff", "#ffffff"],
       card: "#ffffff", shadow: "rgba(70,50,20,.16)", mark: "#ffd98a", more: ["#0a5fb0", "#d6418f"]
     },
     toi: {
-      label: "Tối rực", look: "toi", bg: "#14113f", glow: "#6a4dff", glow2: "#ff4fa0", rule: "",
+      label: "Tối rực", look: "toi", ground: "glow", blocks: false, vsBg: "#ffffff", vsInk: "#14113a", track: "#262260", ringOn: "#14113a", bg: "#14113f", glow: "#6a4dff", glow2: "#ff4fa0", rule: "",
       text: "#ffffff", muted: "#b9b6e6", accent: "#ffd166", second: "#ff7eb6", onAccent: "#14113a", box: "#262260",
       colors: ["#ff7eb6", "#ffd166", "#4be3c1", "#7aa8ff"], ink: ["#ff7eb6", "#ffd166", "#4be3c1", "#7aa8ff"],
       soft: ["#4b2a63", "#4d4256", "#23506a", "#2d3c80"], on: ["#14113a", "#14113a", "#14113a", "#14113a"],
       card: "#262260", shadow: "rgba(0,0,0,.4)", mark: "#d92f83", more: ["#c792ff", "#ff8f4d"]
     },
     khoi: {
-      label: "Khối màu", look: "khoi", bg: "#f3f3f9", glow: "#ffffff", glow2: "#e6e6ee", rule: "",
+      label: "Khối màu", look: "khoi", ground: "", blocks: true, vsBg: "#ffffff", vsInk: "#1b1b2f", track: "#e9e6ee", ringOn: "#ffffff", bg: "#f3f3f9", glow: "#ffffff", glow2: "#e6e6ee", rule: "",
       text: "#1b1b2f", muted: "#6d6d80", accent: "#d93036", second: "#23236b", onAccent: "#ffffff", box: "#ffffff",
       colors: ["#e5484d", "#f5a300", "#0e9f6e", "#3e63dd"], ink: ["#d93036", "#b86e00", "#0b875d", "#3e63dd"],
       soft: ["#fde3e3", "#fff0c9", "#d6f5e6", "#e0e8ff"], on: ["#ffffff", "#1b1b2f", "#ffffff", "#ffffff"],
       card: "#ffffff", shadow: "rgba(20,20,60,.14)", mark: "#ffffff", more: ["#8e4ec6", "#0797b9"]
     },
     bang: {
-      label: "Bảng phấn", bg: "#123329", glow: "#1f5443", glow2: "#0c241d", rule: "",
+      label: "Bảng phấn", look: "", ground: "", blocks: false, bg: "#123329", glow: "#1f5443", glow2: "#0c241d", rule: "",
       text: "#f6f2e3", muted: "#a9bdb0", accent: "#ffd34e", second: "#ff9b73", onAccent: "#123329", box: "#0e2a22"
     },
     vo: {
-      label: "Vở ô ly", bg: "#f6f8f4", glow: "#ffffff", glow2: "#e8eef6", rule: "#2e62be",
+      label: "Vở ô ly", look: "", ground: "", blocks: false, bg: "#f6f8f4", glow: "#ffffff", glow2: "#e8eef6", rule: "#2e62be",
       text: "#1b2a52", muted: "#66728f", accent: "#d63a2f", second: "#2e62be", onAccent: "#ffffff", box: "#e9f0fa"
     }
   };
@@ -224,6 +226,23 @@
     return L;
   }
 
+  // Cỡ chữ chung: cỡ nhỏ nhất vừa mọi đoạn. own(chữ): giới hạn riêng của đoạn đó.
+  function sameSize(ctx, texts, o, own) { return Math.min(...texts.map((s) => layout(ctx, s, own ? own(s) : o).size)); }
+
+  // Vẽ fn với độ rõ a (0..1); a ≤ 0 thì bỏ qua.
+  function faded(ctx, a, fn) {
+    if (a <= 0) return;
+    ctx.save();
+    ctx.globalAlpha *= a;
+    fn();
+    ctx.restore();
+  }
+
+  // Số đang chạy có thể rộng hơn số cuối (1111 → 1088): thử cả khi mọi chữ số là số béo nhất.
+  const wide = (v) => [v, ...["0", "4", "8"].map((d) => v.replace(/\d/g, d))];
+  // "Phần của 100" mới vẽ thanh, vòng.
+  const isShare = (b) => typeof b.num === "number" && /^\s*%/.test(b.suffix || "") && b.num >= 0 && b.num <= 100;
+
   // Nhiều đoạn chữ xếp chồng, cùng 1 cỡ, vừa chiều cao h. gap tính theo cỡ chữ.
   function stack(ctx, texts, o) {
     const n = texts.length;
@@ -322,7 +341,7 @@
   }
 
   global.MotionDraw = {
-    FRAMES, THEMES, LINE, frameOf, themeOf, background, setFont, wordsOf, layout, stack, drawText, pace, rise, chalk, box,
+    FRAMES, THEMES, LINE, frameOf, themeOf, background, setFont, wordsOf, layout, sameSize, faded, wide, isShare, stack, drawText, pace, rise, chalk, box,
     loadFonts, onClear, clearCache
   };
 })(window);

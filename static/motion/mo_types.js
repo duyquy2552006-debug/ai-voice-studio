@@ -33,7 +33,7 @@
   }
 
   Core.addType({
-    id: "image", label: "Ảnh", syntax: "[ảnh] ten-anh.png | chú thích, rồi các dòng - phải trên | Bấm nút này",
+    id: "image", label: "Ảnh", shape: "", colIcons: true, autoPics: false, textOnly: false, item: "", tagHead: "file", demo: false, syntax: "[ảnh] ten-anh.png | chú thích, rồi các dòng - phải trên | Bấm nút này",
     rule: "'[ảnh] ten-anh.png | chú thích': chỉ dùng khi người viết đã nói có ảnh đó. Dòng '- vùng | ghi chú' ngay dưới tô sáng một vùng của ảnh; vùng là trái/giữa/phải ghép với trên/giữa/dưới.",
     tag: "anh",
     match(line, rest) {
@@ -56,7 +56,7 @@
   });
 
   Core.addType({
-    id: "chart", label: "Biểu đồ cột", syntax: "[biểu đồ] Sách 30% | Video 70%",
+    id: "chart", label: "Biểu đồ cột", shape: "", colIcons: true, autoPics: true, textOnly: false, item: "", tagHead: "", demo: true, syntax: "[biểu đồ] Sách 30% | Video 70%",
     rule: "'[biểu đồ] tên số | tên số': mỗi cột một nhịp, 2 đến 6 cột, cùng một đơn vị. Chỉ dùng số liệu có trong bài.",
     tag: "bieu do",
     match(line, rest) {
@@ -76,7 +76,7 @@
 
   // Khối ``` … ``` nhiều dòng do Core.parseScript gom lại (dòng trống và thụt đầu dòng phải giữ nguyên).
   Core.addType({
-    id: "code", label: "Khối code", syntax: "``` rồi các dòng code, rồi ```",
+    id: "code", label: "Khối code", shape: "", colIcons: true, autoPics: false, textOnly: true, item: "", tagHead: "", demo: false, syntax: "``` rồi các dòng code, rồi ```",
     rule: "Đoạn code đặt giữa hai dòng ```, tối đa 15 dòng ngắn. Dòng ngay dưới khối là lời đọc giải thích nó.",
     match() { return null; },
     check(sc) {

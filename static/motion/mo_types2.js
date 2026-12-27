@@ -7,7 +7,7 @@
   const RING = 6, LAYERS = 6;
 
   Core.addType({
-    id: "pic", label: "Hình lớn", syntax: "[hình] tiền | Tiền không mua được giấc ngủ",
+    id: "pic", label: "Hình lớn", shape: "", colIcons: false, autoPics: false, textOnly: false, item: "", tagHead: "pic", demo: true, syntax: "[hình] tiền | Tiền không mua được giấc ngủ",
     rule: "'[hình] tên hình | chú thích ngắn': một hình lớn trong KHO ĐỒ HỌA; 2 hoặc 3 dòng [hình] liền nhau thì đứng cạnh nhau, hiện lần lượt.",
     tag: "hinh",
     match(line, rest) {
@@ -26,6 +26,7 @@
     const beat = (s) => { const [head, note] = Core.splitPipe(s); return { kind: o.kind, text: s.trim(), head, note }; };
     Core.addType({
       id: o.id, label: o.label, syntax: o.syntax, rule: o.rule, tag: o.tag,
+      shape: o.shape || "", colIcons: true, autoPics: true, textOnly: false, item: o.kind, tagHead: "rows", demo: true,
       match(line, rest) {
         return { newScene: true, beats: rest.split(/\s*(?:->|=>|→)\s*/).map((s) => s.trim()).filter(Boolean).map(beat) };
       },
@@ -48,7 +49,7 @@
   }
 
   listType({
-    id: "timeline", kind: "step", label: "Dòng thời gian", syntax: "[dòng thời gian] 1945 | Độc lập -> 1975 | Thống nhất", tag: "dong thoi gian",
+    id: "timeline", kind: "step", shape: "panel", label: "Dòng thời gian", syntax: "[dòng thời gian] 1945 | Độc lập -> 1975 | Thống nhất", tag: "dong thoi gian",
     rule: "'[dòng thời gian] mốc | việc -> mốc | việc': các mốc theo thứ tự, mỗi mốc hiện 1 nhịp. Hoặc để trống sau [dòng thời gian] rồi viết mỗi mốc một dòng '- mốc | việc', kèm lời đọc riêng."
   });
   listType({
@@ -56,7 +57,7 @@
     rule: "'[vòng lặp] A -> B -> C': quá trình lặp lại, 3 đến 6 bước xếp thành vòng tròn."
   });
   listType({
-    id: "pyramid", kind: "layer", label: "Kim tự tháp", syntax: "[kim tự tháp] Đáy -> Giữa -> Đỉnh", tag: "kim tu thap", max: LAYERS,
+    id: "pyramid", kind: "layer", shape: "panel", label: "Kim tự tháp", syntax: "[kim tự tháp] Đáy -> Giữa -> Đỉnh", tag: "kim tu thap", max: LAYERS,
     rule: "'[kim tự tháp] tầng đáy -> tầng giữa -> đỉnh': thứ bậc từ nền tảng tới cao nhất, 3 đến 6 tầng, đọc từ đáy lên."
   });
 

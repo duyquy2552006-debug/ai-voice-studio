@@ -27,11 +27,9 @@
   }
 
   async function call(body) {
-    const res = await global.fetch(URL, body
-      ? { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
-      : { method: "GET" }).catch(global.MotionApi.offline);
+    const res = await global.MotionApi.send(URL, body ? "PUT" : "GET", body);
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "máy chủ báo lỗi " + res.status);
+    if (!res.ok) throw new Error(global.MotionApi.errorText(res, data));
     return data.abbreviations;
   }
 

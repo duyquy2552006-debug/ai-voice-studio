@@ -5,6 +5,7 @@
 
   const Core = global.MotionCore;
   const Draw = global.MotionDraw;
+  const { wide, isShare } = Draw;
   const Look = global.MotionLook;
   const { kit } = global.MotionScenes;
   const { ease, progress, lerp } = Core;
@@ -64,7 +65,7 @@
   function same(ctx, texts, o, high) {
     const all = texts.filter(Boolean), own = (s) => (high ? { ...o, maxH: high(s) } : o), lay = () => all.map((s) => Draw.layout(ctx, s, own(s)));
     if (o.min > 24 && lay().some((L) => L.broken)) o = { ...o, min: 24 };
-    const size = Math.min(o.size, ...lay().map((L) => L.size));
+    const size = Math.min(o.size, Draw.sameSize(ctx, all, o, own));
     const of = (s) => (s ? Draw.layout(ctx, s, { ...own(s), size }) : null);
     of.size = size;
     of.cut = all.some((s) => of(s).cut);
@@ -74,15 +75,12 @@
   // Chỗ luôn phải có bản xếp (tên thẻ, số): dòng chỉ có thẻ hình thì chữ trống → bản xếp rỗng, không vẽ gì, không chiếm chỗ.
   const EMPTY = { lines: [], w: 0, h: 0, lineH: 0, size: 24, weight: 800, count: 0 };
 
-  // Số đang chạy có thể rộng hơn số cuối (1111 → 1088): thử cả khi mọi chữ số là số béo nhất.
-  const wide = (v) => [v, ...["0", "4", "8"].map((d) => v.replace(/\d/g, d))];
   const runOf = (c, it) => ease("outCubic", progress(c.t, it.start, Math.min(1.4, Math.max(0.6, it.dur * 0.6))));
   function value(c, it, V, x, y, run, o) {
     const b = it.beat, live = typeof b.num === "number" && run < 1;
     const L = live ? Draw.layout(c.ctx, Core.formatLike(b.num * run, b), { size: V.size, min: V.size, maxW: o.maxW, maxH: V.h, weight: 800, live: true }) : V;
     Draw.drawText(c.ctx, L, o.right ? x - L.w : x, y, o);
   }
-  const isShare = (b) => typeof b.num === "number" && /^\s*%/.test(b.suffix || "") && b.num >= 0 && b.num <= 100;
 
   function ring(ctx, x, y, r, width, from, to, color) {
     if (to <= from) return;
@@ -153,7 +151,7 @@
     for (let m = Math.min(per, c.items.length); m >= 1 && !best; m--) best = [cuts(c), wholes(c)].map((every) => plansOf(m, every)).find((ps) => !ps.some((p) => p.cut)) || null;
     const { list, h, y0, s, pad, left, parts, V, H, N } = (best || plansOf(1, wholes(c))).find((p) => p.list.some((it) => it.k === Math.max(0, c.pos)));
     list.forEach((it, k) => {
-      const { a, on } = state(c, it), i = it.k % 4, y = y0 + (h + gap) * k, p = parts[k], solid = th.look === "khoi", hot = solid && on > 0.5;   // Khối màu: thẻ đang đọc tô kín
+      const { a, on } = state(c, it), i = it.k % 4, y = y0 + (h + gap) * k, p = parts[k], solid = th.blocks, hot = solid && on > 0.5;   // Khối màu: thẻ đang đọc tô kín
       const L = H(p.head) || EMPTY, M = N(p.note), W = V(p.val), x = area.x + left, top = y + (h - tall(L) - tall(M)) / 2;
       faded(ctx, lerp(GHOST, 1, a) * c.enter, () => {
         card(ctx, area.x, y, area.w, h, th, { r: 32 });
@@ -190,7 +188,7 @@
       const { ctx, F, th } = c, area = Look.head(c, true), list = pageOf(c.items, c.pos, 3), n = list.length, one = c.items.length === 1, gap = 28;
       const down = F.vertical || (n > 1 && (area.w - gap * (n - 1)) / n < 480);   // khung ngang mà mỗi thẻ quá hẹp: xếp chồng để số vẫn to
       const w = down ? area.w : (area.w - gap * (n - 1)) / n, h = down ? Math.min(one ? 900 : 460, (area.h - gap * (n - 1)) / n) : Math.min(area.h, one ? 780 : 640);
-      const x0 = area.x, y0 = area.y + (area.h - (down ? h * n + gap * (n - 1) : h)) / 2, solid = one && th.look !== "khoi";
+      const x0 = area.x, y0 = area.y + (area.h - (down ? h * n + gap * (n - 1) : h)) / 2, solid = one && !th.blocks;
       const share = list.some((it) => isShare(it.beat)), dial = one && share && w > 1000, flat = down && h < 300, tw = dial ? w * 0.46 : flat ? w * 0.48 : w - 80;   // flat: thẻ thấp, tên số đứng bên phải số
         // 1 số %, khung đủ rộng: thêm vòng tròn
       const V = same(ctx, list.flatMap((it) => wide(it.beat.value)), { size: one ? 260 : 150, min: 44, maxW: tw, maxH: flat ? h - 30 - (share ? 60 : 0) : h * 0.44, weight: 800 });
@@ -206,7 +204,7 @@
           if (dial) {
             const r = Math.min(h * 0.34, w * 0.16), rx = x + w - r * 1.21 - w * 0.06, track = solid ? "rgba(255,255,255,.28)" : th.soft[i];
             ring(ctx, rx, y + h / 2, r, r * 0.42, 0, 1, track);
-            ring(ctx, rx, y + h / 2, r, r * 0.42, 0, b.num / 100 * run * a, solid ? (th.look === "toi" ? th.on[i] : "#ffffff") : th.colors[i]);
+            ring(ctx, rx, y + h / 2, r, r * 0.42, 0, b.num / 100 * run * a, solid ? th.ringOn : th.colors[i]);
           }
           faded(ctx, a, () => value(c, it, L, cx, top + (vh - L.h) / 2, run, { align: "center", color: ink, maxW: tw }));
           if (bar && isShare(b)) pill(ctx, cx - tw * 0.4, top + vh + 6, tw * 0.8, bar, b.num / 100 * run * a, solid ? "rgba(255,255,255,.28)" : th.soft[i], solid ? th.on[i] : th.colors[i]);
@@ -248,14 +246,14 @@
           });
         });
       });
-      const p = ease("outBack", progress(c.t, first.start + 0.15, 0.4)), dark = th.look === "sang";
+      const p = ease("outBack", progress(c.t, first.start + 0.15, 0.4));
       if (p > 0) {
         const cx = area.x + area.w / 2, cy = area.y + hb / 2, L = Draw.layout(ctx, "VS", { size: badgeR * 0.8, min: 24, maxW: badgeR * 2, weight: 800 });
         ctx.save();
         ctx.translate(cx, cy);
         ctx.scale(p, p);
-        Draw.box(ctx, -badgeR, -badgeR, badgeR * 2, badgeR * 2, badgeR, dark ? th.text : "#ffffff");
-        Draw.drawText(ctx, L, 0, -L.h / 2, { align: "center", color: dark ? "#ffffff" : th.look === "toi" ? th.on[0] : th.text });
+        Draw.box(ctx, -badgeR, -badgeR, badgeR * 2, badgeR * 2, badgeR, th.vsBg);
+        Draw.drawText(ctx, L, 0, -L.h / 2, { align: "center", color: th.vsInk });
         ctx.restore();
       }
       const both = TONE.map((i) => th.colors[i]), wideX = { x: area.x - 64, w: area.w + 128 };
@@ -308,7 +306,7 @@
     const V = same(ctx, list.flatMap((it) => wide(it.beat.value)), { size: Math.min(92, h * 0.52, wide1 * 0.15), min: 26, maxW: wide1 * 0.36, maxH: h * 0.9, weight: 800 });
     const vw = Math.max(...list.map((it) => V(it.beat.value).w)), left = pad + dot + pad * 0.8;
     const N = same(ctx, list.map((it) => it.beat.label), { size: Math.min(58, h * 0.38), min: 24, maxW: wide1 - left - vw - pad * 1.7, maxH: h * 0.86, weight: 600 });
-    faded(ctx, c.enter, () => ring(ctx, cx, cy, r, width, 0, 1, th.look === "toi" ? th.card : "#e9e6ee"));
+    faded(ctx, c.enter, () => ring(ctx, cx, cy, r, width, 0, 1, th.track));
     let from = 0;
     list.forEach((it, k) => {
       const b = it.beat, i = k % 4, { a, on } = state(c, it), run = runOf(c, it), y = y0 + (h + gap) * Math.floor(k / cols), x = box.x + (wide1 + gap) * (k % cols), L = V(b.value), M = N(b.label), share = b.num / sum, color = k > 3 ? th.more[k - 4] : th.colors[i], slit = Math.min(0.003, share * 0.2), ink = k > 3 ? color : th.ink[i];

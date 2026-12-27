@@ -12,7 +12,6 @@
   const PEN = 0.35;            // giây một mảng màu trượt vào
   const SIDE = 600, TOP = 440; // bề ngang cột màu (khung ngang), chiều cao dải màu (khung dọc) của kiểu Khối màu
   const LEAVE = 0.25;          // giây hình trong cột mờ đi trước khi hình sau vào
-  const PANEL = ["quote", "timeline", "pyramid"];   // loại cảnh vẽ kiểu cũ, đặt trên 1 thẻ lớn cho khỏi trống
 
   // ---------- ảnh vẽ sẵn ----------
   const ROOM = 36e6;   // tổng điểm ảnh được giữ (~144 MB); đầy thì bỏ ảnh lâu không dùng nhất
@@ -58,11 +57,11 @@
     const { W, H } = F;
     ctx.fillStyle = th.bg;
     ctx.fillRect(0, 0, W, H);
-    if (th.look === "sang") {
+    if (th.ground === "dots") {
       disc(ctx, W - 140, 60, 330, th.glow);
       disc(ctx, 90, H - 20, 270, th.glow2);
       for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) disc(ctx, W - 280 + i * 40, H - 180 + j * 40, 6, "#e9dcc3");
-    } else if (th.look === "toi") {
+    } else if (th.ground === "glow") {
       const g = ctx.createLinearGradient(0, 0, W, H);
       g.addColorStop(0, "#1a1650");
       g.addColorStop(1, "#0d0b2b");
@@ -216,13 +215,8 @@
     deco(ctx, x, y, w, h, 0);
   }
 
-  function faded(ctx, a, fn) {
-    if (a <= 0) return;
-    ctx.save();
-    ctx.globalAlpha *= Math.min(1, a);
-    fn();
-    ctx.restore();
-  }
+  // Đà nảy (outBack) có lúc quá 1: chặn ở 1.
+  const faded = (ctx, a, fn) => Draw.faded(ctx, Math.min(1, a), fn);
 
   // ---------- phần dưới cùng của cảnh ----------
   function headOf(sc) { return sc.beats.length && sc.beats[0].kind === "heading" ? sc.beats[0].text : sc.title; }
@@ -234,17 +228,17 @@
     if (!th.look) return null;
     let key = null, tone = -1;
     return scenes.map((sc, i) => {
-      const own = sc.type === "title" ? "#" + i : headOf(sc) || "canh" + i, pics = !!stage[i] && stage[i].pics.length > 0;
+      const shape = Core.typeOf(sc.type).shape, own = shape === "intro" ? "#" + i : headOf(sc) || "canh" + i, pics = !!stage[i] && stage[i].pics.length > 0;
       if (own !== key) { key = own; tone++; }
-      const kind = sc.type === "title" || sc.type === "kinetic" ? "kin" : sc.type === "compare" && !pics ? "doi" : headOf(sc) ? "cot" : "";
-      const part = th.look === "khoi" ? kind : "", inside = part === "cot" && pics && !vertical;
+      const kind = shape === "intro" || shape === "punch" ? "kin" : shape === "split" && !pics ? "doi" : headOf(sc) ? "cot" : "";
+      const part = th.blocks ? kind : "", inside = part === "cot" && pics && !vertical;
       return { tone: tone % 4, part, key, stage: inside ? { ...stage[i], pics: [] } : stage[i], icons: part === "cot" ? shown(sc, timing.scenes[i], inside ? stage[i].pics : []) : [] };
     });
   }
 
   // Các hình lần lượt hiện trong cột: hình của mục đang đọc, và {hình} trong lời (giữ tới hình sau) → [{icon, start, end, size}].
   function shown(sc, tm, pics) {
-    const own = sc.type === "pic" ? [] : sc.beats.flatMap((b, j) => (b.kind === "heading" ? [] : [{ icon: b.pic, own: true, start: tm.beats[j].start, size: 320 }]));
+    const own = !Core.typeOf(sc.type).colIcons ? [] : sc.beats.flatMap((b, j) => (b.kind === "heading" ? [] : [{ icon: b.pic, own: true, start: tm.beats[j].start, size: 320 }]));
     const out = [];
     let cur = null;
     for (const e of [...own, ...pics.map((p) => ({ icon: p.pic, start: p.start, size: 400 }))].sort((a, b) => a.start - b.start)) {
@@ -276,13 +270,13 @@
     const p = i === 0 || same(i - 1) ? 1 : ease("outCubic", progress(t, tm.start, PEN)), stay = same(i + 1) ? 1 : 1 - out;
     c.tone = me.tone;
     c.part = me.part;
-    const big = sc.type === "title" || sc.type === "kinetic";
+    const shape = Core.typeOf(sc.type).shape, big = shape === "intro" || shape === "punch";
     if (big) c.th = { ...th, hero: F.vertical ? 1.25 : 1.2 };
     if (!me.part) return;
     const own = sc.beats[0].kind === "heading", b0 = tm.beats[0], color = th.colors[me.tone];
     faded(ctx, stay, () => {
       if (me.part === "kin") {
-        const chot = sc.type === "kinetic", k = chot ? "#ffd23f" : sc.beats[0].level === 1 ? th.colors[3] : color, on = chot ? th.text : k === th.colors[1] ? th.on[1] : "#ffffff";
+        const chot = shape === "punch", k = chot ? "#ffd23f" : sc.beats[0].level === 1 ? th.colors[3] : color, on = chot ? th.text : k === th.colors[1] ? th.on[1] : "#ffffff";
         c.th = { ...c.th, text: on, slab: chot ? "#ffffff" : k === th.colors[1] ? "#ffffff" : "#ffd23f", accent: chot ? th.accent : on === "#ffffff" ? "#ffd23f" : on, second: chot ? th.second : on };
         wash(ctx, 0, (1 - p) * F.H, F.W, F.H, k);
         return;
@@ -368,7 +362,7 @@
       faded(ctx, a * c.enter, () => card(ctx, area.x, area.y, area.w, area.h, th, { fill: th.soft[c.tone], deco: true }));
       k = 1 - a;
     }
-    if (!PANEL.includes(sc.type)) return area;
+    if (Core.typeOf(sc.type).shape !== "panel") return area;   // panel: cảnh vẽ kiểu cũ, đặt trên 1 thẻ lớn cho khỏi trống
     faded(ctx, k * progress(t, tm.start, 0.25), () => card(ctx, area.x, area.y, area.w, area.h, th));
     const px = Math.min(64, area.w * 0.04), py = Math.min(44, area.h * 0.05);
     return { x: area.x + px, y: area.y + py, w: area.w - px * 2, h: area.h - py * 2 };
