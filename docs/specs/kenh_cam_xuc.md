@@ -44,6 +44,19 @@ Số giây dưới đây là của tập đầu, để hình dung thứ tự, kh
 Trước khi làm tập nào thì mở nguồn gốc của tập đó kiểm lại số. Phần lớn thí nghiệm làm ở nước ngoài: lời đọc phải nói ra, không nói thành «ai cũng vậy».
 **Video dài (YouTube):** 4–5 tập cùng một câu hỏi lớn viết lại thành 1 bài 8–10 phút, ví dụ «Vì sao mình cứ tưởng ai cũng đang nhìn mình» (tập 1, 6, 8, 3). Viết lại lời nối, không dán các bản ngắn vào nhau.
 
+## 3b. Cổng cốt truyện (từ 27/12/2026, trước khi viết lời, 0đ)
+Vì sao có: «Tin nhắn» sửa lời 3 đời, Gemini cho Hồn 5/5, người dùng vẫn thấy «bình thường, coi xíu là thoát». Lỗi ở cốt, không ở câu chữ. Trả lời đủ 6 câu, **rớt 1 câu là đổi chuyện, chưa được viết lời**:
+1. **Giây đầu thấy ai đang làm việc gì sai hoặc nguy?** Một hành động thấy được bằng mắt, không phải lời giới thiệu, không phải kết quả.
+2. **Mất gì nếu hỏng?** Nói được bằng 1 câu cụ thể (mất bạn, bị đọc tên trước cả nhà). «Thì cũng không sao» là rớt.
+3. **Sao phải ngay bây giờ?** Có hạn chót đang tới gần, thấy hoặc nghe được.
+4. **Mỗi 15–20 giây câu hỏi trong đầu người xem đổi một lần**, nối bằng «nhưng», «vì vậy», không phải «rồi». Một trò cười không lặp quá 2 lần.
+5. **Người xem tưởng gì, thật ra là gì, vì sao đẹp hơn?** Hiểu cú lật mà không phải nhớ một câu nói thoáng qua.
+6. **Bỏ hết lời kể, nhìn hình còn hiểu ai muốn gì không?** Nhân vật không tự giải thích mình; Cục Lo không nói.
+
+**Đo chỗ thoát** (sau khi có lời, trước khi đưa người dùng): câu lệnh mẫu ở `scripts/prompts/do_cho_thoat.txt`, ≥ 2 agent mới, luôn kèm 1 chuyện đã bị chê làm mốc. Tiêu chuẩn chính là **có lướt hay không**, điểm chỉ để tham khảo.
+**Luật dừng:** bị chê «bình thường», «không chạm», «không cuốn» → quay về 6 câu trên, cấm chỉ sửa đoạn kết. Quá 2 lần thì bỏ chuyện.
+**Người thật:** cho 2 người xem 15 giây đầu rồi dừng. Họ hỏi «rồi sao nữa?» thì cho xem hết và nhờ kể lại; không hỏi thì quay về cổng này, chưa vẽ bản nét.
+
 ## 4. Bộ chấm mới
 | Nhóm | Mục | Cách dùng |
 |---|---|---|

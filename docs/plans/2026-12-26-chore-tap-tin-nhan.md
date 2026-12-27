@@ -1,5 +1,5 @@
 # Tập «Tin nhắn»: phim 3D đầu tiên của Ngơ, kết đám cưới
-Trạng thái: Đang làm · Người làm: Claude
+Trạng thái: Hoãn · Người làm: Claude
 Nhánh: chore/tap-tin-nhan-nhap · PR: — · Tạo: 2026-12-26 · Cập nhật: 2026-12-26
 
 ## Nhật ký
@@ -18,6 +18,7 @@ Nhánh: chore/tap-tin-nhan-nhap · PR: — · Tạo: 2026-12-26 · Cập nhật:
 - 2026-12-26 (khuya): viết lại lời 5 bản, bản chốt `workspace_data/tap/tin-nhan/loi_v5/chot.txt`: người bạn (chú rể) kể ngôi «tui», kể xuôi, không quay ngược. · Bước tiếp: người dùng gật lời → 2 người thật chưa xem kể lại đúng → xin phép tiền giọng → đổi thứ tự cảnh, thêm Cục Lo thứ hai, sửa khung chat.
 - 2026-12-26 (khuya, phim thử bản mới): tập `tin-nhan-ban` đã đọc giọng (≈ 360đ), dựng nháp trọn phim 107 giây, Gemini 2 vòng ĐẠT (nền 4,4, hồn 4,5), đã gửi người dùng. Kho thêm phòng người bạn nhìn từ trước, sân trường, Cục Lo thứ hai, ngồi cạnh nhau ở quán phở. Sửa sẵn cho bản thật, chưa vẽ lại: thiệp giơ cao khỏi phụ đề, chữ mở phim giữ lâu hơn, im thêm nửa giây trước câu chốt. · Bước tiếp: người dùng ưng → 2 người CHƯA xem kể lại đúng chuyện → chạy lại `tieng.py`, `tieng_nen.py moi`, vẽ thật → soát sạch → gộp.
 - 2026-12-27 (phim thử lời mới): người dùng chê bản trước «chưa chạm cảm xúc và bất ngờ» → viết lại 9 bản, cho người lạ đọc so mù; lật: người chê bạn nhát còn nhát hơn, hai đứa xóa cùng một câu. Đọc giọng thêm ~200đ. Kho thêm thiệp nhàu, động tác vuốt thiệp, phòng bạn chưa lộ chuyện cưới, tô ăn chung. Tập `tin-nhan-lat`, 116 giây; Gemini chấm nháp ĐẠT (nền 4,8, hồn 5). Còn: Cục Lo len đỏ bị cắt mép và chữ «Thành Hôn» bị cắt ở giây 111. Bước tiếp: người dùng xem và cho sao → sửa 2 chỗ đó → 2 người CHƯA xem kể lại đúng chuyện → vẽ thật → soát sạch → gộp.
+- 2026-12-27: người dùng xem bản có cú lật: «bình thường quá, coi xíu là thoát», chê Cục Lo. Bỏ chuyện này · Bước tiếp: [2026-12-27-chore-giu-chan-nguoi-xem.md](2026-12-27-chore-giu-chan-nguoi-xem.md).
 
 ## Bối cảnh
 Mục tiêu: ra 1 video đăng được, người dùng cho ≥ 4 sao và **thấy gì đó** ở đoạn cuối. Rủi ro lớn nhất là dựng xong 3D mới biết chuyện không chạm, nên phải cảm được ở bản nháp rẻ trước.
