@@ -7,7 +7,7 @@ import random
 from array import array
 from typing import Any
 
-from chung import Loi
+from chung import Loi, _so
 
 Su_kien = tuple[float, str, float]  # (giây, tên tiếng động, to nhỏ)
 
@@ -57,6 +57,25 @@ def tim_chu(cau: dict[str, Any], cum: str) -> float:
         if chu[i:i + len(can)] == can:
             return cau["chu"][i][1]
     raise Loi(f"tiếng động: không thấy «{cum}» trong câu {cau['k']}: {cau['loi']}")
+
+
+def moc(m: Any, cau: dict[str, Any], cho: str) -> float:
+    """[khóa câu, "cụm từ" | "" đầu câu | "$" cuối câu, giây cộng thêm] → giây của video. `cho`: chỗ nói tới trong câu báo lỗi."""
+    if not (isinstance(m, list) and 1 <= len(m) <= 3 and all(isinstance(s, str) for s in m[:2]) and (len(m) < 3 or _so(m[2], -3600, 3600))):
+        raise Loi(f'{cho}: mốc phải là [khóa câu, "cụm từ", giây cộng thêm], đang là {m}')
+    if m[0] not in cau:
+        raise Loi(f"{cho}: không có câu «{m[0]}»")
+    c, tai = cau[m[0]], m[1].strip() if len(m) > 1 else ""
+    if not tai:
+        t = c["tu"]
+    elif tai == "$":
+        t = c["den"]
+    else:
+        try:
+            t = tim_chu(c, tai)
+        except Loi:
+            raise Loi(f"{cho}: không thấy «{tai}» trong câu {c['k']}: {c['loi']}") from None
+    return t + (m[2] if len(m) > 2 else 0)
 
 
 def su_kien(ds: list[dict[str, Any]], du: dict[str, Any]) -> list[Su_kien]:

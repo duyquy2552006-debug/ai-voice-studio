@@ -12,7 +12,8 @@ tap.json: {"ten": "ten-file", "loi": [["K1", "lời câu 1"], …], "giong": [{"
   "toi_da": 3.6 (tiếng/giây, 2–6; câu người kể nhanh hơn thì tieng.py tự hãm; không ghi = giữ nguyên),
   "video_dai": true (bản dài: soat.py cho tới 1 giờ thay vì 3 phút),
   "luot": [{"cau": ["K1", "K2"], "kieu": "hai"}] (câu nào chung 1 lượt đọc; kieu không ghi = "nen"; khai thì phải đủ mọi câu, đúng thứ tự),
-  "tieng_dong": [{"cau": "K1", "tai": "cụm từ | để trống = đầu câu | $ = cuối câu", "them": -.1, "am": "vut", "to": .3, "lap": 3, "cach": .4}]}
+  "tieng_dong": [{"cau": "K1", "tai": "cụm từ | để trống = đầu câu | $ = cuối câu", "them": -.1, "am": "vut", "to": .3, "lap": 3, "cach": .4}],
+  "nhac": [nhạc và tiếng nền, mẫu ở đầu nhac.py]}
 «cau» của giọng xếp đúng thứ tự nhịp trong dự án, null = bỏ nhịp đó; câu có ở 2 dự án thì lấy dự án sau.
 Không ghi «giong» mà thư mục tập có du_an.txt (mã dự án do doc.py ghi) thì lấy dự án đó, mỗi câu 1 nhịp theo đúng thứ tự lời.
 """
@@ -31,11 +32,13 @@ DAY = Path(__file__).resolve().parent
 ROOT = DAY.parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
+from fastapi import HTTPException  # noqa: E402
+
 import vi_text  # noqa: E402
 from edge_cdp import Edge  # noqa: E402
 
 TAP = ROOT / "workspace_data" / "tap"
-CO = {"ten", "loi", "giong", "bo_cum", "vai", "nghi", "nghi_thuong", "dau", "cuoi", "tieng_dong", "toi_da", "luot", "video_dai"}
+CO = {"ten", "loi", "giong", "bo_cum", "vai", "nghi", "nghi_thuong", "dau", "cuoi", "tieng_dong", "nhac", "toi_da", "luot", "video_dai"}
 TOI_DA = (2, 6)  # khoảng hợp lệ của «toi_da»: ngoài khoảng này tiếng Việt nghe lê thê hoặc hãm không còn tác dụng
 NHAN_VAT_CAO = 2  # nửa cung: đổi giọng từ mức này là nhân vật (đọc nhanh tùy ý); thấp hơn vẫn là người kể
 
@@ -65,7 +68,7 @@ def kiem_tap(d: Any) -> dict[str, Any]:
     """tap.json đúng mẫu → trả lại kèm giá trị mặc định. Sai thì nói rõ sai chỗ nào."""
     if not isinstance(d, dict) or not set(d) <= CO:
         raise Loi(f"tap.json có mục lạ: {sorted(set(d) - CO) if isinstance(d, dict) else d}")
-    d = {"giong": [], "bo_cum": {}, "vai": {}, "nghi": {}, "nghi_thuong": .28, "dau": .25, "cuoi": 2.0, "tieng_dong": [], "toi_da": None, "luot": [], "video_dai": False, **d}
+    d = {"giong": [], "bo_cum": {}, "vai": {}, "nghi": {}, "nghi_thuong": .28, "dau": .25, "cuoi": 2.0, "tieng_dong": [], "nhac": [], "toi_da": None, "luot": [], "video_dai": False, **d}
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", str(d.get("ten") or "")):
         raise Loi("tap.json: «ten» chỉ gồm chữ không dấu, số, gạch ngang (thành tên file video)")
     loi = d.get("loi")
@@ -83,6 +86,9 @@ def kiem_tap(d: Any) -> dict[str, Any]:
     if not isinstance(d["video_dai"], bool):
         raise Loi("tap.json: «video_dai» chỉ nhận true hoặc false")
     d["luot"] = kiem_luot(d["luot"], khoa)
+    if d["nhac"] != []:
+        import nhac  # nạp muộn: nhac.py cần chung.py
+        nhac.kiem(d["nhac"])
     return d
 
 
@@ -167,6 +173,26 @@ def dau_tap(noi: Path) -> str:
     return hashlib.sha256((noi / "tap.json").read_bytes() + them.encode()).hexdigest()[:16]
 
 
+def dau_giong(noi: Path) -> str:
+    """Dấu của giọng trong các dự án phòng video mà tập lấy: đọc lại, kéo mốc, sửa lời là đổi. Dự án đã xóa thì rỗng."""
+    from routes import motion_store
+    ra = []
+    for ma in dict.fromkeys(x["du_an"] for x in doc_tap_tai(noi)["giong"]):
+        try:
+            p = motion_store.load_project(ma)
+        except HTTPException as exc:
+            if exc.status_code not in (400, 404):
+                raise
+            return ""
+        ra.append([ma, [[s[k] for k in ("take", "in", "out", "gain", "key", "beats")] for s in p["segments"]], [[[b["text"], b["say"]] for b in c["beats"]] for c in p["scenes"]]])
+    return hashlib.sha256(json.dumps(ra, ensure_ascii=False).encode()).hexdigest()[:16]
+
+
+def nhac_dau_giong(noi: Path, du: dict[str, Any]) -> str:
+    """Tập ghép từ trước khi có dấu giọng: không biết giọng có đổi không, chỉ nhắc."""
+    return "" if "giong_goc" in du else f"tiếng ghép bằng bản cũ, không biết có đúng giọng mới nhất không; chắc ăn thì chạy lại: tieng.py {noi.name}"
+
+
 def doc_cau(noi: Path) -> dict[str, Any]:
     """{"goc", "dai", "cau": [{"k", "tu", "den", "loi", "vai" (nếu có), "chu": [[chữ, giây]]}]} do tieng.py ghi."""
     if not (noi / "cau.json").is_file():
@@ -174,6 +200,8 @@ def doc_cau(noi: Path) -> dict[str, Any]:
     du = _doc_json(noi / "cau.json")
     if du.get("goc") != dau_tap(noi):
         raise Loi(f"tap.json đã đổi sau lần ghép tiếng cuối, chạy lại: tieng.py {noi.name}")
+    if du.get("giong_goc") and (nay := dau_giong(noi)) and nay != du["giong_goc"]:
+        raise Loi(f"giọng đã đọc lại hoặc sửa mốc sau lần ghép tiếng cuối, chạy lại: tieng.py {noi.name}")
     return du
 
 

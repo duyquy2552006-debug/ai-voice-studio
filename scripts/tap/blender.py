@@ -13,6 +13,7 @@ Cảnh nào không đổi thì không vẽ lại; tắt giữa chừng, chạy l
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import os
@@ -25,7 +26,7 @@ import time
 from array import array
 from collections import deque
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 import chung
 import dong
@@ -34,6 +35,7 @@ from chung import Loi, chay, doc_cau, doc_tap
 from khung_dia import FPS, Canh, doc_kho, don, du_khung, file_can, ghi_json, ghi_viec, nhan_canh, ten_thu_muc
 
 CO, NHAP = (1080, 1920), (540, 960)
+LUOT = 2  # chạy hơn 2 Blender cùng lúc không nhanh thêm mà tràn RAM
 TREO = 180  # giây Blender không in dòng nào thì coi là treo
 CUA_SO = .06  # giây tiếng quanh mỗi khung để đo độ to
 LECH_MIENG = .15  # miệng lệch hơn mức này so với lúc vẽ thì vẽ lại cảnh
@@ -42,24 +44,6 @@ HINH = (30, 15, 10)
 
 
 # ---------- canh.json → giây ----------
-def moc(m: Any, cau: dict[str, Any], cho: str) -> float:
-    if not (isinstance(m, list) and 1 <= len(m) <= 3 and all(isinstance(s, str) for s in m[:2]) and (len(m) < 3 or chung._so(m[2], -3600, 3600))):
-        raise Loi(f'canh.json, {cho}: mốc phải là [khóa câu, "cụm từ", giây cộng thêm], đang là {m}')
-    if m[0] not in cau:
-        raise Loi(f"canh.json, {cho}: không có câu «{m[0]}»")
-    c, tai = cau[m[0]], m[1].strip() if len(m) > 1 else ""
-    if not tai:
-        t = c["tu"]
-    elif tai == "$":
-        t = c["den"]
-    else:
-        try:
-            t = dong.tim_chu(c, tai)
-        except Loi:
-            raise Loi(f"canh.json, {cho}: không thấy «{tai}» trong câu {c['k']}: {c['loi']}") from None
-    return t + (m[2] if len(m) > 2 else 0)
-
-
 def doi_dien(dien: Any, cau: dict[str, Any], tu: float, ten: str) -> dict[str, list[dict[str, Any]]]:
     """Mốc «tai», «den» của từng mục → «t», «den» là số giây tính từ lúc cảnh bắt đầu."""
     if not isinstance(dien, dict) or not all(isinstance(ds, list) and all(isinstance(x, dict) for x in ds) for ds in dien.values()):
@@ -72,15 +56,15 @@ def doi_dien(dien: Any, cau: dict[str, Any], tu: float, ten: str) -> dict[str, l
             if "tai" not in x:
                 raise Loi(f"canh.json, {cho}: thiếu «tai»")
             moi = {k: v for k, v in x.items() if k != "tai"}
-            moi["t"] = round(moc(x["tai"], cau, cho) - tu, 3) + 0.0
+            moi["t"] = round(dong.moc(x["tai"], cau, f"canh.json, {cho}") - tu, 3) + 0.0
             if "den" in x:
-                moi["den"] = round(moc(x["den"], cau, cho) - tu, 3) + 0.0
+                moi["den"] = round(dong.moc(x["den"], cau, f"canh.json, {cho}") - tu, 3) + 0.0
             ra[ai].append(moi)
     return ra
 
 
-def doi_canh(d: Any, du: dict[str, Any]) -> tuple[str, list[Canh]]:
-    """Kiểm canh.json rồi xếp các cảnh lên giờ của video → (tên kho, cảnh)."""
+def doi_canh(d: Any, du: dict[str, Any], tu_dau: bool = True) -> tuple[str, list[Canh]]:
+    """Kiểm canh.json rồi xếp các cảnh lên giờ của video → (tên kho, cảnh). Cảnh đầu luôn tính từ giây 0, trừ khi tu_dau = False."""
     if not isinstance(d, dict) or set(d) - {"hinh"} != {"kho", "canh"}:
         raise Loi('canh.json phải là {"kho": tên kho, "hinh": số hình mỗi giây (bỏ được), "canh": [cảnh, …]}')
     if not isinstance(d["kho"], str) or not re.fullmatch(r"[a-z0-9_]+", d["kho"]):
@@ -98,8 +82,8 @@ def doi_canh(d: Any, du: dict[str, Any]) -> tuple[str, list[Canh]]:
             raise Loi(f"canh.json: có 2 cảnh cùng tên {ten}")
         if "tu" not in x:
             raise Loi(f"canh.json, cảnh {ten}: thiếu «tu» (lúc cảnh bắt đầu)")
-        t = moc(x["tu"], cau, f"cảnh {ten}, mục tu")
-        t = t if i else 0.0
+        t = dong.moc(x["tu"], cau, f"canh.json, cảnh {ten}, mục tu")
+        t = t if i or not tu_dau else 0.0
         bat = math.floor(t * FPS + .5)
         if ra and bat <= ra[-1]["bat"]:
             raise Loi(f"canh.json, cảnh {ten}: «tu» (giây {t:.2f}) phải sau cảnh {ra[-1]['ten']} (giây {ra[-1]['tu']:.2f})")
@@ -200,9 +184,45 @@ class Sap(Loi):
     """Blender tắt ngang (trình điều khiển đồ họa sập), không phải lỗi của kho hay canh.json."""
 
 
-def goi_blender(lenh: list[str], kho: Path, viec: Path, can: dict[str, tuple[int, int]]) -> None:
-    """Chạy quay_phim.py. can = {tên cảnh: (khung đã có, tổng khung)}, để báo tiến độ thưa kèm thời gian còn lại."""
-    p = subprocess.Popen([*lenh, "-b", "--factory-startup", "--gpu-backend", "vulkan", "--python-exit-code", "1", "-P", str(kho / "quay_phim.py"), "--", str(viec)],
+@contextlib.contextmanager
+def cho_luot(kho: Path) -> Iterator[None]:
+    """Tối đa LUOT Blender cùng lúc trên máy này, tới sau thì chờ. Chương trình tắt thì hệ điều hành tự nhả chỗ."""
+    (kho / "_ra").mkdir(exist_ok=True)
+    bao = False
+    while True:
+        for k in range(1, LUOT + 1):
+            f = open(kho / "_ra" / f"luot_{k}", "a+")  # noqa: SIM115
+            try:
+                f.seek(0)
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                f.close()
+                continue
+            try:
+                yield
+            finally:
+                f.close()
+            return
+        if not bao:
+            print(f"  Đang có {LUOT} Blender chạy, chờ tới lượt.", flush=True)
+            bao = True
+        time.sleep(1)
+
+
+def goi_blender(lenh: list[str], kho: Path, lenh_ve: Path, tham: list[str], can: dict[str, tuple[int, int]]) -> None:
+    """Chờ tới lượt rồi chạy _goi_blender."""
+    with cho_luot(kho):
+        _goi_blender(lenh, lenh_ve, tham, can)
+
+
+def _goi_blender(lenh: list[str], lenh_ve: Path, tham: list[str], can: dict[str, tuple[int, int]]) -> None:
+    """Chạy 1 script Python trong Blender (quay_phim.py của kho, hoặc phac_ve.py). can = {tên cảnh: (khung đã có, tổng khung)}, để báo tiến độ thưa kèm thời gian còn lại."""
+    p = subprocess.Popen([*lenh, "-b", "--factory-startup", "--gpu-backend", "vulkan", "--python-exit-code", "1", "-P", str(lenh_ve), "--", *tham],
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
                          env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     q: queue.Queue[str | None] = queue.Queue()
@@ -312,7 +332,7 @@ def lam(ds: list[str]) -> int:
         print(f"Vẽ {sum(n - da for da, n in can.values())} khung của {len(ve)} cảnh ({co[0]}x{co[1]}).", flush=True)
         while True:
             try:
-                goi_blender(lenh, kho, (khung / "viec.json").resolve(), can)
+                goi_blender(lenh, kho, kho / "quay_phim.py", [str((khung / "viec.json").resolve())], can)
                 break
             except Sap:  # chip Intel hay sập sau vài trăm khung: vẽ thêm được khung nào thì mở lại, vẽ tiếp
                 moi = {c["ten"]: (sum((c["thu"] / f"{j:04}.jpg").is_file() for j in range(0, c["n"], c["buoc"])), can[c["ten"]][1]) for c in canh if c["ten"] in can}
