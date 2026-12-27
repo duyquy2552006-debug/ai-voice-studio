@@ -70,6 +70,8 @@ def get_audio_capabilities(force_refresh: bool = False) -> dict[str, Any]:
                 [ffmpeg_path, "-hide_banner", "-filters"],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 check=False,
                 timeout=8,
             )
@@ -188,9 +190,16 @@ def _run_subprocess(cmd: list[str]) -> subprocess.CompletedProcess[str]:
     resolved_cmd = list(cmd)
     if resolved_cmd and resolved_cmd[0] in ("ffmpeg", "ffprobe"):
         resolved_cmd[0] = _require_bin(resolved_cmd[0])
-    proc = subprocess.run(resolved_cmd, capture_output=True, text=True, check=False)
+    proc = subprocess.run(
+        resolved_cmd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
     if proc.returncode != 0:
-        raise RuntimeError(f"FFmpeg/FFprobe failed ({proc.returncode}): {proc.stderr.strip()}")
+        raise RuntimeError(f"FFmpeg/FFprobe failed ({proc.returncode}): {(proc.stderr or '').strip()}")
     return proc
 
 
@@ -270,7 +279,14 @@ def _measure_loudnorm_stats(input_path: Path, target_lufs: float = -16.0) -> dic
         "null",
         "-",
     ]
-    pass1_proc = subprocess.run(pass1_cmd, capture_output=True, text=True, check=False)
+    pass1_proc = subprocess.run(
+        pass1_cmd,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
     if pass1_proc.returncode != 0:
         return None
     return _extract_loudnorm_stats(pass1_proc.stderr)
