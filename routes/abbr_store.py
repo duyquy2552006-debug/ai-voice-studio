@@ -57,7 +57,7 @@ def _load_abbreviations(for_tts: bool = False) -> dict[str, str]:
                 return {}
             raise
         try:
-            return _clean_abbreviations(json.loads(raw.decode("utf-8")), strict=False)
+            return _clean_abbreviations(json.loads(raw.decode("utf-8-sig")), strict=False)  # -sig: sửa tay bằng Notepad có BOM
         except (UnicodeDecodeError, json.JSONDecodeError, HTTPException):
             backup = ABBR_FILE.with_name(f"abbreviations.corrupt-{int(time.time())}-{uuid.uuid4().hex[:6]}.json")
             try:

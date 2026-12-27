@@ -25,7 +25,7 @@ COMPARE = 10  # số video trước đem so
 def _doc(path: Path) -> dict[str, Any]:
     """File thiếu, hỏng, sai kiểu → {}: 1 video hỏng không được làm chết cả bảng."""
     try:
-        data = json.loads(_retry_locked(lambda: path.read_text(encoding="utf-8")))
+        data = json.loads(_retry_locked(lambda: path.read_text(encoding="utf-8-sig")))
     except (OSError, ValueError, RecursionError):
         return {}
     return data if isinstance(data, dict) else {}

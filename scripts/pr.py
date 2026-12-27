@@ -122,7 +122,8 @@ def la_feat(title: str) -> bool:
 
 
 def can_smoke(files: list[str]) -> bool:
-    return any(f.startswith(("static/", "routes/motion", "routes/polish.py")) for f in files)
+    app = ("server.py", "vi_text.py", "tts_engine.py", "dsp.py", "agy_cli.py")  # file gốc mà máy chủ nạp
+    return any(f.startswith(("static/", "routes/")) or f in app for f in files)
 
 
 def smoke_dat(code: int, out: str) -> bool:

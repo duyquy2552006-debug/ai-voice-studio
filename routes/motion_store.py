@@ -95,7 +95,7 @@ def _write(proj: Project) -> dict[str, Any]:
 
 
 def _read(path: Path) -> dict[str, Any]:
-    raw = json.loads(_retry_locked(lambda: path.read_text(encoding="utf-8")))
+    raw = json.loads(_retry_locked(lambda: path.read_text(encoding="utf-8-sig")))  # -sig: sửa tay có BOM
     return Project.model_validate(raw).model_dump(by_alias=True)
 
 

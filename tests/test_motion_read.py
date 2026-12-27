@@ -233,7 +233,7 @@ def test_loi_google_khong_lo_va_khong_de_rac() -> None:
         (_chu(429, MA), 429, "hết lượt"),
         (_chu(503, MA), 502, "mã 503"),
         (lambda: httpx.ConnectError(f"hỏng {MA} {KEY}"), 502, "mạng"),
-        (lambda: httpx.ReadTimeout(MA), 502, "mạng"),
+        (lambda: httpx.ReadTimeout(MA), 502, "tính tiền"),
         (lambda: httpx.Response(200, json={"steps": [], "note": MA}), 502, "Không lấy được tiếng"),
         (lambda: httpx.Response(200, text=f"khong phai json {MA}"), 502, "Không lấy được tiếng"),
         (lambda: ValueError(f"Gemini TTS lỗi (999) {MA}"), 502, "Không lấy được tiếng"),

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import time
 import webbrowser
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from pydantic import BaseModel, Field
 import dsp
 import vi_text
 
+from routes import motion_export, motion_read
 from routes.abbr_store import _load_abbreviations, _save_abbreviations
 from routes.common import _cleanup_temp_files, _temp_usage_stats
 
@@ -39,6 +41,21 @@ class AbbreviationsRequest(BaseModel):
 
 
 router = APIRouter()
+EXPORT_IDLE_SEC = 600.0  # lâu vậy không có khúc hình mới: tab đã đóng ngang, không coi là đang xuất nữa
+
+
+def _dang_xuat() -> bool:
+    if motion_export._JOINING:
+        return True
+    with motion_export._LOCK:
+        parts = [job.path for job in motion_export._JOBS.values()]
+    for part in parts:
+        try:
+            if time.time() - part.stat().st_mtime < EXPORT_IDLE_SEC:
+                return True
+        except OSError:
+            continue
+    return False
 
 
 @router.get("/api/health")
@@ -53,6 +70,8 @@ def health() -> dict[str, Any]:
         "dsp_mode": caps["dsp_mode"],
         "temp_files_count": temp_count,
         "temp_size_mb": temp_mb,
+        # .bat/.sh/extension hỏi trước khi tắt máy chủ: tắt lúc này là mất tiền giọng hoặc mất video đang xuất.
+        "busy": bool(motion_read._BUSY) or _dang_xuat(),
     }
 
 
