@@ -13,13 +13,11 @@ Cảnh nào không đổi thì không vẽ lại; tắt giữa chừng, chạy l
 
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import os
 import queue
 import re
-import shutil
 import subprocess
 import sys
 import threading
@@ -33,16 +31,14 @@ import chung
 import dong
 import tieng
 from chung import Loi, chay, doc_cau, doc_tap
+from khung_dia import FPS, Canh, doc_kho, don, du_khung, file_can, ghi_json, ghi_viec, nhan_canh, ten_thu_muc
 
-FPS = 30
 CO, NHAP = (1080, 1920), (540, 960)
 TREO = 180  # giây Blender không in dòng nào thì coi là treo
 CUA_SO = .06  # giây tiếng quanh mỗi khung để đo độ to
 LECH_MIENG = .15  # miệng lệch hơn mức này so với lúc vẽ thì vẽ lại cảnh
-BO_QUA = {"thu", "_ra", "__pycache__", "kiem_kho.py"}  # thứ trong kho mà đổi thì khung không đổi
 HINH = (30, 15, 10)
 
-Canh = dict[str, Any]  # {"ten", "tu": giây bắt đầu, "bat": khung bắt đầu, "n": số khung, "buoc": vẽ 1 khung mỗi mấy khung, "viec": mục gửi cho kho}
 
 
 # ---------- canh.json → giây ----------
@@ -171,51 +167,6 @@ def giu_mieng(thu: Path, moi: dict[str, list[float]], n: int) -> tuple[bool, dic
     return False, {v: [lay(cu, v, j) if co[j] or j >= n else lay(moi, v, j) for j in range(dai)] for v in vai_ca}
 
 
-# ---------- khung trên đĩa ----------
-def doc_kho(kho: Path) -> dict[str, bytes]:
-    """Nội dung mọi file .py của kho lúc này. Đọc 1 lần trước khi vẽ, để sửa kho giữa chừng không làm lệch tên thư mục."""
-    ds = {f.relative_to(kho): f for f in kho.rglob("*.py")}
-    return {r.as_posix(): f.read_bytes() for r, f in ds.items() if not BO_QUA & set(r.parts)}
-
-
-def file_can(file: dict[str, bytes], viec: Canh) -> list[str]:
-    """Các file kho mà cảnh này cần. Món (mon/<tên>.py) chỉ tính khi cảnh, phần lõi hoặc món đang dùng gọi tên:
-    thêm món mới cho cảnh sau thì cảnh đã vẽ xong không phải vẽ lại."""
-    mon = {r: m[1] for r in file if (m := re.fullmatch(r"mon/(\w+)\.py", r)) and m[1] != "__init__"}
-    can = {r for r in file if r not in mon}
-    moi = json.dumps(viec, ensure_ascii=False).encode() + b"".join(file[r] for r in can if not r.startswith("mon/"))
-    while moi:
-        them = [r for r, ten in mon.items() if r not in can and re.search(rb"\b" + ten.encode() + rb"\b", moi)]
-        can.update(them)
-        moi = b"\n".join(file[r] for r in them)
-    return sorted(can)
-
-
-def dau_kho(file: dict[str, bytes], viec: Canh) -> str:
-    return hashlib.sha256(b"".join(r.encode() + b"\0" + file[r] + b"\0" for r in file_can(file, viec))).hexdigest()
-
-
-def ten_thu_muc(c: Canh, co: tuple[int, int], file: dict[str, bytes]) -> str:
-    goc = json.dumps([c["viec"], co, FPS, c["buoc"], dau_kho(file, c["viec"])], ensure_ascii=False, sort_keys=True)
-    return f"{c['ten']}-{hashlib.sha256(goc.encode()).hexdigest()[:12]}"
-
-
-def du_khung(thu: Path, n: int, buoc: int) -> bool:
-    return len(chung.doc_mat(thu)) >= n and all((thu / f"{j:04}.jpg").is_file() for j in range(0, n, buoc))
-
-
-def don(khung: Path, dang_dung: set[str]) -> None:
-    for d in khung.iterdir():
-        if d.is_dir() and d.name not in dang_dung and re.fullmatch(r"[a-z0-9-]+-[0-9a-f]{12}", d.name):
-            shutil.rmtree(d, ignore_errors=True)
-
-
-def ghi_json(f: Path, x: Any) -> None:
-    tam = f.with_suffix(".tam")
-    tam.write_text(json.dumps(x, ensure_ascii=False), encoding="utf-8")
-    tam.replace(f)
-
-
 # ---------- Blender ----------
 def ban_can(kho: Path) -> str:
     f = kho / "chung.py"
@@ -325,15 +276,18 @@ def lam(ds: list[str]) -> int:
     ve: list[dict[str, Any]] = []
     can: dict[str, tuple[int, int]] = {}
     thieu: list[str] = []
+    giu = {nhan_canh(khung, c, cc, file)["thu"].name for c in canh for cc in (CO, NHAP)}  # giữ cả khung nháp lẫn khung thật
+    canh = [nhan_canh(khung, c, co, file) for c in canh]
     for c in canh:
-        c["thu"] = khung / ten_thu_muc(c, co, file)
+        if c["thu"].is_dir():
+            ghi_viec(c, co, file)  # thư mục vẽ từ bản cũ chưa có
         lech, mieng = giu_mieng(c["thu"], c["mieng"], c["n"])
         if not lech and du_khung(c["thu"], c["n"], c["buoc"]):
             continue
         if chon and c["ten"] not in chon:
             thieu.append(c["ten"])
             continue
-        c["thu"].mkdir(parents=True, exist_ok=True)
+        ghi_viec(c, co, file)
         if lech:
             for f in [*c["thu"].glob("*.jpg"), c["thu"] / "mat.json"]:
                 f.unlink(missing_ok=True)
@@ -375,7 +329,7 @@ def lam(ds: list[str]) -> int:
         return 0
     ghi_json(khung / "khung.json", {"goc": goc, "nhap": nhap, "fps": FPS, "kho": {f"{ten_kho}/{r}": chung.dau_file(file[r]) for r in sorted({r for c in canh for r in file_can(file, c["viec"])})},
                                     "canh": [{"ten": c["ten"], "bat": c["bat"], "khung": c["n"], "buoc": c["buoc"], "thu_muc": c["thu"].name} for c in canh]})
-    don(khung, {ten_thu_muc(c, cc, file) for c in canh for cc in (CO, NHAP)})  # giữ cả khung nháp lẫn khung thật
+    don(khung, giu)
     print(f"DAT {khung / 'khung.json'} · {len(canh)} cảnh · vẽ {len(ve)} cảnh" + (" · bản NHÁP" if nhap else ""))
     return 0
 

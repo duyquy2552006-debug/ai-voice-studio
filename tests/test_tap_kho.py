@@ -96,12 +96,15 @@ def test_ve_nhap_luc_dang_xuat() -> None:
         assert not list(t.noi.glob("video/*.mp4"))
 
 
+DU = {"dai": 61, "cau": [{"k": "K1", "tu": 0, "den": 60}]}
+
+
 def test_cham_mat_roi_rac() -> None:
     def khung(gio: list[float]) -> list[dict]:
         return [{"t": g, "chu": [{"s": "một", "co": 60, "o": [450, 600, 550, 660], "ro": 1, "pd": True, "noi": 9}], "mat": [[400, 500, 700, 800]]} for g in gio]
 
-    assert soat.luat_de_mat(khung([1, 30, 60])) == [], "chạm 3 lần rời rạc không phải lỗi"
-    ra = soat.luat_de_mat(khung([1, 30, 30.1, 30.2, 30.3]))
+    assert soat.luat_de_mat(khung([1, 30, 60]), DU) == [], "chạm 3 lần rời rạc không phải lỗi"
+    ra = soat.luat_de_mat(khung([1, 30, 30.1, 30.2, 30.3]), DU)
     assert len(ra) == 1 and ra[0]["giay"] == 30 and "0.4 giây" in ra[0]["gi"], ra
 
 

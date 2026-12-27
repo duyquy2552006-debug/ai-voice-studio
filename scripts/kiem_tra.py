@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parent.parent
 PY = sys.executable
 ON_CI = os.environ.get("CI", "").strip().lower() in {"1", "true", "yes"}
 TAIL = 40
+# Bộ test lâu nhất (đo 27/12/2026) chạy trước, khỏi nằm chờ một mình ở cuối.
+CHAM = ("test_tap_doc.py", "test_tap_phim.py", "test_motion_review.py", "test_motion_timeline.py", "test_soat_tap.py", "test_tap.py")
 SHARED = re.compile(r"UPLOADS_DIR|OUTPUTS_DIR|DATA_DIR|workspace_data")
 
 
@@ -53,6 +55,7 @@ def main() -> int:
     # File chỉ dùng thư mục tạm riêng → chạy cùng lúc; file đụng workspace_data chung → nối đuôi nhau trong 1 làn.
     shared = [tf for tf in test_files if SHARED.search(tf.read_text(encoding="utf-8"))]
     lanes = [shared] + [[tf] for tf in test_files if tf not in shared]
+    lanes.sort(key=lambda lane: min((CHAM.index(tf.name) if tf.name in CHAM else len(CHAM) for tf in lane), default=len(CHAM)))
     with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 1)) as pool:
         ran = pool.map(lambda lane: [(tf, _run([PY, "-u", f"tests/{tf.name}"])) for tf in lane], lanes)
         results = dict(pair for lane in ran for pair in lane)

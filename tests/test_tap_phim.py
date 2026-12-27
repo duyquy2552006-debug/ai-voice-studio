@@ -261,6 +261,41 @@ def test_chi_ve_lai_cho_doi() -> None:
         assert t.vua_ve() == {} and t.bang()["nhap"] is False, "xem nháp không được làm mất khung thật"
 
 
+def _doi(du: dict[str, Any], mau: int) -> dict[str, Any]:
+    """Mọi câu lùi `mau` mẫu tiếng, làm tròn 3 số lẻ đúng như tieng.py ghi cau.json."""
+    t = lambda x: round(x + .0004 + mau / HZ, 3)  # noqa: E731
+    return {"dai": t(du["dai"]), "cau": [{**c, "tu": t(c["tu"]), "den": t(c["den"]), "chu": [[w, t(x + i * .00037)] for i, (w, x) in enumerate(c["chu"])]} for c in du["cau"]]}
+
+
+def test_xe_gio_le_khong_ve_lai() -> None:
+    """Đọc lại 1 câu đầu làm mọi câu sau xê một số lẻ: làm tròn lệch 1–2 phần nghìn giây không được coi là cảnh đổi."""
+    with _tap() as t:
+        file, khung = blender.doc_kho(t.kho), t.noi / "khung"
+        ten = lambda du, co=blender.CO: [blender.nhan_canh(khung, c, co, file)["thu"].name for c in blender.doi_canh(_canh(), du)[1]]  # noqa: E731
+        goc = [blender.nhan_canh(khung, c, blender.CO, file) for c in blender.doi_canh(_canh(), _doi(t.du, 0))[1]]
+        assert len({json.dumps(blender.doi_canh(_canh(), _doi(t.du, m))[1][1]["viec"]) for m in range(0, 2001, 7)}) > 1, "mẫu thử phải có lệch lẻ thật"
+        for c in goc:
+            blender.ghi_viec(c, blender.CO, file)
+        cu = [c["thu"].name for c in goc]
+        for m in range(0, 2001, 7):
+            assert ten(_doi(t.du, m)) == cu, f"dời {m} mẫu mà tên thư mục đổi"
+        assert not set(ten(t.du, blender.NHAP)) & set(cu), "khung nháp không được nhận nhầm khung thật"
+        d = _canh()
+        d["canh"][1]["dien"]["ngo"][0]["tai"][2] += .01
+        assert blender.nhan_canh(khung, blender.doi_canh(d, _doi(t.du, 0))[1][1], blender.CO, file)["thu"].name != cu[1], "dời mốc 0,01 giây là đổi thật"
+    with _tap() as t:
+        t.ve("--nhap")
+        t.ve()
+        cu = [c["thu_muc"] for c in t.bang()["canh"]]
+        for m in (5, 11, 17, 23, 1999):
+            du = _doi(t.du, m)
+            (t.noi / "cau.json").write_text(json.dumps({"goc": chung.dau_tap(t.noi), **du}), encoding="utf-8")
+            tieng.ghi_wav(t.noi / "giong.wav", array("h", [0] * m) + _tieng(.0004, 4))
+            ve = t.vua_ve()
+            assert [c["thu_muc"] for c in t.bang()["canh"]] == cu and sum(map(len, ve.values())) <= 9, (m, ve)
+        assert sum(map(len, t.vua_ve("--nhap").values())) <= 9, "khung nháp cũng phải được giữ"
+
+
 def test_tat_giua_chung_va_chon_canh() -> None:
     with _tap() as t:
         t.cfg(dung_sau=0)
@@ -319,6 +354,12 @@ def test_khung_cu_va_nhap() -> None:
             ra = _loi(xuat.lam, ["phim-thu"])
         assert "nháp" in ra and "--nhap" in ra, ra
         t.ve()
+        # khung thật bị thay bằng khung nháp trong lúc máy soát chạy: không được xuất ra file phim thật
+        with patch.object(soat, "soat", lambda *_: t.ve("--nhap") and []), patch.object(xuat, "ma_hoa", lambda *_: (_ for _ in ()).throw(AssertionError("đã đi mã hóa khung nháp"))), \
+                patch.object(xuat, "dung_tieng", lambda *_: None):
+            assert "vẽ lại trong lúc" in _loi(xuat.lam, ["phim-thu"])
+        assert not list(t.noi.glob("video/*.mp4"))
+        t.ve()
         p = chung.doc_phim(t.noi)
         assert p["goc_anh"].startswith("file:") and len(p["canh"][1]["mat"]) == 45
         for doi in (lambda: (t.noi / "canh.json").write_text(json.dumps(_canh()), encoding="utf-8"),
@@ -332,13 +373,19 @@ def test_luat_de_mat() -> None:
     def khung(o: list[int], pd: bool = False, n: int = 5, ro: float = 1, s: str = "Chào") -> list[dict[str, Any]]:
         return [{"t": round(i * .1, 2), "chu": [{"s": s, "co": 60, "o": o, "ro": ro, "pd": pd, "noi": 9}], "mat": [[400, 500, 700, 800]]} for i in range(n)]
 
-    ra = soat.luat_de_mat(khung([350, 600, 750, 660]))
-    assert [x["ma"] for x in ra] == ["mat:Chào"] and "0.5 giây" in ra[0]["gi"], ra
-    assert soat.luat_de_mat(khung([0, 600, 450, 660])) == [], "lấn dưới 15%"
-    assert soat.luat_de_mat(khung([350, 600, 750, 660], n=2)) == [] and soat.luat_de_mat(khung([350, 600, 750, 660], ro=.3)) == []
+    du = {"dai": 40, "cau": [{"k": "K1", "tu": .2, "den": 9}, {"k": "K2", "tu": 10, "den": 39}]}
+    ra = soat.luat_de_mat(khung([350, 600, 750, 660]), du)
+    assert [x["ma"] for x in ra] == ["mat:Chào:K1"] and "0.5 giây" in ra[0]["gi"], ra
+    assert soat.luat_de_mat(khung([0, 600, 450, 660]), du) == [], "lấn dưới 15%"
+    assert soat.luat_de_mat(khung([350, 600, 750, 660], n=2), du) == [] and soat.luat_de_mat(khung([350, 600, 750, 660], ro=.3), du) == []
     pd = khung([450, 600, 550, 660], pd=True, s="một") + khung([450, 600, 550, 660], pd=True, s="hai")
-    assert [x["ma"] for x in soat.luat_de_mat(pd)] == ["mat:phụ đề"]
-    assert soat.luat_de_mat([{"t": 0, "chu": []}]) == [], "tập 2D"
+    assert [x["ma"] for x in soat.luat_de_mat(pd, du)] == ["mat:phụ đề:K1"]
+    dau = khung([450, 600, 550, 660], pd=True)
+    nhieu = [{**k, "t": round(k["t"] + t, 2)} for t in (1, 4, 30) for k in dau]
+    ra = soat.danh_so(soat.luat_de_mat(nhieu, du))
+    assert [(x["ma"], x["giay"]) for x in ra] == [("mat:phụ đề:K1", 1), ("mat:phụ đề:K1#2", 4), ("mat:phụ đề:K2", 30)], ra
+    assert len(soat.bo_qua(ra, {"mat:phụ đề:K1": "cố ý che mặt"})[0]) == 2, "bỏ qua 1 chỗ không được che chỗ khác"
+    assert soat.luat_de_mat([{"t": 0, "chu": []}], du) == [], "tập 2D"
 
 
 CANH_JS = """const ve = (t) => { phim(); chu("TRÊN MẶT", 540, 680, 80, "#fff"); chu("thoải mái", 540, 1100, 80, "#fff"); chu("chìm nghỉm", 540, 1300, 80, "#3c5080"); };
@@ -371,7 +418,7 @@ def test_trang_ve_va_may_soat_that() -> None:
         t.vua_ve()
         dong = soat.do_hinh(t.noi, t.du)
         assert soat.luat_dung_hinh(dong["doi"], t.du) == [], "cảnh đang động không được báo đứng hình"
-        assert [x["ma"] for x in soat.luat_de_mat(dong["khung"])] == ["mat:TRÊN MẶT"], soat.luat_de_mat(dong["khung"])
+        assert [x["ma"] for x in soat.luat_de_mat(dong["khung"], t.du)] == ["mat:TRÊN MẶT:K1"], soat.luat_de_mat(dong["khung"], t.du)
         with contextlib.redirect_stdout(io.StringIO()) as ra_soi:
             assert soi.lam(["phim-thu", "0.5", "2.5"]) == 0, ra_soi.getvalue()
         _ghi(t.noi, dai=12.0, canh=_dung_yen(True))
@@ -381,7 +428,7 @@ def test_trang_ve_va_may_soat_that() -> None:
         assert soat.luat_dung_hinh(yen["doi"], t.du), "phim đứng yên 12 giây thì phải báo"
         with patch.object(soat, "nghe", lambda *_: []), contextlib.redirect_stdout(io.StringIO()) as ra_soat:
             con = soat.soat(t.noi, t.du)
-        assert "khung nháp" in ra_soat.getvalue() and "mat:TRÊN MẶT" in [x["ma"] for x in con], ra_soat.getvalue()
+        assert "khung nháp" in ra_soat.getvalue() and "mat:TRÊN MẶT:K1" in [x["ma"] for x in con], ra_soat.getvalue()
 
 
 def test_khung_chat() -> None:

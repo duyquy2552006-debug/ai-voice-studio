@@ -40,6 +40,7 @@ KHUC_PHIM = 100  # tập 3D mỗi khung soát phải nạp 1 ảnh, khúc ngắn
 LAN_NGHE = 2  # chỉ báo lỗi đọc có ở cả 2 lượt: 1 lượt hay báo nhầm
 VOI = 4.2  # tiếng/giây: câu người kể nhanh hơn mức này nghe vội (bản được khen không có câu nào quá)
 TIENG_MIEN = {"tui": "tôi"}  # giọng miền Nam: AI nghe đúng tiếng nhưng tự viết thành chữ phổ thông, không phải lỗi giọng
+TU_DEM = {"ờ", "ờm", "à", "ừm"}  # tiếng ậm ừ AI hay tự thêm quanh tiếng miền
 VOI_TU = 8  # tiếng: câu ngắn hơn thì đọc nhanh vẫn kịp nghe, số đo cũng dao động mạnh
 GOI_Y_TOI_DA = 3.6  # «toi_da» khuyên ghi vào tap.json: chừa khoảng cách an toàn dưới VOI
 
@@ -90,18 +91,25 @@ def _dang_dem(d: dict[str, Any], cac: list[dict[str, Any]]) -> bool:
 
 
 def _dang_go(d: dict[str, Any], cac: list[dict[str, Any]]) -> bool:
-    """Chữ đang được gõ hoặc xóa từng chữ cái (cùng chỗ, chữ này là phần đầu của chữ kia). Còn gõ tiếp hay đang xóa thì khỏi đòi
-    đủ giờ đọc; chữ gõ xong thì tính giờ đọc từ chữ cái đầu tiên, vì người xem đọc theo lúc gõ."""
+    """Chữ đang được gõ hoặc xóa từng chữ cái (cùng chỗ, chữ này là phần đầu của chữ kia). Còn gõ tiếp hay là phần còn lại lúc xóa thì khỏi
+    đòi đủ giờ đọc; câu đủ chữ (kể cả sắp bị xóa) thì tính giờ đọc từ chữ cái đầu tiên, vì người xem đọc theo lúc gõ."""
     def ke(a: dict[str, Any], b: dict[str, Any]) -> bool:  # b hiện ngay sau a, cùng chỗ
         p, q = a["o"][-1][2], b["o"][0][2]
         return 0 < b["tu"] - a["o"][-1][0] < .25 and abs(p[0] - q[0]) < 12 and abs(p[1] - q[1]) < 12 and a["s"] != b["s"]
 
-    if any(ke(d, x) and (x["s"].startswith(d["s"]) or d["s"].startswith(x["s"])) for x in cac) or any(ke(x, d) and x["s"].startswith(d["s"]) for x in cac):
+    if any(ke(d, x) and x["s"].startswith(d["s"]) for x in cac) or any(ke(x, d) and x["s"].startswith(d["s"]) for x in cac):
         return True
-    dau = d
-    while truoc := next((x for x in cac if ke(x, dau) and dau["s"].startswith(x["s"])), None):
-        dau = truoc
-    return dau is not d and d["o"][-1][0] - dau["tu"] + BUOC >= _gio_doc(d["s"]) - BUOC / 2 - .001
+
+    def tu_luc_go(x: dict[str, Any]) -> tuple[bool, bool]:  # (có được gõ dần?, tính từ chữ cái đầu thì đủ giờ đọc?)
+        dau = x
+        while truoc := next((y for y in cac if ke(y, dau) and dau["s"].startswith(y["s"])), None):
+            dau = truoc
+        return dau is not x, x["o"][-1][0] - dau["tu"] + BUOC >= _gio_doc(x["s"]) - BUOC / 2 - .001
+
+    if all(tu_luc_go(d)):
+        return True
+    # hiện lại chỉ để xóa: thôi nếu câu đó trước đấy đã hiện đủ lâu
+    return any(ke(d, x) and d["s"].startswith(x["s"]) for x in cac) and any(x["s"] == d["s"] and x["o"][-1][0] < d["tu"] and tu_luc_go(x)[1] for x in cac)
 
 
 def luat_chu(khung: list[dict[str, Any]]) -> list[LoiSoat]:
@@ -134,16 +142,20 @@ def luat_chim(khung: list[dict[str, Any]]) -> list[LoiSoat]:
     return ra
 
 
-def dot_lau(t: list[float]) -> tuple[float, int]:
-    """(giờ bắt đầu, số lần lấy mẫu) của đợt liền nhau dài nhất; chạm nhau vài lần rời rạc thì không cộng dồn."""
+def dot_lau(t: list[float]) -> list[tuple[float, int]]:
+    """(giờ bắt đầu, số lần lấy mẫu) của mọi đợt liền nhau từ 0,3 giây; chạm nhau vài lần rời rạc thì không cộng dồn."""
     dot = [[t[0]]]
     for a, b in zip(t, t[1:]):
         if b - a < 1.5 * BUOC:
             dot[-1].append(b)
         else:
             dot.append([b])
-    dai = max(dot, key=len)
-    return dai[0], len(dai)
+    return [(d[0], len(d)) for d in dot if len(d) >= 3]
+
+
+def cau_luc(du: dict[str, Any], t: float) -> str:
+    """Khóa câu đang đọc (hoặc vừa đọc xong) ở giây t: gắn vào mã lỗi để mã không lệch khi giờ xê dịch."""
+    return ([c["k"] for c in du["cau"] if c["tu"] <= t + .1] or [du["cau"][0]["k"]])[-1]
 
 
 def luat_de(khung: list[dict[str, Any]]) -> list[LoiSoat]:
@@ -162,11 +174,11 @@ def luat_de(khung: list[dict[str, Any]]) -> list[LoiSoat]:
                     thay.add((a["s"], "phụ đề" if b["pd"] else b["s"]))
         for cap in thay:
             lau.setdefault(cap, []).append(k["t"])
-    return [{"ma": f"de:{a}|{b}", "giay": tu, "gi": f"chữ «{a}» và «{b}» đè nhau {n * BUOC:.1f} giây"} for (a, b), t in lau.items() for tu, n in [dot_lau(t)] if n >= 3]
+    return [{"ma": f"de:{a}|{b}", "giay": tu, "gi": f"chữ «{a}» và «{b}» đè nhau {n * BUOC:.1f} giây"} for (a, b), t in lau.items() for tu, n in dot_lau(t)]
 
 
-def luat_de_mat(khung: list[dict[str, Any]]) -> list[LoiSoat]:
-    """Chữ (kể cả phụ đề) có từ 15% diện tích nằm trên mặt nhân vật 3D, từ 0,3 giây trở lên."""
+def luat_de_mat(khung: list[dict[str, Any]], du: dict[str, Any]) -> list[LoiSoat]:
+    """Chữ (kể cả phụ đề) có từ 15% diện tích nằm trên mặt nhân vật 3D, từ 0,3 giây trở lên. Mỗi chỗ 1 lỗi."""
     lau: dict[str, list[float]] = {}
     for k in khung:
         thay = set()
@@ -179,7 +191,7 @@ def luat_de_mat(khung: list[dict[str, Any]]) -> list[LoiSoat]:
                 thay.add("phụ đề" if c["pd"] else c["s"])
         for s in thay:
             lau.setdefault(s, []).append(k["t"])
-    return [{"ma": f"mat:{s}", "giay": tu, "gi": f"chữ «{s}» đè lên mặt {n * BUOC:.1f} giây"} for s, t in lau.items() for tu, n in [dot_lau(t)] if n >= 3]
+    return [{"ma": f"mat:{s}:{cau_luc(du, tu)}", "giay": tu, "gi": f"chữ «{s}» đè lên mặt {n * BUOC:.1f} giây"} for s, t in lau.items() for tu, n in dot_lau(t)]
 
 
 def luat_dung_hinh(doi: list[float], du: dict[str, Any]) -> list[LoiSoat]:
@@ -187,8 +199,7 @@ def luat_dung_hinh(doi: list[float], du: dict[str, Any]) -> list[LoiSoat]:
     ra = []
     for a, b in zip(doi, [*doi[1:], du["dai"]]):
         if b - a > HINH_DUNG + BUOC / 2:
-            cau = [c["k"] for c in du["cau"] if c["tu"] <= a + .1] or [du["cau"][0]["k"]]
-            ra.append({"ma": f"dung:{cau[-1]}", "giay": a, "gi": f"hình ít đổi {b - a:.1f} giây ({a:.1f}–{b:.1f}), tối đa {HINH_DUNG:g}"})
+            ra.append({"ma": f"dung:{cau_luc(du, a)}", "giay": a, "gi": f"hình ít đổi {b - a:.1f} giây ({a:.1f}–{b:.1f}), tối đa {HINH_DUNG:g}"})
     return ra
 
 
@@ -243,11 +254,17 @@ def luat_nghe(luot: list[list[dict[str, Any]]]) -> list[LoiSoat]:
             return x["want"] == y["want"] and x["got"] == y["got"] and abs(y["sec"] - x["sec"]) < 1
         return bool(set(x["want"].split()) & set(y["want"].split())) and abs(y["sec"] - x["sec"]) < 1.5
 
+    def tieng_mien(x: dict[str, Any]) -> bool:
+        """AI nghe đúng, chỉ viết «tui» thành «tôi» (có thể thêm tiếng ậm ừ): phải khớp cả cụm, thừa hay thiếu chữ khác vẫn là lỗi."""
+        want, got = x["want"].split(), x["got"].split()
+        dung = [TIENG_MIEN.get(w, w) for w in want]
+        return dung != want and dung in (got, [w for w in got if w not in TU_DEM])
+
     dau, *con = luot
     ra = []
     for x in dau:
         trung = [next((y for y in kia if cung_cho(x, y)), None) for kia in con]
-        if all(trung) and not all(y["want"] and set(y["want"].split()) <= set(TIENG_MIEN) and {TIENG_MIEN[w] for w in y["want"].split()} <= set(y["got"].split()) for y in (x, *trung)):
+        if all(trung) and not all(map(tieng_mien, (x, *trung))):
             got = ", ".join(dict.fromkeys(f"«{y['got']}»" for y in (x, *trung)))
             ra.append({"ma": f"nghe:{x['want']}" if x["want"] else f"nghe:+{x['got']}", "giay": x["sec"],
                        "gi": f"phải là «{x['want']}», AI nghe thành {got}" if x["want"] else f"AI nghe thừa tiếng {got}"})
@@ -335,7 +352,7 @@ def soat(noi: Path, du: dict[str, Any], chi_tieng: bool = False) -> list[LoiSoat
         loi = luat_do_dai(du, d["video_dai"]) + luat_voi(du, vai) + luat_tieng_dong(tieng.doc_wav(noi / "giong.wav"), tieng.doc_wav(noi / "tron.wav"), tieng.HZ, du)
         if not chi_tieng:
             h = do_hinh(noi, du)
-            loi += luat_chu(h["khung"]) + luat_chim(h["khung"]) + luat_de(h["khung"]) + luat_de_mat(h["khung"]) + luat_dung_hinh(h["doi"], du)
+            loi += luat_chu(h["khung"]) + luat_chim(h["khung"]) + luat_de(h["khung"]) + luat_de_mat(h["khung"], du) + luat_dung_hinh(h["doi"], du)
         loi += tai.result()
     f = noi / "bo_qua.json"
     try:

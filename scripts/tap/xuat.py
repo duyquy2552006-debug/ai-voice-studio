@@ -141,19 +141,25 @@ def lam(ds: list[str]) -> int:
         raise Loi(f"không hiểu «{la[0]}», chỉ nhận --nhap")
     noi, d = doc_tap(ten)
     du, ra, t0 = doc_cau(noi), noi / "video", time.monotonic()
+    bang = noi / "khung" / "khung.json"
+    dau = bang.read_bytes() if bang.is_file() else b""  # chụp trước khi đọc và soát: bảng khung đổi lúc nào sau đây cũng bị bắt
+
+    def khung_con_nguyen() -> None:
+        if p and (not bang.is_file() or bang.read_bytes() != dau):
+            raise Loi("khung 3D bị vẽ lại trong lúc đang xuất, chờ blender.py xong rồi chạy lại xuat.py")
+
     if (p := doc_phim(noi)) and p["nhap"] and not them:
         raise Loi(f"khung đang là bản nháp, chạy lại: blender.py {noi.name} (không có --nhap), hoặc xuất nháp: xuat.py {noi.name} --nhap")
     if soat.soat(noi, du) and not them:
         print("KHÔNG XUẤT: sửa các lỗi trên trước, hoặc ghi lý do vào bo_qua.json")
         return 1
-    bang = (noi / "khung" / "khung.json").read_bytes() if p else b""
+    khung_con_nguyen()
     khung, ra_mp4 = max(1, math.ceil(du["dai"] * FPS - 1e-6)), ra / f"{d['ten']}{'-nhap' if them else ''}.mp4"
     with tempfile.TemporaryDirectory(prefix="avs_xuat_", ignore_cleanup_errors=True) as thu, ThreadPoolExecutor(1) as pool:
         tam = Path(thu)
         tieng = pool.submit(dung_tieng, noi / "tron.wav", khung, tam / "tieng.wav")
         nguon, ghi = mx._video_args(ma_hoa(noi, du, khung, tam))
-        if p and (not (f := noi / "khung" / "khung.json").is_file() or f.read_bytes() != bang):
-            raise Loi("khung 3D bị vẽ lại trong lúc đang xuất, chờ blender.py xong rồi chạy lại xuat.py")
+        khung_con_nguyen()
         mp4 = tam / "ra.mp4"
         mx._join(["-y", "-hide_banner", "-loglevel", "error", *nguon, "-i", str(tieng.result()), "-map", "0:v:0", "-map", "1:a:0", *ghi,
                   "-c:a", "aac", "-b:a", "128k", "-t", f"{khung / FPS:.3f}", "-movflags", "+faststart", str(mp4)], khung / FPS)
