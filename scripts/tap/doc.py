@@ -149,6 +149,9 @@ def _cho_xong(e: Edge) -> None:
 
 def _bam(e: Edge, ma: str) -> None:
     """Bấm 🔊 đúng 1 lần. Tiếng mua rồi mà trang nạp hay lưu hỏng thì bấm «Thử lại, không tốn tiền» trước khi đóng trang."""
+    # Lời mới vừa tới máy chủ thì trang vẫn còn khóa nút thêm một lúc: bấm lúc đó là bấm hụt, không mua gì.
+    if not e.cho("!document.getElementById('moNew').disabled && !document.getElementById('moDocHet').disabled", 20):
+        raise Loi("phòng video bận quá lâu, chưa bấm mua: " + js(e, CHU % "moStatus"))
     js(e, "document.getElementById('moDocHet').click(); 0")
     _cho_xong(e)
     for _ in range(THU_LAI):

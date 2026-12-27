@@ -55,6 +55,7 @@ Phim đầu cần gì thì làm cùng «Tin nhắn»; còn lại chờ phim đ�
 - Sao lưu sau mỗi lần kho đổi. Cứ 5 tập tải thử về thư mục mới, dựng 1 món: sao lưu chưa mở thử thì chưa tính là có.
 
 **Dễ chạy đúng**
+- **Đường ra phim** (chạy được từ 26/12/2026): `tap.json` → `tieng.py` → `canh.json` (nơi, góc máy, diễn xuất neo vào cụm từ) → `blender.py --nhap` xem thử → `soi.py`, `soat.py` → `blender.py` → `xuat.py`. Khung chat vẽ đè bằng `chat.js`. Mẫu đủ: `workspace_data/tap/tin-nhan-20s/`. `canh.json` ghi `"hinh": 15` thì vẽ nửa số hình (cảnh run, giật nhanh ghi riêng 30); đồ và động tác chỉ một nơi cần thì nằm trong file nơi đó, nên sửa quán phở không phải vẽ lại phòng ngủ.
 - Một lệnh cho một tập. Lỗi nào cũng ra 1 câu tiếng Việt nói thiếu gì, sửa ở đâu; không ra video nửa vời.
 - Trước khi vẽ thật máy kiểm: đúng bản Blender, có kho, món nào `canh.json` gọi cũng có, còn đủ ổ đĩa và RAM. Đổi máy cũng chạy lệnh kiểm này để biết phải cài gì.
 - Tắt máy giữa chừng thì chạy lại sẽ vẽ tiếp, không vẽ lại từ đầu. Ảnh trung gian chỉ dọn sau khi phim xuất xong.

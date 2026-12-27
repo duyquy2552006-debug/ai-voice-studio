@@ -49,6 +49,18 @@ def _bao_loi(ham: Any, *a: Any) -> str:
 def test_luat_chu() -> None:
     assert soat.luat_chu(_khung(_chu("TẠP HÓA", 1, 3), _chu("?", 0, .4))) == [], "bản sạch phải im"
     assert _ma(soat.luat_chu(_khung(_chu("bạn ấy đoán", 0, 4, co=30)))) == ["nho:bạn ấy đoán"]
+    chat = "Dạo này sao rồi?"
+    o = lambda s: (200, 700, 200 + 25 * len(s), 750)  # noqa: E731
+    go = [_chu(chat[:i], round(1 + .1 * (i - 1), 2), round(1 + .1 * i, 2), o=o(chat[:i])) for i in range(1, len(chat))]
+    xoa = [_chu(chat[:i], round(5 + .05 * (len(chat) - i), 2), round(5.1 + .05 * (len(chat) - i), 2), o=o(chat[:i])) for i in range(len(chat), 0, -2)]
+    assert soat.luat_chu(_khung(*go, _chu(chat, 2.5, 2.7, o=o(chat)), *xoa)) == [], "gõ dần rồi xóa dần: người xem đọc theo"
+    assert _ma(soat.luat_chu(_khung(_chu(chat, 2.5, 2.7, o=o(chat))))) == [f"ngan:{chat}"], "hiện nguyên câu rồi tắt thì vẫn báo"
+    nhanh = [_chu(chat[:8], 1, 1.1, o=o(chat[:8])), _chu(chat, 1.1, 1.3, o=o(chat))]
+    assert _ma(soat.luat_chu(_khung(*nhanh))) == [f"ngan:{chat}"], "gõ quá nhanh, đọc không kịp"
+    # hiện nguyên câu 0,2 giây rồi xóa từng chữ, hoặc gõ vụt xong là xóa ngay: câu đủ chữ vẫn phải kịp đọc
+    xoa_ngay = [_chu(chat[:i], round(2.7 + .1 * (len(chat) - 1 - i), 2), round(2.8 + .1 * (len(chat) - 1 - i), 2), o=o(chat[:i])) for i in range(len(chat) - 1, 0, -1)]
+    assert _ma(soat.luat_chu(_khung(_chu(chat, 2.5, 2.7, o=o(chat)), *xoa_ngay))) == [f"ngan:{chat}"], "tin hiện quá nhanh rồi bị xóa"
+    assert _ma(soat.luat_chu(_khung(_chu(chat[:8], 2.4, 2.5, o=o(chat[:8])), _chu(chat, 2.5, 2.7, o=o(chat)), *xoa_ngay))) == [f"ngan:{chat}"]
     assert soat.luat_chu(_khung(_chu("M", 0, 4, co=14))) == [], "1 chữ cái trên nhãn áo là trang trí"
     # chữ dài hiện 0,5 giây; hiện 2 đợt, mỗi đợt đều ngắn thì báo cả 2
     dai = "THẺ CĂN CƯỚC CÔNG DÂN MỚI"
@@ -98,6 +110,8 @@ def test_luat_de() -> None:
     assert soat.luat_de(_khung(a, _chu("9,8", 1, 1.2, o=(500, 310, 700, 380)))) == [], "lướt qua 0,2 giây thì thôi"
     assert soat.luat_de(_khung(a, _chu("9,8", 0, 3, o=(590, 340, 900, 420)))) == [], "chạm mép thì thôi"
     assert soat.luat_de(_khung(a, a, _chu("mờ", 0, 3, ro=.1))) == []
+    hai = soat.luat_de(_khung(_chu("BÌNH LUẬN", 0, 7), _chu("9,8", 1, 2, o=(500, 310, 700, 380)), _chu("9,8", 5, 6, o=(500, 310, 700, 380))))
+    assert _ma(hai) == ["de:BÌNH LUẬN|9,8"] * 2 and [x["giay"] for x in hai] == [1, 5], "đè ở 2 chỗ là 2 lỗi"
     pd = [_chu(s, 0, 3, o=(200, 310, 600, 370), pd=True) for s in ("Bạn", "vẫy")]
     assert _ma(soat.luat_de(_khung(a, *pd))) == ["de:BÌNH LUẬN|phụ đề"], "phụ đề không tính là đè lên nhau"
 
@@ -167,6 +181,15 @@ def test_luat_nghe() -> None:
     assert soat.luat_nghe([[x(5, "vịt", "vít")], [x(5.2, "bơi", "bay")]]) == []
     assert _ma(soat.luat_nghe([[x(16, "", "á")], [x(16.3, "", "á")]])) == ["nghe:+á"], "tiếng thừa phải có mã riêng để bỏ qua được"
     assert soat.luat_nghe([[x(16, "", "á")], [x(16.3, "", "ừ")]]) == []
+    assert soat.luat_nghe([[x(5, "tui", "tôi")], [x(5, "tui", "ờ tôi")]]) == [], "tiếng miền Nam, AI tự viết thành chữ phổ thông"
+    assert soat.luat_nghe([[x(5, "tui tui", "tôi tôi")], [x(5, "tui tui", "tôi tôi")]]) == []
+    assert soat.luat_nghe([[x(5, "", "á")], [x(5, "", "á")]]) != [], "tiếng thừa không được coi là tiếng miền"
+    assert _ma(soat.luat_nghe([[x(5, "tui", "tôi")], [x(5, "tui", "túi")]])) == ["nghe:tui"], "đọc sai dấu thật thì vẫn báo"
+    for want, got in (("tui", "tôi không"), ("tui", "không tôi"), ("tui đi", "tôi"), ("tui tui", "tôi"), ("ừ tui", "tôi")):
+        assert _ma(soat.luat_nghe([[x(5, want, got)], [x(5, want, got)]])) == [f"nghe:{want}"], f"«{want}» nghe thành «{got}» là đọc thừa hoặc thiếu chữ"
+    for a, b in (("tôi", "tôi không"), ("tôi không", "tôi")):
+        assert soat.luat_nghe([[x(5, "tui", a)], [x(5, "tui", b)]]) == [], "1 lượt nghe nhầm thêm chữ, lượt kia nghe đúng thì thôi"
+    assert soat.luat_nghe([[x(5, "ờ tui", "ờ tôi")], [x(5, "ờ tui", "ờ tôi")]]) == []
 
 
 def test_bo_qua() -> None:

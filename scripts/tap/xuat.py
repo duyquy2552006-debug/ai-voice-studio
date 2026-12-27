@@ -1,6 +1,7 @@
 """Xuất 1 tập ra video dọc 1080x1920, 30 khung/giây, tiếng −14 LUFS, kèm phụ đề .srt cùng tên.
 
-  xuat.py <tên tập>   → video/<ten>.mp4 + .srt (bản cũ cùng tên bị ghi đè)
+  xuat.py <tên tập>          → video/<ten>.mp4 + .srt (bản cũ cùng tên bị ghi đè)
+  xuat.py <tên tập> --nhap   → video/<ten>-nhap.mp4 + .srt: tập 3D còn khung nháp, để chấm và sửa trước khi vẽ thật. Máy soát chỉ in lỗi
 
 Máy soát (soat.py) chạy trước, còn lỗi thì không xuất. Lỗi cố ý thì ghi lý do vào bo_qua.json của tập.
 
@@ -22,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
-from chung import ROOT, Loi, chay, doc_cau, doc_tap, js, mo_trang
+from chung import ROOT, Loi, chay, doc_cau, doc_phim, doc_tap, js, mo_trang
 
 import dsp
 import soat
@@ -34,7 +35,7 @@ FPS, HZ, RONG, CAO = mx.FPS, mx.TAKE_RATE, 1080, 1920
 CAU_NOI = """(() => {
   let cho = null, goi = null;
   const dua = (o) => new Promise((xong) => { cho = { ...o, xong }; if (goi) goi(); });
-  window.MotionScenes = { renderFrame(g, model, t) { render(t); g.drawImage(cv, 0, 0); } };
+  window.MotionScenes = { choKhung: (t) => choKhung(t), renderFrame(g, model, t) { render(t); g.drawImage(cv, 0, 0); } };
   window.MotionApi = { async call(cach, path, body, blob) {
     if (cach === "POST" && blob) { const q = new URLSearchParams(path.split("?")[1]); await dua({ job: q.get("job"), no: +q.get("no"), codec: q.get("codec"), blob }); }
     return cach === "POST" && body ? { job: body.job, frames: body.frames } : {};
@@ -135,16 +136,30 @@ def kiem(mp4: Path, khung: int) -> str:
 
 
 def lam(ds: list[str]) -> int:
-    noi, d = doc_tap(ds[0])
+    ten, *them = ds
+    if la := [x for x in them if x != "--nhap"]:
+        raise Loi(f"không hiểu «{la[0]}», chỉ nhận --nhap")
+    noi, d = doc_tap(ten)
     du, ra, t0 = doc_cau(noi), noi / "video", time.monotonic()
-    if soat.soat(noi, du):
+    bang = noi / "khung" / "khung.json"
+    dau = bang.read_bytes() if bang.is_file() else b""  # chụp trước khi đọc và soát: bảng khung đổi lúc nào sau đây cũng bị bắt
+
+    def khung_con_nguyen() -> None:
+        if p and (not bang.is_file() or bang.read_bytes() != dau):
+            raise Loi("khung 3D bị vẽ lại trong lúc đang xuất, chờ blender.py xong rồi chạy lại xuat.py")
+
+    if (p := doc_phim(noi)) and p["nhap"] and not them:
+        raise Loi(f"khung đang là bản nháp, chạy lại: blender.py {noi.name} (không có --nhap), hoặc xuất nháp: xuat.py {noi.name} --nhap")
+    if soat.soat(noi, du) and not them:
         print("KHÔNG XUẤT: sửa các lỗi trên trước, hoặc ghi lý do vào bo_qua.json")
         return 1
-    khung, ra_mp4 = max(1, math.ceil(du["dai"] * FPS - 1e-6)), ra / f"{d['ten']}.mp4"
+    khung_con_nguyen()
+    khung, ra_mp4 = max(1, math.ceil(du["dai"] * FPS - 1e-6)), ra / f"{d['ten']}{'-nhap' if them else ''}.mp4"
     with tempfile.TemporaryDirectory(prefix="avs_xuat_", ignore_cleanup_errors=True) as thu, ThreadPoolExecutor(1) as pool:
         tam = Path(thu)
         tieng = pool.submit(dung_tieng, noi / "tron.wav", khung, tam / "tieng.wav")
         nguon, ghi = mx._video_args(ma_hoa(noi, du, khung, tam))
+        khung_con_nguyen()
         mp4 = tam / "ra.mp4"
         mx._join(["-y", "-hide_banner", "-loglevel", "error", *nguon, "-i", str(tieng.result()), "-map", "0:v:0", "-map", "1:a:0", *ghi,
                   "-c:a", "aac", "-b:a", "128k", "-t", f"{khung / FPS:.3f}", "-movflags", "+faststart", str(mp4)], khung / FPS)

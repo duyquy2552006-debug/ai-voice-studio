@@ -26,6 +26,8 @@ Số giây dưới đây là của tập đầu, để hình dung thứ tự, kh
 
 **Bài học tập đầu (25/12/2026):** đoạn thí nghiệm giữa bài là chỗ muốn lướt trong hầu hết lượt Gemini xem (cả 3 bản), rút 2 giây vẫn bị chê vì giọng kể đều và hình phòng họp đứng lâu. Tập sau: kể bằng chính nhân vật đang quê (không mở bằng «Có nhóm nghiên cứu…»), đổi hình mỗi 2–3 giây, qua đủ soát từng câu và máy soát (mục 4). Tình huống ai cũng từng dính (vẫy nhầm người) giữ người xem 3 giây đầu tốt hơn tình huống lạ (mặc áo trái).
 
+**Bài học tập Tin nhắn (26/12/2026):** Gemini cho Hồn 5/5 mà 2/2 người xem thật không hiểu chuyện. Trước khi đọc giọng và vẽ: đưa lời cho 2 người thật chưa biết chuyện, nhờ kể lại; kể sai ai, chuyện gì, vì sao thì sửa lời. Giấu để bất ngờ được, nhưng người xem luôn phải biết đang nhìn ai, ở đâu; câu chốt phải hiểu được mà không cần nhớ một câu nói thoáng qua.
+
 ## 3. Kho chủ đề (không theo tin nóng)
 | # | Tập | Dạng | Bất ngờ | Nguồn |
 |---|---|---|---|---|
@@ -42,6 +44,29 @@ Số giây dưới đây là của tập đầu, để hình dung thứ tự, kh
 Trước khi làm tập nào thì mở nguồn gốc của tập đó kiểm lại số. Phần lớn thí nghiệm làm ở nước ngoài: lời đọc phải nói ra, không nói thành «ai cũng vậy».
 **Video dài (YouTube):** 4–5 tập cùng một câu hỏi lớn viết lại thành 1 bài 8–10 phút, ví dụ «Vì sao mình cứ tưởng ai cũng đang nhìn mình» (tập 1, 6, 8, 3). Viết lại lời nối, không dán các bản ngắn vào nhau.
 
+## 3a. Làm một tập: 5 bước (người dùng chốt 27/12/2026)
+1. **5 chuyện, mỗi chuyện 3 câu, người dùng chọn 1.** Mỗi chuyện từ một gốc khác: chuyện người dùng góp, chuyện nhà, tiền, bạn bè, ngoài đường. Làm theo skill `chon-chuyen`: đọc lại hướng kênh, điền phiếu, tự loại chuyện rớt trước khi đưa.
+2. **Viết lời**, `cham_video.py loi` tìm câu chững, 1 agent mới bắt lỗi vô lý. Báo «vô lý thật» thì sửa gốc hoặc đưa người dùng quyết, Claude không tự bỏ qua.
+3. **Phim phác 0đ, trọn bài:** `<tập>/phac.py` (mẫu `trom-phong-bi-phac/`) → `bash bl.sh thu/phac.py <tập>` (35 tranh khoảng 50 giây) → `thu/phac_phim.py <tập>` (15 giây). 1 agent mới xem tờ tranh, tìm chỗ tranh nói khác lời và đồ vật tự biến mất. Rồi người dùng xem; **sửa tối đa 2 lần, chưa ưng thì bỏ chuyện**. Nhờ được 1–2 người thật xem cùng thì tốt.
+4. **Hỏi giá → đọc giọng → dựng thật** từ chính các tranh đó → Claude và Gemini bắt lỗi hình, tiếng.
+5. **Người dùng đăng**, ghi số xem thật vào `docs/SO_VIDEO.md` (chỗ thoát ở giây mấy), dùng cho tập sau.
+
+Điểm AI không được cho đậu: «Trộm phong bì» bản đầu được 2 agent xem hết, người dùng vẫn chê.
+
+## 3b. Cổng cốt truyện (từ 27/12/2026, trước khi viết lời, 0đ)
+Vì sao có: «Tin nhắn» sửa lời 3 đời, Gemini cho Hồn 5/5, người dùng vẫn thấy «bình thường, coi xíu là thoát». Lỗi ở cốt, không ở câu chữ. Trả lời đủ 7 câu, **rớt 1 câu là đổi chuyện, chưa được viết lời**:
+1. **Giây đầu thấy ai đang làm việc gì sai hoặc nguy?** Một hành động thấy được bằng mắt, không phải lời giới thiệu, không phải kết quả.
+2. **Mất gì nếu hỏng?** Nói được bằng 1 câu cụ thể (mất bạn, bị đọc tên trước cả nhà). «Thì cũng không sao» là rớt.
+3. **Sao phải ngay bây giờ?** Có hạn chót đang tới gần, thấy hoặc nghe được.
+4. **Mỗi 15–20 giây câu hỏi trong đầu người xem đổi một lần**, nối bằng «nhưng», «vì vậy», không phải «rồi». Một trò cười không lặp quá 2 lần.
+5. **Người xem tưởng gì, thật ra là gì, vì sao đẹp hơn?** Hiểu cú lật mà không phải nhớ một câu nói thoáng qua.
+6. **Bỏ hết lời kể, nhìn hình còn hiểu ai muốn gì không?** Nhân vật không tự giải thích mình; Cục Lo không nói.
+7. **Có hợp lý không?** Kẻ bảng từng hành động: ai làm, vì sao không làm cách dễ hơn, lúc đó ai biết gì, ai đứng đâu và có thấy nhau không, đồ vật từ đâu ra. Ô nào trống thì sửa cốt. Người đọc thử báo «gượng» hay «sao không…» là lỗi cốt, cấm vá bằng một câu giải thích. (Bản câm đầu của «Trộm phong bì» dựng xong 29 cảnh mới bị chê không logic, vì đã vá thay vì sửa.)
+
+**Đo chỗ thoát** (sau khi có lời, trước khi đưa người dùng): câu lệnh mẫu ở `scripts/prompts/do_cho_thoat.txt`, ≥ 2 agent mới, luôn kèm 1 chuyện đã bị chê làm mốc. Tiêu chuẩn chính là **có lướt hay không**, điểm chỉ để tham khảo.
+**Luật dừng:** bị chê «bình thường», «không chạm», «không cuốn» → quay về 7 câu trên, cấm chỉ sửa đoạn kết. Quá 2 lần thì bỏ chuyện.
+**Người thật:** cho 2 người xem 15 giây đầu rồi dừng. Họ hỏi «rồi sao nữa?» thì cho xem hết và nhờ kể lại; không hỏi thì quay về cổng này, chưa vẽ bản nét.
+
 ## 4. Bộ chấm mới
 | Nhóm | Mục | Cách dùng |
 |---|---|---|
@@ -51,6 +76,8 @@ Trước khi làm tập nào thì mở nguồn gốc của tập đó kiểm l�
 | Cờ trượt | giảng đạo, bi lụy, sáo rỗng, chế giễu, khuyên như chuyên gia, xin tim | ≥ 2/3 lần nêu thì trượt dù điểm cao |
 
 **Soát từng câu (từ 26/12/2026):** bài qua được bảng trên thì máy đánh số câu, Gemini chấm độ cuốn từng câu 3 lần. Câu dưới 3 điểm hoặc bị nêu tụt nhịp ≥ 2/3 lần thì viết lại; 3 câu liền toàn 3 điểm thì chỉ nhắc. Lý do: điểm cả bài che mất câu dở. Đạt rồi **người dùng đọc lời và gật** mới đọc giọng: AI không biết bài có buồn cười thật không.
+
+**Người lạ kể lại (từ 26/12/2026, bắt buộc trước khi đưa lời cho người dùng):** mỗi bản lời cho ít nhất 2 agent mới, chưa biết chuyện, đọc đúng 1 lần (kèm hình trong ngoặc tròn), rồi hỏi: kể lại 4 câu · ai kể, ai là ai, vì sao · chép câu phải khựng. Kể sai ai hoặc vì sao → viết lại, thử bằng agent mới. Thêm 1 agent biên tập giọng miền Nam soát câu gượng và lỗ hổng. Lý do: Gemini cho bản cũ «dễ hiểu 5/5» trong khi 2/2 người thật không hiểu; agent đọc lạ vấp đúng chỗ người thật vấp. Gemini chỉ dùng để bắt câu tụt nhịp. Sau đó vẫn cần 2 người thật kể lại đúng rồi mới đọc giọng.
 
 Hình thêm nhóm hồn: **nhân vật** (có biểu cảm, hành động gây cười hoặc chạm) · **khoảng nghỉ** (có nghỉ trước câu bất ngờ và sau câu chạm). Mọi điểm phải kèm câu hoặc giây làm bằng chứng. Không chấm chất giọng: đã thử, AI cho 2 video khác nhau điểm y hệt; giọng hay hay không do bạn nghe.
 **Bài kiểm bộ chấm:** bài sến, bài hài vô duyên và bài sách giáo khoa phải trượt; bài khô nhưng đúng («23 người trùng sinh nhật») phải thua rõ ở nhóm hồn.

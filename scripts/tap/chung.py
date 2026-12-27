@@ -4,6 +4,7 @@ Mỗi tập 1 thư mục workspace_data/tap/<tên>/ (không vào git), viết ta
   tap.json  lời, giọng lấy từ dự án nào, quãng nghỉ, tiếng động
   canh.js   const CANH = {khóa câu: (t, u) => vẽ}, t = giây của video, u = giây từ đầu câu
 Máy tự sinh: giong.wav, tron.wav, cau.json (tieng.py) · soi.png (soi.py) · video/ (xuat.py).
+Tập 3D thêm canh.json (viết tay, mẫu ở blender.py) → khung/ (blender.py); canh.js gọi phim() để lót khung đó.
 
 tap.json: {"ten": "ten-file", "loi": [["K1", "lời câu 1"], …], "giong": [{"du_an": mã dự án phòng video, "cau": ["K1", null, …]}],
   "vai": {"cuc-lo": {"cau": ["K2"], "cao": nửa cung cao thêm (-12–12), "nhanh": 1.1}}, vai nào không khai thì đọc bằng giọng gốc,
@@ -176,6 +177,49 @@ def doc_cau(noi: Path) -> dict[str, Any]:
     return du
 
 
+def dau_phim(noi: Path) -> str:
+    """Dấu của mọi thứ quyết định khung 3D khớp giờ nào: cau.json, canh.json, giong.wav."""
+    h = hashlib.sha256()
+    for f in ("cau.json", "canh.json", "giong.wav"):
+        if not (noi / f).is_file():
+            raise Loi(f"thiếu {f} của tập «{noi.name}»")
+        h.update((noi / f).read_bytes() + b"\0")
+    return h.hexdigest()[:16]
+
+
+def dau_file(x: bytes) -> str:
+    return hashlib.sha256(x).hexdigest()[:16]
+
+
+def doc_mat(thu: Path) -> list[Any]:
+    """mat.json của 1 cảnh: ô mặt từng khung. Chưa có hoặc ghi dở thì coi như rỗng."""
+    try:
+        ra = json.loads((thu / "mat.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return []
+    return ra if isinstance(ra, list) else []
+
+
+def doc_phim(noi: Path) -> dict[str, Any] | None:
+    """khung.json của tập 3D, kèm ô mặt và đường dẫn ảnh cho trang vẽ. Tập không có canh.json → None."""
+    if not (noi / "canh.json").is_file():
+        return None
+    lai = f"chạy lại: blender.py {noi.name}"
+    if not (noi / "khung" / "khung.json").is_file():
+        raise Loi(f"chưa vẽ đủ khung 3D, {lai}")
+    p = _doc_json(noi / "khung" / "khung.json")
+    if p.get("goc") != dau_phim(noi):
+        raise Loi(f"lời, giọng hoặc canh.json đã đổi sau lần vẽ khung cuối, {lai}")
+    if lech := [f for f, dau in p.get("kho", {"(bảng khung bản cũ)": ""}).items() if not (TAP / f).is_file() or dau_file((TAP / f).read_bytes()) != dau]:
+        raise Loi(f"kho 3D đã đổi sau lần vẽ khung cuối ({', '.join(lech[:3])}), {lai}")
+    for c in p["canh"]:
+        mat = doc_mat(noi / "khung" / c["thu_muc"])
+        if len(mat) < c["khung"]:
+            raise Loi(f"cảnh {c['ten']} thiếu khung hoặc mat.json, {lai}")
+        c["mat"] = mat[:c["khung"]]
+    return {**p, "goc_anh": (noi / "khung").resolve().as_uri() + "/"}
+
+
 def js(e: Edge, expr: str) -> Any:
     """Như e.js, nhưng lỗi của trang chỉ còn 1 câu."""
     try:
@@ -188,11 +232,15 @@ def mo_trang(noi: Path, du: dict[str, Any]) -> Edge:
     """Edge chạy ẩn đã nạp cảnh + giờ đọc của tập, sẵn sàng render(t)."""
     if not (noi / "canh.js").is_file():
         raise Loi(f"tập «{noi.name}» chưa có canh.js")
-    e = Edge((DAY / "video.html").as_uri())
+    phim = doc_phim(noi)
+    # Trang mở bằng file://: không có cờ này thì ảnh khung làm canvas bị «bẩn», máy soát không đọc được điểm ảnh.
+    e = Edge((DAY / "video.html").as_uri(), co=["--allow-file-access-from-files"] if phim else None)
     try:
         if not e.cho("window.READY === true", 20):
             raise Loi("trang vẽ không tải xong trong 20 giây (thiếu phông chữ?)")
         js(e, (noi / "canh.js").read_text(encoding="utf-8") + "\n;0")
+        if phim:
+            js(e, f"datPhim({json.dumps(phim)}); 0")
         js(e, f"datMoc({json.dumps(du)}); 0")
     except BaseException:
         e.dong()
