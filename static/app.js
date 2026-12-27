@@ -11,6 +11,7 @@
     low_cut: true, denoise: false, deess: false, normalize_lufs: true, target_lufs: -16
   };
 
+  let clears = 0;   // tăng mỗi lần xóa danh sách: lượt nạp đang chạy thấy đổi thì thôi
   const state = { file: null, queue: [] };   // file: 1 file đang mở; queue: từ 2 file trở lên
 
   function $(id) {
@@ -149,6 +150,7 @@
   }
 
   function clearAll() {
+    clears++;
     state.file = null;
     state.queue = [];
     render();
@@ -193,9 +195,12 @@
 
   async function addFiles(fileList) {
     const files = Array.from(fileList || []).filter(Boolean);
+    const mine = clears;
     for (const f of files) {
+      if (clears !== mine) return;
       try {
         const info = await uploadAudioRaw(f);
+        if (clears !== mine) return;   // vừa xóa danh sách: không cho file này hiện lại
         setFiles([...(state.file ? [state.file] : state.queue), info]);
       } catch (err) {   // file này hỏng thì vẫn nạp tiếp file sau
         showToast(f.name + ": " + err.message);
