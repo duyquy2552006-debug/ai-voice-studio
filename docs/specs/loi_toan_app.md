@@ -1,6 +1,15 @@
 # Lỗi và chỗ khó bảo trì của cả app (soát 27/12/2026)
 Kế hoạch: [../plans/2026-12-27-fix-toan-app.md](../plans/2026-12-27-fix-toan-app.md). Lúc soát: `KIEM_TRA: DAT` (32 bộ test), `SMOKE_OK` (20 mục), nên **không lỗi nào dưới đây đang có test bắt**. ✔ = đã chạy thử ra lỗi, 👁 = chỉ đọc code thấy, ? = nghi.
 
+## 0. Phải sửa trước khi gộp PR #57 (`/code-review` 27/12/2026)
+| Mã | Lỗi | Ở đâu | Cách sửa · ca test |
+|---|---|---|---|
+| R1 | Bản nháp 540x960 có thể lọt vào file phim thật: kiểm «nháp» trước khi soát, đọc `khung.json` sau khi soát | `scripts/tap/xuat.py:148` | chụp `khung.json` trước `doc_phim`/`soat`, lấy `nhap` từ bản chụp đó, so lại sau khi mã hóa · `khung.json` đổi trong lúc soát → không xuất |
+| R2 | Phụ đề đè mặt nhiều chỗ chỉ báo 1 lần; bỏ qua 1 chỗ là che hết | `scripts/tap/soat.py:180` `luat_de_mat`, `dot_lau` | mỗi đoạn ≥ 0,3 giây một lỗi, mã kèm khóa câu · đè ở giây 1 và 30 → 2 lỗi |
+| R3 | Tin nhắn hiện quá nhanh rồi bị xóa từng chữ thì không báo | `scripts/tap/soat.py:100` `_dang_go` | chỉ miễn cho chữ đang gõ dở; chữ đủ vẫn phải đủ giờ đọc · hiện 0,2 giây rồi xóa → `ngan:` |
+| R4 | Giọng đọc thừa chữ cạnh «tui» bị bỏ qua («tui» nghe thành «tôi không») | `scripts/tap/soat.py:250` `luat_nghe` | đổi «tui» thành «tôi» rồi so cả chuỗi, chỉ tha từ đệm như «ờ» · «tôi không» → báo |
+| R5 | Đọc lại 1 câu đầu thì cảnh sau không đổi cũng vẽ lại (giờ lệch 1 phần nghìn giây) | `scripts/tap/blender.py:79` `doi_dien`, `ten_thu_muc` | làm tròn thưa hơn khi tính mã, hoặc nhận thư mục lệch ≤ 2 ms · dời 0–2000 mẫu → mã không đổi |
+
 ## 1. Phòng video và làm đẹp giọng (`static/`)
 | Mã | Lỗi | Ở đâu | Cách sửa · ca test |
 |---|---|---|---|

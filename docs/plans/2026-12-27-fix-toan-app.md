@@ -1,9 +1,11 @@
 # Sửa hết lỗi đã tìm thấy, làm app dễ bảo trì và dễ mở rộng
-Trạng thái: Nháp · Người làm: Claude + Gemini (GĐ7)
+Trạng thái: Đang làm · Người làm: Claude + Gemini (GĐ7)
 Nhánh: mỗi GĐ 1 nhánh · PR: — · Tạo: 2026-12-27 · Cập nhật: 2026-12-27
 
 ## Nhật ký
 - 2026-12-27: 3 agent soát cả app, Claude chạy lại các lỗi nặng · Bước tiếp: người dùng duyệt.
+- 2026-12-27: người dùng duyệt cả kế hoạch, tự gộp khi xanh, chỉ dừng cho nghe so độ to · Bước tiếp: GĐ0 soát và gộp PR #57.
+- 2026-12-27: đã `/code-review` PR #57, ra 5 lỗi quan trọng, ghi ở spec mục 0, **chưa sửa lỗi nào** · Bước tiếp: ở nhánh `feat/kho-3d-phim` sửa R1–R5 (test đỏ trước) → `/kiem-tra` → review lại phần sửa → `pr.py xong 57` → đóng kế hoạch cũ → mở đợt 1 (GĐ1, 2 giao 2 agent `lam-gd`, GĐ3 Claude làm).
 
 ## Bối cảnh
 **Kẹt ở đâu thật:** 32 bộ test và chạy thử đều xanh mà vẫn có 25 lỗi, 17 cái đã chạy thử ra lỗi. Test thiếu các ca người dùng thật hay gặp. Danh sách mã G, M, P, B: [../specs/loi_toan_app.md](../specs/loi_toan_app.md).
