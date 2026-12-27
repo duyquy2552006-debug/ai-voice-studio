@@ -37,6 +37,18 @@ def doc_canh(d: Any, du: dict[str, Any], tep: str) -> tuple[str, list[dict[str, 
     return blender.doi_canh(d, du, tu_dau=False)
 
 
+def xep_anh(noi: Path, anh: list[str], cot: int, co: tuple[int, int], dich: Path) -> None:
+    """Xếp ảnh (đường dẫn tính từ noi) thành cot cột."""
+    w, h = co
+    loc = "".join(f"[{i}]scale={w}:{h}[a{i}];" for i in range(len(anh))) + "".join(f"[a{i}]" for i in range(len(anh)))
+    vi_tri = "|".join(f"{i % cot * w}_{i // cot * h}" for i in range(len(anh)))
+    loc += f"xstack=inputs={len(anh)}:fill=black:layout={vi_tri}" if len(anh) > 1 else "null"
+    p = subprocess.run([dsp._require_bin("ffmpeg"), "-v", "error", "-y", *[x for f in anh for x in ("-i", f)], "-filter_complex", loc, "-frames:v", "1", "-update", "1", str(dich.resolve())],
+                       cwd=noi, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, check=False)
+    if p.returncode or not dich.is_file():
+        raise Loi(f"ffmpeg không ghép được tờ ảnh: {p.stderr[-300:]}")
+
+
 def lam(ds: list[str]) -> int:
     ten, *them = ds
     tep, so, chon = "", 6, []
@@ -81,17 +93,12 @@ def lam(ds: list[str]) -> int:
         blender.goi_blender(lenh, kho, kho / "quay_phim.py", [str((ra / f"{c['ten']}.json").resolve()), *map(str, can)], {c["ten"]: (0, len(can))})
         if thieu := [j for j in can if not (thu / f"{j:04}.jpg").is_file()]:
             raise Loi(f"cảnh {c['ten']}: Blender chạy xong mà thiếu khung {thieu}")
-        hang.append([thu / f"{j:04}.jpg" for j in chup])
-    anh = [f for h in hang for f in h]
-    w = 216 if len(anh) > 12 else 330
+        hang.append([f"{c['ten']}/{j:04}.jpg" for j in chup])
+    w = 216 if len(hang) * so > 12 else 330
     h = w * CAO // RONG
-    vi_tri = "|".join(f"{i % so * w}_{i // so * h}" for i in range(len(anh)))
-    loc = "".join(f"[{i}]scale={w}:{h}[a{i}];" for i in range(len(anh))) + "".join(f"[a{i}]" for i in range(len(anh)))
-    loc += f"xstack=inputs={len(anh)}:fill=black:layout={vi_tri}" if len(anh) > 1 else "null"
-    p = subprocess.run([dsp._require_bin("ffmpeg"), "-v", "error", "-y", *[x for f in anh for x in ("-i", str(f))], "-filter_complex", loc, "-frames:v", "1", "-update", "1", str(dich)],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, check=False)
-    if p.returncode or not dich.is_file():
-        raise Loi(f"ffmpeg không ghép được tờ ảnh: {p.stderr[-300:]}")
+    for i, x in enumerate(hang):  # từng hàng 1 lệnh: dồn cả phim vào 1 lệnh thì quá giới hạn 32.767 ký tự của Windows
+        xep_anh(ra, x, so, (w, h), ra / f"hang_{i}.png")
+    xep_anh(ra, [f"hang_{i}.png" for i in range(len(hang))], 1, (w * so, h), dich)
     print(f"DAT {dich} · {len(hang)} cảnh x {so} ảnh: " + json.dumps([c["ten"] for c in canh if not chon or c["ten"] in chon], ensure_ascii=False))
     return 0
 

@@ -160,6 +160,9 @@ def test_doc_that_voi_google_gia() -> None:
             assert "tap-khac" in _hong(doc.giu_du_an, noi, du_an) and "thu" in _hong(doc.giu_du_an, khac, du_an)
         (khac / "du_an.txt").unlink()
         doc.giu_du_an(noi, du_an)
+        # Đổi tên thư mục tập: tên cũ không còn trỏ vào dự án thì tên mới nhận, khỏi mua lại cả bài.
+        (motion_store.project_dir(du_an) / "tap.txt").write_text("ten-cu-da-doi", encoding="utf-8")
+        doc.giu_du_an(noi, du_an)
         assert (motion_store.project_dir(du_an) / "tap.txt").read_text(encoding="utf-8") == "thu"
 
         # Trang còn đang lưu (nút bị khóa) thì chờ mở khóa mới bấm, không bấm hụt rồi báo «còn thiếu».
@@ -211,6 +214,30 @@ def test_doc_that_voi_google_gia() -> None:
         else:
             raise AssertionError("lời mang ký hiệu dựng cảnh phải bị chặn trước khi mua")
         assert not google.calls
+
+
+def test_trang_ban_thi_khong_dung_vao_du_an_khac() -> None:
+    """Trang bận mãi hoặc đang mở dự án khác: dừng, không đưa lời vào, không bấm Lưu."""
+    class Trang:
+        def __init__(self) -> None:
+            self.lenh: list[str] = []
+
+        def cho(self, dk: str, _giay: float) -> bool:
+            return "option" in dk
+
+        def js(self, x: str) -> Any:
+            self.lenh.append(x)
+            return "du-an-khac"
+
+    with tempfile.TemporaryDirectory() as tmp, patch.object(doc, "js", lambda e, x: e.js(x)), patch.object(doc.time, "sleep", lambda _s: None):
+        noi = Path(tmp) / "thu"
+        noi.mkdir()
+        e = Trang()
+        assert "bận" in _hong(doc._mo_du_an, e, noi, "lời tập")
+        assert not any("lời tập" in x for x in e.lenh), "chưa mở đúng dự án thì không đưa lời vào"
+        e = Trang()
+        assert "du-an-khac" in _hong(doc._luu_du_an, e, noi, "lời tập", "")
+        assert not any("moSave" in x for x in e.lenh) and not (noi / "du_an.txt").exists()
 
 
 if __name__ == "__main__":

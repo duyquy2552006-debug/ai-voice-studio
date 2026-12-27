@@ -108,6 +108,17 @@ def test_ve_va_ghep() -> None:
         assert [k for k in cu if cu[k] != moi[k]] == ["01.jpg"], "chỉ vẽ lại ô được chọn"
 
 
+def test_chen_o_thi_khong_ghep_tranh_lech() -> None:
+    """Chèn 1 ô giữa bảng: các ô sau dồn số, tranh cũ nay thuộc ô khác nên phải vẽ lại, không được ghép."""
+    with _phim() as noi:
+        _lam(phac.lam, "thu")
+        (noi / "phac.py").write_text(BANG.replace('  {"cau": "", ', '  {"cau": "chen vào", "canh": {"noi": "phong", "dien": {"mau": 50}}},\n  {"cau": "", '), encoding="utf-8")
+        assert "tranh ô 2, 3" in _loi(phac.lam, ["thu", "1"])
+        assert "4 ô" in _lam(phac.lam, "thu", "2", "3")
+        (noi / "phac.py").write_text((noi / "phac.py").read_text(encoding="utf-8").replace("chen vào", "đổi lời thôi"), encoding="utf-8")
+        assert "4 ô" in _lam(phac.lam, "thu", "--ghep"), "chỉ đổi lời thì tranh vẫn dùng được"
+
+
 def test_o_loi_thi_dung_va_bo_tranh_cu() -> None:
     with _phim() as noi:
         _lam(phac.lam, "thu")
@@ -135,9 +146,14 @@ def test_soi_phim() -> None:
         gia = GIA.replace("    for j in range(c[\"khung\"]):", "    for j in [int(x) for x in sys.argv[sys.argv.index(\"--\") + 2:]] or range(c[\"khung\"]):")
         assert gia != GIA
         (t.goc / "gia.py").write_text(gia, encoding="utf-8")
-        ra = _lam(soi_phim.lam, "phim-thu", "4")
+        lenh: list[list[str]] = []
+        that = soi_phim.subprocess.run
+        with patch.object(soi_phim.subprocess, "run", lambda x, **k: (lenh.append(x) if "-filter_complex" in x else None, that(x, **k))[1]):
+            ra = _lam(soi_phim.lam, "phim-thu", "4")
         assert "3 cảnh x 4 ảnh" in ra and (t.noi / "soi_phim.jpg").stat().st_size > 500, ra
         assert [len(v) for g in t.goi() for v in g["ve"].values()] == [4, 4, 4] and t.goi()[1]["viec"]["canh"][0]["mieng"]["ke"]
+        dai = max(len(" ".join(map(str, x))) for x in lenh)
+        assert len(lenh) == 4 and dai < 32000 / 8, f"mỗi hàng 1 lệnh ngắn, không dồn hết vào 1 lệnh: {len(lenh)} lệnh, dài {dai}"
         d = _canh()
         d["canh"] = d["canh"][1:2]
         del d["canh"][0]["dien"]["cuc_lo"]

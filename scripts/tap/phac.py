@@ -28,6 +28,7 @@ import blender
 import chung
 import nhac
 from chung import DAY, Loi, chay
+from khung_dia import ghi_json
 
 import dsp
 
@@ -67,20 +68,35 @@ def doc_bang(noi: Path) -> tuple[str, list[O]]:
 
 
 # ---------- vẽ ----------
+def _dau(ten_kho: str, x: O) -> str:
+    """Dấu của hình 1 ô: chèn hay đổi chỗ ô thì tranh cũ mang số đó không còn khớp."""
+    return chung.dau_file(json.dumps([ten_kho, x["t"], x["canh"]], sort_keys=True).encode())
+
+
+def _doc_dau(o: Path) -> dict[str, str]:
+    try:
+        d = json.loads((o / "dau.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
 def ve(noi: Path, ten_kho: str, ds: list[O], chon: list[int]) -> None:
     kho = chung.TAP / ten_kho
     if not (kho / "quay_phim.py").is_file():
         raise Loi(f"thiếu kho «{ten_kho}»: không thấy {kho / 'quay_phim.py'}")
     o = noi / "o"
     o.mkdir(exist_ok=True)
-    viec = []
+    viec, dau = [], _doc_dau(o)
     for i, x in enumerate(ds):
         if "canh" not in x or chon and i not in chon:
             continue
         (o / f"{i:02}.jpg").unlink(missing_ok=True)  # vẽ lỗi thì thiếu hẳn, không lẫn tranh cũ
+        dau[f"{i:02}"] = _dau(ten_kho, x)
         viec.append({"so": i, "anh": str((o / f"{i:02}.jpg").resolve()), "t": x["t"], "canh": {"hat": 7, "dai": 2.0, "ten": f"o{i}", **x["canh"]}})
     if not viec:
         return
+    ghi_json(o / "dau.json", dau)  # ghi trước khi vẽ cũng đúng: tranh cũ đã xóa, có file là tranh mới
     ban = blender.ban_can(kho)
     lenh = blender.lenh_blender(ban)
     blender.kiem_ban(lenh, ban)
@@ -161,8 +177,9 @@ def _ass(phu: list[tuple[float, float, str]]) -> str:
             + "".join(f"Dialogue: {gio(a)},{gio(b)},a,{sach(x)}\n" for a, b, x in phu))
 
 
-def ghep(noi: Path, ds: list[O]) -> tuple[Path, float]:
-    if thieu := [i for i in range(len(ds)) if not (noi / "o" / f"{i:02}.jpg").is_file()]:
+def ghep(noi: Path, ten_kho: str, ds: list[O]) -> tuple[Path, float]:
+    dau = _doc_dau(noi / "o")
+    if thieu := [i for i, x in enumerate(ds) if not (noi / "o" / f"{i:02}.jpg").is_file() or "canh" in x and dau.get(f"{i:02}") != _dau(ten_kho, x)]:
         raise Loi(f"thiếu tranh ô {', '.join(map(str, thieu))}, vẽ trước: phac.py {noi.name} {' '.join(map(str, thieu))}")
     khung, phu, am = xep(ds)
     dai = sum(khung) / FPS
@@ -200,7 +217,7 @@ def lam(ds: list[str]) -> int:
         raise Loi(f"không có ô {', '.join(map(str, la))}, phim có {len(bang)} ô (đếm từ 0)")
     if not chi_ghep:
         ve(noi, kho, bang, chon)
-    ra, dai = ghep(noi, bang)
+    ra, dai = ghep(noi, kho, bang)
     print(f"DAT {ra} · {len(bang)} ô · {math.floor(dai)} giây")
     return 0
 

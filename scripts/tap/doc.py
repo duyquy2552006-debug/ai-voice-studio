@@ -98,9 +98,10 @@ def _kiem_loi(e: Edge, d: dict[str, Any], bai: str) -> None:
 def giu_du_an(noi: Path, ma: str) -> None:
     """Chỉ 1 tập được ghi vào 1 dự án: tập sau dùng chung thì lời của nó đè mất lời tập trước."""
     f = motion_store.project_dir(ma) / "tap.txt"
-    if f.is_file():
-        chu = [f.read_text(encoding="utf-8-sig").strip()]
-    else:  # dự án có từ trước khi ghi tên tập
+    ghi = f.read_text(encoding="utf-8-sig").strip() if f.is_file() else ""
+    if ghi and (ghi == noi.name or ma_du_an(noi.parent / ghi) == ma):
+        chu = [ghi]
+    else:  # dự án có từ trước khi ghi tên tập, hoặc thư mục tập đã đổi tên
         chu = sorted(x.parent.name for x in noi.parent.glob("*/du_an.txt") if x.parent != noi and ma_du_an(x.parent) == ma) or [noi.name]
     if chu != [noi.name]:
         raise Loi(f"dự án giọng {ma} là của tập {', '.join(f'«{x}»' for x in chu)}, đọc cho «{noi.name}» sẽ đè mất lời ở đó. "
@@ -127,7 +128,7 @@ def _mo_du_an(e: Edge, noi: Path, bai: str) -> str:
     # Trang vừa mở còn tự nạp dự án gần nhất và bỏ qua lần chọn lúc đó: chọn lại tới khi đúng dự án của tập đã hiện.
     for _ in range(5):
         if not e.cho("!document.getElementById('moNew').disabled", 20):
-            break
+            raise Loi("phòng video bận quá 20 giây, chưa mở được dự án của tập; chưa đổi gì, chạy lại là được")
         js(e, "(() => { document.getElementById('moScript').value = ''; %s })(); 0" % mo)
         if e.cho(f"!document.getElementById('moNew').disabled && document.getElementById('moProject').value === {json.dumps(ma)} && document.getElementById('moScript').value === {json.dumps(cu)}", 4):
             break
@@ -146,6 +147,8 @@ def _luu_du_an(e: Edge, noi: Path, bai: str, ma: str) -> str:
     else:
         js(e, """(() => { document.getElementById('moTitle').value = %s;
           const a = document.getElementById('moAspect'); a.value = '9:16'; a.dispatchEvent(new Event('change')); })(); 0""" % json.dumps(f"Tập {noi.name}, máy đọc"))
+    if (dang := js(e, "document.getElementById('moProject').value")) != ma:
+        raise Loi(f"trang đang mở dự án «{dang}», không phải dự án của tập ({ma or 'mới'}); chưa lưu gì, chạy lại là được")
     js(e, "document.getElementById('moSave').click(); 0")
     if not e.cho("!document.getElementById('moNew').disabled && !!document.getElementById('moProject').value", 20):
         raise Loi("không lưu được lời mới vào dự án: " + js(e, CHU % "moStatus"))
