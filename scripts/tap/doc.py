@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -65,7 +66,7 @@ def may_chu() -> Iterator[str]:
             raise Loi(f"cổng {CONG} đang bận: một lệnh doc.py khác chưa xong?")
     goc = f"http://127.0.0.1:{CONG}"
     may = subprocess.Popen([sys.executable, "-m", "uvicorn", "server:app", "--host", "127.0.0.1", "--port", str(CONG)],
-                           cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                           cwd=ROOT, env={**os.environ, "PYTHONUTF8": "1"}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(120):
             with contextlib.suppress(OSError):
