@@ -11,6 +11,7 @@
     low_cut: true, denoise: false, deess: false, normalize_lufs: true, target_lufs: -16
   };
 
+  let cleaning = null;   // đang dọn file tạm trên máy chủ: file mới thả phải chờ dọn xong
   let clears = 0;   // tăng mỗi lần xóa danh sách: lượt nạp đang chạy thấy đổi thì thôi
   const state = { file: null, queue: [] };   // file: 1 file đang mở; queue: từ 2 file trở lên
 
@@ -89,16 +90,20 @@
     $("videoLink").addEventListener("click", function (e) {
       if (postToVsCode({ action: "openExternal", url: this.href })) e.preventDefault();
     });
-    $("cleanupTempBtn").addEventListener("click", async function () {
-      try {
-        const res = await postJson("/api/cleanup", { max_age_sec: 0 });
-        clearAll();   // file đang mở vừa bị xóa trên máy chủ
-        showToast(`Đã dọn ${res.deleted_files} file tạm (${res.freed_mb} MB)`);
-        checkHealth();
-      } catch (err) {
-        showToast(err.message);
-      }
+    $("cleanupTempBtn").addEventListener("click", function () {
+      if (!cleaning) cleaning = cleanTemp().finally(() => { cleaning = null; });
     });
+  }
+
+  async function cleanTemp() {
+    try {
+      const res = await postJson("/api/cleanup", { max_age_sec: 0 });
+      clearAll();   // file đang mở vừa bị xóa trên máy chủ
+      showToast(`Đã dọn ${res.deleted_files} file tạm (${res.freed_mb} MB)`);
+      checkHealth();
+    } catch (err) {
+      showToast(err.message);
+    }
   }
 
   async function uploadAudioRaw(file) {
@@ -195,6 +200,7 @@
 
   async function addFiles(fileList) {
     const files = Array.from(fileList || []).filter(Boolean);
+    while (cleaning) await cleaning;
     const mine = clears;
     for (const f of files) {
       if (clears !== mine) return;

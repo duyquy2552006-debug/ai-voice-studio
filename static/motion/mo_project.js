@@ -89,7 +89,11 @@
       };
       const send = () => (S.current ? api("PUT", "/" + S.current.id, body) : api("POST", "", body));
       const { project } = await send().catch((err) => {
-        if (err.status !== 409 || !global.confirm(err.message + " Ghi đè bản đó bằng nội dung đang mở?")) throw err;
+        if (err.status !== 409) throw err;
+        if (!global.confirm(err.message + " Ghi đè bản đó bằng nội dung đang mở?")) {
+          waiting = null;   // đã từ chối: lần Ctrl+S còn chờ không được hỏi lại
+          throw err;
+        }
         body.rev = null;
         return send();
       });
@@ -126,6 +130,7 @@
     document.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
+        if (e.repeat) return;   // giữ phím không phải bấm nhiều lần
         if (S.busy) waiting = shown;
         else save();
       }

@@ -83,6 +83,16 @@ KICH_BAN_TRANG = trang.KICH_BAN.split("(async () => {")[0] + r"""
   await $("moSave").fire("click"); await wait();
   r.g3_luu_sau = db[khac].rev - revSau;
 
+  // Bản này vừa được lưu ở cửa sổ khác: từ chối ghi đè 1 lần là thôi, dù bấm Ctrl+S liền 2 lần hay giữ phím.
+  let soHoi = 0; ctx.window.confirm = () => { soHoi++; return false; };
+  type("moScript", "- bản của tôi"); await cho();
+  db[khac].rev += 5; const revLa = db[khac].rev;
+  phimLuu(); phimLuu(); await wait(); await wait(); await wait();
+  const luotDau = soHoi;
+  keys({ ctrlKey: true, key: "s", repeat: true, preventDefault() {} }); await wait(); await wait();
+  r.g3_tu_choi_de = [luotDau, soHoi, db[khac].rev - revLa];
+  ctx.window.confirm = () => true; await $("moSave").fire("click"); await wait();
+
   // Lỗi vẽ không chặn Lưu, và khung xem trước nói rõ.
   const S = ctx.window.MotionScenes, ve = S.renderFrame;
   ctx.console = console;
@@ -110,6 +120,7 @@ MONG_TRANG = {
     "g3_dang_luu": [2, "- lần hai", "Đã lưu"],
     "g3_doi_du_an": [True, 0],
     "g3_luu_sau": 1,
+    "g3_tu_choi_de": [1, 1, 0],
     "loi_ve_van_luu": [True, "- vẫn lưu được", "Đã lưu", True],
 }
 
@@ -125,12 +136,13 @@ const wait = () => new Promise((r) => setTimeout(r, 5));
     classList: { add() {}, remove() {}, toggle() {} }, appendChild() {}, removeAttribute() {}, load() {}, querySelector: () => node(), getAttribute: () => "#",
     addEventListener(t, f) { h[t] = f; }, fire(t, e) { return h[t] && h[t].call(this, e || { preventDefault() {}, stopPropagation() {} }); } }; };
   const $ = (id) => (els[id] = els[id] || node());
-  let san, cho, gui = [];
+  let san, cho, gui = [], choDon = null;
   const doi = () => { cho = new Promise((f) => { san = f; }); };
   const window = { location: { search: "" }, addEventListener() {} }; window.parent = window;
   const app = { window, URLSearchParams, setTimeout, clearTimeout, console,
     document: { getElementById: $, createElement: node, body: node(), addEventListener(t, f) { if (t === "DOMContentLoaded") app.mo = f; } },
     fetch: async (url, o) => {
+      if (url === "/api/cleanup") await choDon;
       if (url !== "/api/upload") return { ok: true, json: async () => ({ ffmpeg: true, rubberband: true, deleted_files: 0, freed_mb: 0 }) };
       const ten = decodeURIComponent(o.headers["X-Filename"]); gui.push(ten); await cho;
       return { ok: true, json: async () => ({ file_id: ten, filename: ten, duration_sec: 1, audio_url: "/" + ten }) };
@@ -147,6 +159,11 @@ const wait = () => new Promise((r) => setTimeout(r, 5));
   }
   cho = Promise.resolve(); nap(["d.wav", "e.wav"]); await wait(); await wait();
   r.g5_nap_lai = [$("polishBatchTitle").textContent, $("polishBatchBox").style.display];
+  // Thả file trong lúc máy chủ đang dọn: chờ dọn xong rồi nạp đủ, không mất file nào.
+  let donXong; choDon = new Promise((f) => { donXong = f; }); gui = [];
+  $("cleanupTempBtn").fire("click"); nap(["f.wav", "g.wav", "h.wav"]); await wait();
+  const guiSom = gui.length; donXong(); await wait(); await wait(); await wait();
+  r.g5_tha_luc_don = [guiSom, gui.length, $("polishBatchTitle").textContent];
 
   // G6: micro rớt lúc đang đếm 3-2-1 phải nói lý do.
   const track = { onended: null, stop() {} };
@@ -237,7 +254,8 @@ def test_nap_file_va_micro() -> None:
     got = _chay(KICH_BAN_LE, _cfg_le())
     if got is None:
         return
-    _so(got, {"g5_xoa": [False, "none", 1], "g5_don": [False, "none", 1], "g5_nap_lai": ["📦 2 file", "block"], "g6_bo": "bỏ"})
+    _so(got, {"g5_xoa": [False, "none", 1], "g5_don": [False, "none", 1], "g5_nap_lai": ["📦 2 file", "block"], "g5_tha_luc_don": [0, 3, "📦 3 file"],
+              "g6_bo": "bỏ"})
     assert "micro" in got["g6_rot"] and "ngắt" in got["g6_rot"], got["g6_rot"]
     print("[OK] xoa danh sach thi ngung nap; micro rot luc dem co bao ly do")
 
