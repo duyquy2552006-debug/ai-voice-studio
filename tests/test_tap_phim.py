@@ -428,7 +428,7 @@ def test_trang_ve_va_may_soat_that() -> None:
         assert soat.luat_dung_hinh(yen["doi"], t.du), "phim đứng yên 12 giây thì phải báo"
         with patch.object(soat, "nghe", lambda *_: []), contextlib.redirect_stdout(io.StringIO()) as ra_soat:
             con = soat.soat(t.noi, t.du)
-        assert "khung nháp" in ra_soat.getvalue() and "mat:TRÊN MẶT:K1" in [x["ma"] for x in con], ra_soat.getvalue()
+        assert "khung nháp" in ra_soat.getvalue() and any(x["ma"].startswith("mat:TRÊN MẶT:K1@") for x in con), ra_soat.getvalue()
 
 
 def test_khung_chat() -> None:

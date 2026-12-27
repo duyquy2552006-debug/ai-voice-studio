@@ -47,7 +47,7 @@ Trước khi làm tập nào thì mở nguồn gốc của tập đó kiểm l�
 ## 3a. Làm một tập: 5 bước (người dùng chốt 27/12/2026)
 1. **5 chuyện, mỗi chuyện 3 câu, người dùng chọn 1.** Mỗi chuyện từ một gốc khác: chuyện người dùng góp, chuyện nhà, tiền, bạn bè, ngoài đường. Làm theo skill `chon-chuyen`: đọc lại hướng kênh, điền phiếu, tự loại chuyện rớt trước khi đưa.
 2. **Viết lời**, `cham_video.py loi` tìm câu chững, 1 agent mới bắt lỗi vô lý. Báo «vô lý thật» thì sửa gốc hoặc đưa người dùng quyết, Claude không tự bỏ qua.
-3. **Phim phác 0đ, trọn bài:** `<tập>/phac.py` (mẫu `trom-phong-bi-phac/`) → `bash bl.sh thu/phac.py <tập>` (35 tranh khoảng 50 giây) → `thu/phac_phim.py <tập>` (15 giây). 1 agent mới xem tờ tranh, tìm chỗ tranh nói khác lời và đồ vật tự biến mất. Rồi người dùng xem; **sửa tối đa 2 lần, chưa ưng thì bỏ chuyện**. Nhờ được 1–2 người thật xem cùng thì tốt.
+3. **Phim phác 0đ, trọn bài:** `<tập>/phac.py` (mẫu `trom-phong-bi-phac/`) → `scripts/tap/phac.py <tập>` (35 tranh, khoảng 1 phút; có ô vẽ lỗi thì dừng, không ghép tranh cũ; thêm số ô để chỉ vẽ lại ô đó). 1 agent mới xem tờ tranh, tìm chỗ tranh nói khác lời và đồ vật tự biến mất. Rồi người dùng xem; **sửa tối đa 2 lần, chưa ưng thì bỏ chuyện**. Nhờ được 1–2 người thật xem cùng thì tốt.
 4. **Hỏi giá → đọc giọng → dựng thật** từ chính các tranh đó → Claude và Gemini bắt lỗi hình, tiếng.
 5. **Người dùng đăng**, ghi số xem thật vào `docs/SO_VIDEO.md` (chỗ thoát ở giây mấy), dùng cho tập sau.
 
