@@ -5,6 +5,7 @@
 
   const Core = global.MotionCore;
   const Draw = global.MotionDraw;
+  const { faded, wide, isShare } = Draw;
   const { ease, progress, lerp } = Core;
   const EXIT = 0.35;   // giây cảnh mờ đi trước khi sang cảnh sau (nằm trong khoảng nghỉ giữa cảnh)
 
@@ -24,14 +25,6 @@
     const step = overlap ? per - 1 : per;
     const no = overlap ? Math.floor(Math.max(0, pos - 1) / step) : Math.floor(pos / step);
     return items.slice(no * step, no * step + per);
-  }
-
-  function faded(ctx, a, fn) {
-    if (a <= 0) return;
-    ctx.save();
-    ctx.globalAlpha *= a;
-    fn();
-    ctx.restore();
   }
 
   // Tên phần ở đầu cảnh. Có nhịp 'heading' → hiện to giữa khung khi đọc, rồi thu lên góc nhường chỗ cho nội dung.
@@ -67,7 +60,7 @@
   function nodeText(c, texts, bw, bh, pics) {
     const tall = bh >= 240, ps = !pics ? 0 : tall ? Math.min(190, bh * 0.48) : Math.min(120, bh * 0.75, bw * 0.3);
     const o = { min: 24, maxW: bw - (c.th.look ? 40 : 56) - (tall ? 0 : ps), maxH: bh - (c.th.look ? 20 : 40) - (tall ? ps : 0), weight: 600, tall, ps };
-    return { ...o, size: Math.min(...texts.map((s) => Draw.layout(c.ctx, s, { size: 66, ...o }).size)) };
+    return { ...o, size: Draw.sameSize(c.ctx, texts, { size: 66, ...o }) };
   }
 
   function node(c, it, x, y, bw, bh, o) {
@@ -83,7 +76,7 @@
       Draw.drawText(ctx, L, o.tall ? 0 : ps / 2, -L.h / 2 + (o.tall ? ps / 2 : 0), { align: "center", color });
     });
     // Mũi tên: sơ đồ ngang thì chỉ từ dưới lên; còn lại từ phía mép khung, không đứng giữa 2 hộp.
-    const F = c.F, flat = c.sc.type === "diagram" && !F.vertical;
+    const F = c.F, flat = o.flat;
     global.MotionPics.mark(c, it, x, y, bw, bh, { fill: now ? hot : null, free: flat ? { x, y: F.y, w: bw, h: F.h } : { x: F.x - 76, y, w: F.w + 152, h: bh },
       order: flat ? ["down", "up"] : x + bw / 2 < F.x + F.w / 2 - 1 ? ["left"] : ["right"] });
   }
@@ -159,12 +152,9 @@
       const w = cw * (n > 1 ? 0.88 : 1);
       const o = { size: n > 1 ? 200 : 340, min: 48, maxW: w, maxH: ch * 0.5, weight: 800 };
       // Các số cạnh nhau cùng cỡ và cùng hàng: lấy cỡ nhỏ nhất, chiều cao lớn nhất.
-      // Lúc chạy, số có thể rộng hơn số cuối (1111 → 1088): thử cả khi mọi chữ số là số béo nhất.
-      const wide = (v) => [v, ...["0", "4", "8"].map((d) => v.replace(/\d/g, d))];
-      o.size = Math.min(...list.flatMap((it) => wide(it.beat.value)).map((v) => Draw.layout(ctx, v, o).size));
+      o.size = Draw.sameSize(ctx, list.flatMap((it) => wide(it.beat.value)), o);   // wide: cả lúc số đang chạy
       const Vs = list.map((it) => Draw.layout(ctx, it.beat.value, o));
       const Ls = list.map((it) => Draw.layout(ctx, it.beat.label || "", { size: n > 1 ? 46 : 60, min: 28, maxW: w * 0.92, maxH: ch * 0.3, weight: 600 }));
-      const isShare = (b) => typeof b.num === "number" && /^\s*%/.test(b.suffix || "") && b.num >= 0 && b.num <= 100;   // "phần của 100" mới vẽ thanh
       const vh = Math.max(...Vs.map((V) => V.h)), barH = list.some((it) => isShare(it.beat)) ? 22 : 0;
       const total = vh + (barH ? barH + 44 : 0) + 10 + Math.max(...Ls.map((L) => L.h));
       list.forEach((it, k) => {
@@ -201,7 +191,7 @@
       const X = [area.x, area.x + w + gap];
       const o = { size: F.vertical ? 66 : 92, min: 30, maxW: w, maxH: area.h * 0.26, weight: 800 };
       const titles = [head.beat.left, head.beat.right];
-      o.size = Math.min(...titles.map((s) => Draw.layout(ctx, s, o).size));   // 2 tiêu đề cùng cỡ
+      o.size = Draw.sameSize(ctx, titles, o);   // 2 tiêu đề cùng cỡ
       const H = titles.map((s) => Draw.layout(ctx, s, o));
       const headH = Math.max(H[0].h, H[1].h);
       const each = Math.min((area.h - headH - 60) / Math.max(1, rows.length), F.vertical ? 260 : 200);
@@ -219,7 +209,7 @@
       // 2 cột cùng 1 cỡ chữ: lấy cỡ nhỏ nhất vừa mọi ô.
       const cells = rows.map((it) => [it.beat.left, it.beat.right]);
       const small = { min: 26, maxW: w, maxH: each - 24, weight: 600 };
-      const size = Math.min(...cells.flat().map((s) => Draw.layout(ctx, s, { size: F.vertical ? 56 : 76, ...small }).size));
+      const size = Draw.sameSize(ctx, cells.flat(), { size: F.vertical ? 56 : 76, ...small });
       rows.forEach((it, k) => {
         const a = appear(c, it), y = top + each * k;
         c.mark(it, area.x, y, area.w, each - 24);
@@ -243,7 +233,7 @@
       const bh = F.vertical ? Math.min(180, (area.h - link * (n - 1)) / n) : Math.min(pics ? 380 : 300, area.h * (pics ? 0.7 : 0.6));
       const x0 = F.vertical ? area.x + (area.w - bw) / 2 : area.x + (area.w - bw * n - link * (n - 1)) / 2;
       const y0 = F.vertical ? area.y + (area.h - bh * n - link * (n - 1)) / 2 : area.y + (area.h - bh) * 0.45;
-      const o = nodeText(c, list.map((it) => it.beat.text), bw, bh, pics);
+      const o = { ...nodeText(c, list.map((it) => it.beat.text), bw, bh, pics), flat: !F.vertical };   // flat: mũi tên chỉ từ dưới lên
       list.forEach((it, k) => {
         const x = F.vertical ? x0 : x0 + (bw + link) * k, y = F.vertical ? y0 + (bh + link) * k : y0;
         if (k > 0) {
@@ -290,7 +280,7 @@
       images: opt.images || null,
       frame,
       theme,
-      kineticNo: scenes.map((s) => (s.type === "kinetic" ? chot++ : 0))
+      kineticNo: scenes.map((s) => (Core.typeOf(s.type).shape === "punch" ? chot++ : 0))
     };
   }
 

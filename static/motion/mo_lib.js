@@ -198,7 +198,7 @@ mắt xích | link | lac | 🔗 | liên kết, mối liên hệ, gắn kết`
   }
 
   // Nhịp có chỗ đặt hình ngay cạnh chữ; loại khác thì hình hiện ở khung bên cạnh.
-  const INLINE = ["bullet", "node", "step", "ring", "layer"];
+  const inline = (kind) => Core.SCENE_TYPES.some((t) => t.item === kind);   // loại nhịp nhận {hình} ngay trên mục
   // Trường không phải chữ để đọc.
   const RAW = ["kind", "text", "say", "code", "file", "pic"];
 
@@ -214,7 +214,7 @@ mắt xích | link | lac | 🔗 | liên kết, mối liên hệ, gắn kết`
         const cues = [];
         for (const tag of shown.tags) {
           tag.n = n++;
-          if (tag.pic && !b.pic && INLINE.includes(b.kind)) b.pic = tag.pic;
+          if (tag.pic && !b.pic && inline(b.kind)) b.pic = tag.pic;
           else cues.push({ ...tag, at: said.text ? 0 : tag.at });
         }
         for (const tag of said.tags) cues.push({ ...tag, n: n++, drag: !b.led });   // lời dẫn đứng trước mục trong kịch bản: thứ tự thẻ khác, không kéo
@@ -240,9 +240,9 @@ mắt xích | link | lac | 🔗 | liên kết, mối liên hệ, gắn kết`
   function mapTags(script, fn) {
     let n = 0, open = false;
     return script.split("\n").map((line) => {
-      const s = line.trim();
-      if (open ? s === "```" : /^```[\w+#.-]*$/.test(s)) { open = !open; return line; }
-      const own = /^\s*\[([^\]]+)\][^|]*/.exec(line), skip = own && Core.stripMarks(own[1]).trim() === "hinh" ? own[0].length : 0;   // "[hình] {não}": tên cảnh, không phải thẻ
+      const next = Core.fenceStep(open, line);
+      if (next !== open) { open = next; return line; }
+      const own = /^\s*\[([^\]]+)\][^|]*/.exec(line), skip = own && (Core.SCENE_TYPES.find((t) => t.tag === Core.stripMarks(own[1]).trim()) || {}).tagHead === "pic" ? own[0].length : 0;   // "[hình] {não}": tên cảnh, không phải thẻ
       return open ? line : line.replace(tagRe(), (all, name, delay, at) => (at >= skip && find(name) ? fn({ all, name, delay: delayOf(delay) }, n++) : all));
     }).join("\n");
   }
@@ -287,11 +287,11 @@ mắt xích | link | lac | 🔗 | liên kết, mối liên hệ, gắn kết`
     let added = 0;
     doc.scenes.forEach((sc, i) => {
       const from = sc.line - 1, to = i + 1 < doc.scenes.length ? doc.scenes[i + 1].line - 1 : lines.length;
-      if (["code", "pic", "image"].includes(sc.type) || lines.slice(from, to).some((s) => s.search(tagRe()) >= 0)) return;
+      if (!Core.typeOf(sc.type).autoPics || lines.slice(from, to).some((s) => s.search(tagRe()) >= 0)) return;
       const used = new Set(), shown = new Set(sc.beats.filter((b) => b.kind !== "kinetic" || b.say).map((b) => b.line - 1));   // chữ chốt không có lời riêng: thẻ nằm ngay trong chữ
       const put = (s, at, name) => { added++; return s.slice(0, at) + "{" + name + "} " + s.slice(at); };
       const label = (s) => { const f = spot(s, used); if (!f) return s; used.add(f.pic.icon); return put(s, /^\s*/.exec(s)[0].length, f.pic.name); };
-      for (const k of new Set(sc.beats.filter((b) => INLINE.includes(b.kind)).map((b) => b.line - 1))) {
+      for (const k of new Set(sc.beats.filter((b) => inline(b.kind)).map((b) => b.line - 1))) {
         const m = /^(\s*(?:\[[^\]]+\]|[-*•])\s*)(.*)$/.exec(lines[k]);
         if (m) lines[k] = m[1] + (m[1].trim()[0] === "[" ? m[2].split(/(->|=>|→)/).map((s) => (/^(->|=>|→)$/.test(s) ? s : label(s))).join("") : label(m[2]));
       }
@@ -317,5 +317,5 @@ mắt xích | link | lac | 🔗 | liên kết, mối liên hệ, gắn kết`
     ];
   }
 
-  global.MotionLib = { GROUPS, EFFECTS, BY_ICON, INLINE, find, extract, retag, autoPlace, promptRules };
+  global.MotionLib = { GROUPS, EFFECTS, BY_ICON, find, extract, retag, autoPlace, promptRules };
 })(window);

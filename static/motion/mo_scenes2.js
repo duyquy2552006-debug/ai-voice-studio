@@ -74,12 +74,9 @@
     const area = kit.header(c), list = kit.page(c, c.items, c.pos, F.vertical ? 5 : 7);
     const top = Math.max(...c.items.map((it) => it.beat.num), 1e-9), cw = area.w / list.length, bw = Math.min(200, cw * 0.62);
     // Mọi cột cùng cỡ chữ: lấy cỡ nhỏ nhất. Số đang chạy có thể rộng hơn số cuối nên thử cả chữ số béo nhất.
-    const same = (texts, o) => {
-      const size = Math.min(...texts.map((s) => Draw.layout(ctx, s, o).size));
-      return { ...o, size };
-    };
-    const lo = same(list.map((it) => it.beat.label), { size: 46, min: 24, maxW: cw * 0.92, maxH: 130, weight: 600 });
-    const vo = same(list.flatMap((it) => [it.beat.value, it.beat.value.replace(/\d/g, "8")]), { size: 64, min: 26, maxW: cw * 0.96, maxH: 90, weight: 800 });
+    const lo = { size: 46, min: 24, maxW: cw * 0.92, maxH: 130, weight: 600 }, vo = { size: 64, min: 26, maxW: cw * 0.96, maxH: 90, weight: 800 };
+    lo.size = Draw.sameSize(ctx, list.map((it) => it.beat.label), lo);
+    vo.size = Draw.sameSize(ctx, list.flatMap((it) => [it.beat.value, it.beat.value.replace(/\d/g, "8")]), vo);
     const labels = list.map((it) => Draw.layout(ctx, it.beat.label, lo)), values = list.map((it) => Draw.layout(ctx, it.beat.value, vo));
     const lh = Math.max(...labels.map((L) => L.h)), vh = Math.max(...values.map((L) => L.h));
     const base = area.y + area.h - lh - 24, tall = area.h - lh - 24 - vh - 14;

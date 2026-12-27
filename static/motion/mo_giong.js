@@ -40,13 +40,10 @@
   }
 
   async function config(body) {
-    const res = await global.fetch(CONFIG, body
-      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
-      : { method: "GET" }).catch(Api.offline);
+    const res = await Api.send(CONFIG, body ? "POST" : "GET", body);
     const data = await res.json().catch(() => ({}));
     if (res.status === 404) throw new Error("máy chủ đang chạy bản cũ. Tắt đi rồi mở lại chay_voice_studio.bat.");
-    // detail dạng danh sách (422) chép lại cả dữ liệu gửi đi: không hiện ra.
-    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "máy chủ báo lỗi " + res.status);
+    if (!res.ok) throw new Error(Api.errorText(res, data));
     return data;
   }
 

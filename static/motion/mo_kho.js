@@ -30,16 +30,17 @@
   // tên của [hình]/[ảnh], dòng [dòng thời gian] để trống. → {text, cursor}; trong khối code thì null.
   function insertTag(text, cursor, name) {
     let at = Math.min(cursor, text.length);
-    if (text.slice(0, at).split("\n").reduce((open, s, k, all) => (k < all.length - 1 && /^\s*```[\w+#.-]*\s*$/.test(s) ? !open : open), false)) return null;
+    if (text.slice(0, at).split("\n").reduce((open, s, k, all) => (k < all.length - 1 && Core.isFence(s) ? !open : open), false)) return null;
     let from = at ? text.lastIndexOf("\n", at - 1) + 1 : 0, line = text.slice(from).split("\n")[0];
     if (/^\s*```/.test(line)) return null;
     const own = /^\s*\[([^\]]+)\]([^|]*)(\|?)/.exec(line), key = own ? Core.stripMarks(own[1]).replace(/\s+/g, " ").trim() : "";
+    const head = (Core.SCENE_TYPES.find((t) => t.tag === key) || {}).tagHead;
     let mark = /^\s*(?:#{1,2}\s+|[-*•]\s+|>\s*|\[[^\]]+\]\s*|\*\*)?/.exec(line)[0].length;
-    if (key === "hinh" || key === "anh") {   // trước dấu | là tên hình: chỉ được chèn vào chú thích
-      if (!own[3]) { text = text.slice(0, from + line.length) + " | " + (key === "hinh" ? own[2].trim() : "") + text.slice(from + line.length); at = from + line.length + 3; }
+    if (head === "pic" || head === "file") {   // trước dấu | là tên hình: chỉ được chèn vào chú thích
+      if (!own[3]) { text = text.slice(0, from + line.length) + " | " + (head === "pic" ? own[2].trim() : "") + text.slice(from + line.length); at = from + line.length + 3; }
       mark = own[0].length + (own[3] ? 0 : 3);
       if (own[3] && line[mark] === " ") mark++;
-    } else if (["dong thoi gian", "vong lap", "kim tu thap"].includes(key) && !own[2].trim() && !own[3]) {
+    } else if (head === "rows" && !own[2].trim() && !own[3]) {
       // Các mục viết ở dòng dưới: hình đi vào mục đầu tiên.
       const row = /^[^\n]*\n(?:\s*\n)*(\s*[-*•]\s+)/.exec(text.slice(from));
       if (!row) return null;

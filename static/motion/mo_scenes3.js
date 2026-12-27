@@ -8,8 +8,7 @@
   const { ease, progress, lerp } = global.MotionCore;
   const { RING, LAYERS } = global.MotionTypes2;
 
-  // Cỡ chữ chung: nhỏ nhất vừa mọi đoạn.
-  function same(ctx, texts, o) { return { ...o, size: Math.min(...texts.map((s) => Draw.layout(ctx, s, o).size)) }; }
+  const same = (ctx, texts, o) => ({ ...o, size: Draw.sameSize(ctx, texts, o) });
 
   // ---------- hình lớn (1–3 hình cạnh nhau) ----------
   PAINT.pic = function (c) {

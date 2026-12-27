@@ -50,12 +50,12 @@
   // Chèn 1 cảnh (1 hoặc nhiều dòng) sau cảnh con trỏ đang đứng; inside: chèn ngay dưới dòng con trỏ và lời đọc của nó. → {text, cursor}
   // Chèn xong đọc lại: cảnh cũ bị đổi (bảng so sánh "nuốt" các dòng '-' bên dưới…) hoặc cảnh mới sai loại thì lùi xuống sau cảnh kế.
   function insertBlock(text, cursor, block, inside) {
-    const { parseScript, SCENE_TYPES } = global.MotionCore, lines = text.split("\n"), rows = block.split("\n").length;
+    const { parseScript, SCENE_TYPES, fenceStep } = global.MotionCore, lines = text.split("\n"), rows = block.split("\n").length;
     const { scenes } = parseScript(text), old = printOf(scenes, 0, 0), type = parseScript(block).scenes[0].type;
     let at = text.slice(0, cursor).split("\n").length;
     // Con trỏ ở giữa khối code: ra khỏi khối. Ở cảnh có các dòng '-' riêng (ảnh, bảng so sánh, dòng thời gian…): xuống dưới các dòng đó.
     let open = false;
-    const flip = (s) => { if (open ? s.trim() === "```" : /^```[\w+#.-]*$/.test(s.trim())) open = !open; };
+    const flip = (s) => { open = fenceStep(open, s); };
     lines.slice(0, at).forEach(flip);
     while (open && at < lines.length) flip(lines[at++]);
     const endOf = (no) => {   // dòng cuối có chữ của cảnh thứ no (đếm từ 1)
