@@ -116,6 +116,11 @@
         dom.cancel.onclick = () => finish(null);
         dom.box.hidden = false;
         show(0);
+        // Micro rớt lúc đang đếm thì chưa có gì để gom: phải nói lý do. Đang thu thì dùng phần đã có.
+        const lost = () => {
+          if (recording) stop();
+          else finish(null, new Error("micro bị ngắt trước khi bắt đầu thu (lỏng dây hoặc ứng dụng khác chiếm). Cắm lại micro rồi thu lại."));
+        };
         openMic((c) => {
           if (!c) { pack(); return; }
           for (let i = 0; i < c.length; i++) { const x = Math.abs(c[i]); if (x > peak) peak = x; }
@@ -123,7 +128,7 @@
           chunks.push(c);
           length += c.length;
           if (length > MAX_SEC * mic.sampleRate) stop();
-        }, stop).then((m) => {
+        }, lost).then((m) => {
           mic = m;
           if (done) { m.close(); return; }
           dom.note.textContent = "Chuẩn bị đọc dòng to ở giữa.";

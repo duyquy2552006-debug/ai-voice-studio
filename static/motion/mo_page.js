@@ -41,7 +41,7 @@
     }
   });
   const player = window.MotionPlayer.create({ canvas: $("moCanvas"), play: $("moPlay"), seek: $("moSeek"), clock: $("moClock"), onTime: (t) => timeline.at(t),
-    onStuck: () => setStatus("Máy chưa phát được tiếng. Bấm Phát lại.") }, voice);
+    onStuck: () => setStatus("Máy chưa phát được tiếng. Bấm Phát lại."), onError: (text) => setStatus(text) }, voice);
   const timeline = window.MotionTimeline.create({
     box: $("moTimeline"), scroll: $("moTlScroll"), wide: $("moTlWide"), canvas: $("moTlCanvas"), head: $("moTlHead"),
     zoomIn: $("moZoomIn"), zoomOut: $("moZoomOut")
@@ -175,7 +175,9 @@
       if (!soundKey) throw new Error("chưa nạp được giọng đã thu nên phụ đề sẽ lệch. Thử xuất lại.");
       await picsReady;
       const silent = S.model.timing.scenes.filter((s) => !s.voice).length, lost = Assets.namesOf(S.parsed.scenes).filter((n) => !assets.images.has(n));
-      const miss = (silent ? "Còn " + silent + " cảnh chưa thu giọng, video sẽ im lặng ở đó. " : "") + (lost.length ? "Chưa có ảnh: " + lost.join(", ") + ". " : "");
+      const stale = S.model.timing.scenes.filter((s) => s.voice && s.voice.stale).length;
+      const miss = (silent ? "Còn " + silent + " cảnh chưa thu giọng, video sẽ im lặng ở đó. " : "") +
+        (stale ? "Có " + stale + " cảnh đã sửa lời sau khi thu, video sẽ phát giọng cũ. " : "") + (lost.length ? "Chưa có ảnh: " + lost.join(", ") + ". " : "");
       if (miss && !window.confirm(miss + "Vẫn xuất?")) return;
       S.exporting = true;
       from = review.now();
