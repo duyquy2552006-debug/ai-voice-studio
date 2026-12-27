@@ -454,6 +454,12 @@ def test_khung_chat() -> None:
         assert not [c for k in do["khung"] if k["t"] > 3.92 for c in k["chu"] if not c["pd"]], "hien = 0 thì không vẽ gì"
 
 
+def test_xuat_ghi_gio_luc_bat_dau() -> None:
+    """Sửa canh.js lúc đang xuất: video phải mang giờ lúc bắt đầu để lam_tap.py thấy nó cũ hơn canh.js."""
+    chu = (ROOT / "scripts" / "tap" / "xuat.py").read_text(encoding="utf-8")
+    assert chu.index("bat_dau = time.time()") < chu.index("doc_cau(noi)") and chu.index("shutil.move(mp4, ra_mp4)") < chu.index("os.utime(ra_mp4, (bat_dau, bat_dau))")
+
+
 def test_xuat_that() -> None:
     if not tim_edge():
         print("BO QUA: máy không có Edge")

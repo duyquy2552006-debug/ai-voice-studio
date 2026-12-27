@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import json
 import math
+import os
 import shutil
 import sys
 import tempfile
@@ -141,6 +142,7 @@ def lam(ds: list[str]) -> int:
     if la := [x for x in them if x != "--nhap"]:
         raise Loi(f"không hiểu «{la[0]}», chỉ nhận --nhap")
     noi, d = doc_tap(ten)
+    bat_dau = time.time()
     du, ra, t0 = doc_cau(noi), noi / "video", time.monotonic()
     bang = noi / "khung" / "khung.json"
     dau = bang.read_bytes() if bang.is_file() else b""  # chụp trước khi đọc và soát: bảng khung đổi lúc nào sau đây cũng bị bắt
@@ -169,6 +171,7 @@ def lam(ds: list[str]) -> int:
             print(f"  · CHÚ Ý: {lech}", flush=True)
         ra.mkdir(exist_ok=True)
         shutil.move(mp4, ra_mp4)
+        os.utime(ra_mp4, (bat_dau, bat_dau))  # sửa canh.js lúc đang xuất thì file đó mới hơn video, lam_tap.py thấy ngay
         ra_mp4.with_suffix(".srt").write_text(lam_srt(du), encoding="utf-8")
     print(f"DAT {ra_mp4} · {tom} · {ra_mp4.stat().st_size / 2**20:.1f} MB · {time.monotonic() - t0:.0f} giây")
     return 0
