@@ -1,5 +1,5 @@
 # File tiếng có tên bài tiếng Việt: đo sai độ dài, chuẩn độ to kém chính xác
-Trạng thái: Đang làm · Người làm: Gemini
+Trạng thái: Xong #65 · Người làm: Gemini
 Nhánh: `fix/dsp-ten-bai-tieng-viet` · PR: #65 · Tạo: 2026-12-27 · Cập nhật: 2026-12-27
 
 ## Nhật ký
