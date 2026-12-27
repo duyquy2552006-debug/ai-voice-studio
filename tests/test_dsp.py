@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import math
+import os
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import wave
@@ -171,9 +174,141 @@ def test_dsp_quality_upgrades() -> None:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
+def _write_wav_with_ansi_title(src_wav: Path, dst_wav: Path, raw_title: bytes) -> None:
+    """Append a RIFF LIST/INFO/INAM chunk carrying raw non-UTF-8 ANSI title bytes."""
+    raw = bytearray(src_wav.read_bytes())
+    val = raw_title + b"\x00"
+    pad = b"\x00" if len(val) % 2 else b""
+    inam = b"INAM" + struct.pack("<I", len(val)) + val + pad
+    lst = b"LIST" + struct.pack("<I", 4 + len(inam)) + b"INFO" + inam
+    raw.extend(lst)
+    raw[4:8] = struct.pack("<I", len(raw) - 8)
+    dst_wav.write_bytes(bytes(raw))
+
+
+def test_dsp_vietnamese_metadata_encoding() -> None:
+    tmp_dir = Path(tempfile.mkdtemp(prefix="avs_test_enc_"))
+    try:
+        base_wav = tmp_dir / "base_5s.wav"
+        _make_synthetic_voice_wav(base_wav, duration_sec=5.0, f0_hz=135.0)
+
+        mp3_utf8 = tmp_dir / "utf8_title.mp3"
+        subprocess.run(
+            [
+                dsp._require_bin("ffmpeg"), "-y", "-hide_banner", "-loglevel", "error",
+                "-i", str(base_wav),
+                "-metadata", "title=Đĩa nhạc của Ngơ",
+                "-c:a", "libmp3lame", "-b:a", "64k",
+                str(mp3_utf8),
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+
+        ansi_wav = tmp_dir / "ansi_title.wav"
+        _write_wav_with_ansi_title(base_wav, ansi_wav, b"Ti\xeang n\xf3")
+
+        bad_file = tmp_dir / "khong_phai_am_thanh_Đĩa_Ngơ.mp3"
+        bad_file.write_bytes(b"not-audio")
+
+        # Cases 1 & 2 (forced cp1258 default so Linux CI reproduces Windows behavior)
+        real_run = subprocess.run
+        seen_calls: list[dict[str, object]] = []
+
+        def _cp1258_default_run(*args, **kwargs):
+            if kwargs.get("text"):
+                seen_calls.append({"encoding": kwargs.get("encoding"), "errors": kwargs.get("errors")})
+                if not kwargs.get("encoding"):
+                    kwargs["encoding"] = "cp1258"
+                    kwargs.setdefault("errors", "strict")
+            return real_run(*args, **kwargs)
+
+        dsp.subprocess.run = _cp1258_default_run
+        try:
+            info_mp3 = dsp.probe_audio_info(mp3_utf8)
+            assert abs(info_mp3["duration_sec"] - 5.0) <= 0.1, info_mp3
+
+            mode_mp3 = dsp._apply_two_pass_loudnorm(mp3_utf8, tmp_dir / "out_mp3.wav", target_lufs=-16.0)
+            assert mode_mp3 == "two-pass", mode_mp3
+
+            caps = dsp.get_audio_capabilities(force_refresh=True)
+            assert caps["ffmpeg"] is True, caps
+
+            raised_runtime = False
+            try:
+                dsp.probe_audio_info(bad_file)
+            except RuntimeError:
+                raised_runtime = True
+            assert raised_runtime, "Expected RuntimeError for invalid Vietnamese-named file"
+
+            assert seen_calls, "Expected subprocess.run text=True calls"
+            for call in seen_calls:
+                assert call["encoding"] == "utf-8" and call["errors"] == "replace", call
+        finally:
+            dsp.subprocess.run = real_run
+
+        child_code = (
+            "import json, sys\n"
+            "from pathlib import Path\n"
+            "sys.path.insert(0, str(Path.cwd()))\n"
+            "import dsp\n"
+            "p, out = Path(sys.argv[1]), Path(sys.argv[2])\n"
+            "info = dsp.probe_audio_info(p)\n"
+            "mode = dsp._apply_two_pass_loudnorm(p, out, target_lufs=-16.0)\n"
+            "print(json.dumps({'duration_sec': info['duration_sec'], 'mode': mode}))\n"
+        )
+
+        # Cases 1 & 2 in a real Windows cp1258 subprocess (PYTHONUTF8=0)
+        if sys.platform == "win32":
+            proc_win = subprocess.run(
+                [sys.executable, "-c", child_code, str(mp3_utf8), str(tmp_dir / "out_win.wav")],
+                env={**os.environ, "PYTHONUTF8": "0"},
+                cwd=str(ROOT_DIR),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            assert proc_win.returncode == 0, proc_win.stderr
+            res_win = json.loads(proc_win.stdout.strip())
+            assert abs(res_win["duration_sec"] - 5.0) <= 0.1, res_win
+            assert res_win["mode"] == "two-pass", res_win
+            assert "UnicodeDecodeError" not in proc_win.stderr, proc_win.stderr
+            assert "Exception in thread" not in proc_win.stderr, proc_win.stderr
+
+        # Case 3 in a real UTF-8 subprocess (PYTHONUTF8=1) with raw ANSI title bytes
+        proc_ansi = subprocess.run(
+            [sys.executable, "-c", child_code, str(ansi_wav), str(tmp_dir / "out_ansi.wav")],
+            env={**os.environ, "PYTHONUTF8": "1"},
+            cwd=str(ROOT_DIR),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        assert proc_ansi.returncode == 0, proc_ansi.stderr
+        res_ansi = json.loads(proc_ansi.stdout.strip())
+        assert abs(res_ansi["duration_sec"] - 5.0) <= 0.1, res_ansi
+        assert res_ansi["mode"] == "two-pass", res_ansi
+        assert "UnicodeDecodeError" not in proc_ansi.stderr, proc_ansi.stderr
+        assert "Exception in thread" not in proc_ansi.stderr, proc_ansi.stderr
+
+        # Case 4: plain file without metadata title
+        info_plain = dsp.probe_audio_info(base_wav)
+        assert abs(info_plain["duration_sec"] - 5.0) <= 0.1, info_plain
+        mode_plain = dsp._apply_two_pass_loudnorm(base_wav, tmp_dir / "out_plain.wav", target_lufs=-16.0)
+        assert mode_plain == "two-pass", mode_plain
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 def main() -> None:
     test_dsp_quality_upgrades()
     test_dsp_pipeline()
+    test_dsp_vietnamese_metadata_encoding()
     print("ALL TESTS PASSED")
 
 

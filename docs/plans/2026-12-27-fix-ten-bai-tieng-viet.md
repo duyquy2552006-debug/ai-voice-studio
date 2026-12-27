@@ -4,6 +4,7 @@ Nhánh: `fix/dsp-ten-bai-tieng-viet` · PR: — · Tạo: 2026-12-27 · Cập nh
 
 ## Nhật ký
 - 2026-12-27: Claude đã tái hiện lỗi, người dùng đã duyệt (giai đoạn 7 của `2026-12-27-fix-toan-app.md`) · Bước tiếp: Gemini sửa `dsp.py`, mở PR, Claude review và gộp.
+- 2026-12-27: Gemini đã viết test tái hiện lỗi đỏ rồi sửa 3 chỗ `subprocess.run` trong `dsp.py`; `test_dsp.py` → `ALL TESTS PASSED`, `kiem_tra.py` → `KIEM_TRA: DAT`, `smoke_studio.py --edge` → `SMOKE_OK`. Bước tiếp: commit, push, mở PR, theo dõi CI xanh, chờ Claude `/code-review`.
 
 ## Bối cảnh
 `dsp.py` đọc chữ FFmpeg in ra bằng bảng mã của Windows. Tên bài nằm trong chữ đó, gặp ký tự ngoài bảng mã thì `stdout`/`stderr` thành `None`, app không báo gì mà chạy tiếp bằng số sai.
@@ -26,8 +27,8 @@ Kiếm tiền: không liên quan – chỉ sửa cách đọc chữ FFmpeg in ra
 - KHÔNG làm: đổi bộ lọc, mức LUFS, `transients=crisp`, chuẩn 2 lượt; không sửa file ngoài `dsp.py` và `tests/test_dsp.py`.
 
 ## Các bước
-- [ ] Viết test trong `tests/test_dsp.py`, thấy đỏ trước khi sửa.
-- [ ] Sửa `dsp.py`.
+- [x] Viết test trong `tests/test_dsp.py`, thấy đỏ trước khi sửa.
+- [x] Sửa `dsp.py`.
 - [ ] Mở PR, chờ Claude `/code-review`.
 
 ## Ca test (chạy trong tiến trình con, vì bảng mã chốt lúc Python khởi động)
