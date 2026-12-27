@@ -3,6 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
+export PYTHONUTF8=1
 
 if [ -d "$SCRIPT_DIR/bin" ]; then
   export PATH="$SCRIPT_DIR/bin:$PATH"
@@ -46,6 +47,18 @@ fi
 
 if ! command -v ffmpeg >/dev/null 2>&1; then
   echo "[CANH BAO] Chua tim thay ffmpeg (Mac: brew install ffmpeg | Ubuntu: sudo apt install ffmpeg)."
+fi
+
+# May chu cu dang doc giong tra phi hoac xuat video thi khong tat, chi mo trang (/api/health -> busy)
+if "$VENV_PY" -c "import json,sys,urllib.request as u; o=u.build_opener(u.ProxyHandler({})); sys.exit(0 if json.load(o.open('http://127.0.0.1:8765/api/health',timeout=15)).get('busy') else 1)" >/dev/null 2>&1; then
+  echo "[AI Voice Studio] App dang doc giong hoac xuat video nen khong khoi dong lai, chi mo trang."
+  echo "Xong viec do, chay lai file nay de app nhan ban moi."
+  if command -v open >/dev/null 2>&1; then
+    open "http://127.0.0.1:8765/video.html" >/dev/null 2>&1 || true
+  elif command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "http://127.0.0.1:8765/video.html" >/dev/null 2>&1 || true
+  fi
+  exit 0
 fi
 
 pkill -f "uvicorn server:app.*8765" >/dev/null 2>&1 || true

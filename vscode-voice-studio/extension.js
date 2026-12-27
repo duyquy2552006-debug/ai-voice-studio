@@ -2,6 +2,7 @@
 
 const vscode = require("vscode");
 const http = require("http");
+const net = require("net");
 const fs = require("fs");
 const path = require("path");
 const { spawn, spawnSync } = require("child_process");
@@ -46,18 +47,63 @@ function resolveStudioDir() {
   return null;
 }
 
-function checkServerHealth() {
+// null = máy chủ không trả lời; khác null = chữ JSON của /api/health đã đọc.
+function readHealth() {
   return new Promise((resolve) => {
     const req = http.get(`${BASE_URL}/api/health`, { timeout: 1500 }, (res) => {
-      res.resume();
-      resolve(res.statusCode === 200);
+      let body = "";
+      res.on("data", (c) => (body += c));
+      res.on("end", () => {
+        try {
+          resolve(res.statusCode === 200 ? JSON.parse(body) : null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
     });
-    req.on("error", () => resolve(false));
+    req.on("error", () => resolve(null));
     req.on("timeout", () => {
       req.destroy();
-      resolve(false);
+      resolve(null);
     });
   });
+}
+
+async function checkServerHealth() {
+  return (await readHealth()) !== null;
+}
+
+// Còn ai nghe cổng không (kể cả máy chủ đang treo, không trả lời health).
+function portOpen() {
+  return new Promise((resolve) => {
+    const sock = net.connect({ host: "127.0.0.1", port: PORT });
+    const done = (open) => {
+      sock.destroy();
+      resolve(open);
+    };
+    sock.setTimeout(1000, () => done(true));
+    sock.once("connect", () => done(true));
+    sock.once("error", () => done(false));
+  });
+}
+
+// Chỉ tắt tiến trình do chính extension mở. Trả câu lỗi nếu cổng vẫn bận, chuỗi rỗng nếu đã trống.
+async function stopOwnServer() {
+  const health = await readHealth();
+  if (health && health.busy) {
+    return "App đang đọc giọng hoặc xuất video nên chưa khởi động lại. Đợi xong rồi bấm lại.";
+  }
+  if (serverProcess) {
+    try {
+      serverProcess.kill();
+    } catch (e) {}
+    serverProcess = null;
+  }
+  for (let i = 0; i < 20; i++) {
+    if (!(await portOpen())) return "";
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return `Chưa khởi động lại được: cổng ${PORT} vẫn do một máy chủ khác giữ (không phải VS Code mở, vd. cửa sổ chay_voice_studio). Hãy đóng cửa sổ đó rồi bấm lại.`;
 }
 
 function findVenvPython(studioDir) {
@@ -104,11 +150,9 @@ function findSystemPython() {
 }
 
 async function ensureServerRunning(forceRestart = false) {
-  if (forceRestart && serverProcess) {
-    try {
-      serverProcess.kill();
-    } catch (e) {}
-    serverProcess = null;
+  if (forceRestart) {
+    const reason = await stopOwnServer();
+    if (reason) return { ok: false, reason };
   }
 
   if (!forceRestart && (await checkServerHealth())) {
@@ -121,6 +165,7 @@ async function ensureServerRunning(forceRestart = false) {
   }
 
   const env = { ...process.env };
+  env.PYTHONUTF8 = "1"; // tên bài hát/video tiếng Việt: Python đọc ffmpeg bằng UTF-8
   const binDir = path.join(studioDir, "bin");
   if (fs.existsSync(binDir)) {
     env.PATH = `${binDir}${path.delimiter}${env.PATH || ""}`;
@@ -147,22 +192,27 @@ async function ensureServerRunning(forceRestart = false) {
   }
 
   log(`Starting backend server in ${studioDir} using ${cmd}...`);
-  serverProcess = spawn(cmd, args, {
+  const proc = spawn(cmd, args, {
     cwd: studioDir,
     env,
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
   });
 
-  serverProcess.stdout.on("data", (d) => log(d.toString().trim()));
-  serverProcess.stderr.on("data", (d) => log(d.toString().trim()));
-  serverProcess.on("exit", (code) => {
+  serverProcess = proc;
+  proc.stdout.on("data", (d) => log(d.toString().trim()));
+  proc.stderr.on("data", (d) => log(d.toString().trim()));
+  proc.on("error", (err) => log(`Backend server error: ${err.message}`));
+  proc.on("exit", (code) => {
     log(`Backend server exited with code ${code}`);
-    serverProcess = null;
+    if (serverProcess === proc) serverProcess = null; // tiến trình cũ thoát muộn không được xóa tiến trình mới
   });
 
   for (let i = 0; i < 24; i++) {
     await new Promise((r) => setTimeout(r, 500));
+    if (proc.exitCode !== null) {
+      return { ok: false, studioDir, reason: "Máy chủ tắt ngay lúc khởi động. Xem khung Output «AI Voice Studio»." };
+    }
     if (await checkServerHealth()) {
       return { ok: true, studioDir };
     }

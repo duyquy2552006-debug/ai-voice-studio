@@ -11,6 +11,7 @@ import httpx
 
 GEMINI_TTS_MODELS = ("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")
 DEFAULT_GEMINI_TTS_MODEL = "gemini-3.8-flash-tts"
+CHO_GOOGLE_SEC = 180.0  # lượt dài đọc hơn 60 giây; thôi chờ sớm là trả tiền mà không nhận được tiếng
 GEMINI_CHUNK_MAX_CHARS = 800
 
 
@@ -53,7 +54,7 @@ async def _synthesize_gemini_chunks(
     resolved_model = _resolve_gemini_model(tts_model)
     retries = max(0, int(max_retries))
     paths: list[Path] = []
-    async with httpx.AsyncClient(timeout=60.0) as client:
+    async with httpx.AsyncClient(timeout=CHO_GOOGLE_SEC) as client:
         for idx, chunk_text in enumerate(chunks):
             payload = {
                 "model": resolved_model,
@@ -94,7 +95,12 @@ async def _synthesize_gemini_chunks(
                         last_exc = RuntimeError(f"Gemini TTS lỗi ({resp.status_code}): {resp.text[:320]}")
                     else:
                         raise RuntimeError(f"Gemini TTS lỗi ({resp.status_code}): {resp.text[:320]}")
-                except (httpx.TimeoutException, httpx.TransportError) as exc:
+                except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as exc:  # chưa gửi được gì
+                    last_exc = RuntimeError(f"Lỗi kết nối Gemini TTS: {exc}")
+                except (httpx.TimeoutException, httpx.ReadError, httpx.WriteError, httpx.RemoteProtocolError) as exc:
+                    # Google có thể đã nhận và tính tiền: không tự gửi lại.
+                    raise RuntimeError(f"Gemini TTS quá giờ hoặc đứt giữa chừng (có thể đã bị tính tiền): {exc}") from exc
+                except httpx.TransportError as exc:
                     last_exc = RuntimeError(f"Lỗi kết nối Gemini TTS: {exc}")
 
                 if attempt < retries:
@@ -106,16 +112,18 @@ async def _synthesize_gemini_chunks(
 
             assert resp is not None
             data = resp.json()
-            audio_b64 = ""
+            audio: list[str] = []
             for step in data.get("steps") or []:
                 if step.get("type") == "model_output":
                     for item in step.get("content") or []:
                         if item.get("type") == "audio" and item.get("data"):
-                            audio_b64 = str(item["data"])
-            if not audio_b64:
+                            audio.append(str(item["data"]))
+            if len(audio) > 1:  # chưa biết Google chia thế nào nên không đoán: giữ 1 khúc là mất chữ
+                raise RuntimeError(f"Gemini TTS trả nhiều khúc tiếng ({len(audio)}), chưa ghép được.")
+            if not audio:
                 raise RuntimeError("Gemini TTS không trả về dữ liệu audio trong phản hồi.")
 
-            wav_bytes = base64.b64decode(audio_b64)
+            wav_bytes = base64.b64decode(audio[0])
             _validate_wav_bytes(wav_bytes)
             out_wav = tmp_dir / f"gemini_{idx}.wav"
             out_wav.write_bytes(wav_bytes)
