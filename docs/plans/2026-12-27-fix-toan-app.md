@@ -43,6 +43,6 @@ Chọn C.
 ## Kiểm tra
 - `/kiem-tra` → `KIEM_TRA: DAT` · `/verify` → `SMOKE_OK` · GĐ3, 6 thêm `KIEM_KHO: SẠCH`
 
-Claude phản biện (kèm 1 agent `Plan`): nhận 14 ý, đáng nhất: chờ 180 giây sẽ đụng mức 150 giây của `doc.py`; dấu giọng mới sẽ chặn mọi tập cũ; không tắt máy chủ cũ thì code mới không chạy; luật ngày mới phá test đang có. Bác 1 ý: «hoãn B3 vì là tính năng mới», vì đây là lệnh gộp cho Claude chạy, không thêm gì vào app.
+Claude phản biện (kèm 1 agent `Plan`): nhận gần hết, đáng nhất: chờ 180 giây sẽ đụng mức 150 giây của `doc.py`; dấu giọng mới sẽ chặn mọi tập cũ; không tắt máy chủ cũ thì code mới không chạy; luật ngày mới phá test đang có. Bác 1 ý: «hoãn B3 vì là tính năng mới», vì đây là lệnh gộp cho Claude chạy, không thêm gì vào app.
 Lượt soát sau phản biện: thứ tự GĐ3 đổi thành P1 trước P6; phần `doc.py` dời từ GĐ2 sang GĐ3 để không trùng file.
 Qua các lượt soát: đã đổi từ 8 GĐ gồm gỡ 480 dòng lõi và gộp file tập sang chỉ sửa lỗi có bằng chứng và gộp chỗ chép lặp đã đẻ ra lỗi.

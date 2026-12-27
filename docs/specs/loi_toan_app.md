@@ -21,7 +21,7 @@ Kế hoạch: [../plans/2026-12-27-fix-toan-app.md](../plans/2026-12-27-fix-toan
 | M5 ✔ | JSON có dấu BOM bị coi là hỏng: mất từ điển, dự án biến khỏi danh sách | `abbr_store.py:63`, `motion_store.py:104` | đọc `utf-8-sig` |
 | M6 👁 | Mở lại `.bat` tắt ngang máy chủ đang đọc giọng trả phí hoặc đang xuất | `chay_voice_studio.bat:93` | `/api/health` trả thêm «đang bận»; bận thì chỉ mở trang, rảnh thì khởi động lại như cũ (để nhận code mới) |
 | M7 ✔ | Tên file 250 ký tự → lỗi 500 | `polish.py:36`, `common.py:109` | cắt phần tên còn 100 ký tự, giữ đuôi file |
-| M8 ? | Google chậm quá 60 giây: báo «thử lại» mà không nhắc có thể đã bị tính tiền | `tts_engine.py:56`, `motion_read.py:131` | chờ 180 giây + câu nhắc; `doc.py:37` đang chờ 150 giây nên phải nâng cùng lúc, không thì tự tắt giữa lúc Google còn đọc |
+| M8 ? | Google chậm quá 60 giây: báo «thử lại» mà không nhắc có thể đã bị tính tiền | `tts_engine.py:56`, `motion_read.py:131` | chờ 180 giây + câu nhắc; `CHO_MOI_LUOT` ở `doc.py:29` đang chờ 150 giây nên phải nâng cùng lúc, không thì tự tắt giữa lúc Google còn đọc |
 | M9 ? | Google trả nhiều khúc tiếng thì chỉ giữ khúc cuối | `tts_engine.py:109-114` | chưa có bằng chứng Google trả vậy: chỉ báo lỗi rõ khi gặp, không đoán |
 | M10 ? | App và `scripts/tap/doc.py` cùng đọc 1 dự án có thể mua trùng | khóa chỉ trong 1 tiến trình | khóa file của Windows ở `motion_read.py`, chương trình tắt là tự nhả |
 | M11 👁 | `pr.py` không bắt chạy thử app khi đổi `server.py`, `common.py`, `vi_text.py`, `tts_engine.py`… | `scripts/pr.py:124` | mọi `routes/` + file gốc |
