@@ -29,11 +29,12 @@ class Gia:
         self.tieng, self.khung, self.nhap = False, False, False
         self.loi_soat: list[dict[str, Any]] = []
         self.ma: dict[str, int] = {}
+        self.gia, self.giong_goc = 270, "x"
 
     def doc_cau(self, _noi: Path) -> dict[str, Any]:
         if not self.tieng:
             raise chung.Loi("chưa ghép tiếng, chạy: tieng.py thu")
-        return {"dai": 5, "giong_goc": "x", "cau": []}
+        return {"dai": 5, "cau": [], **({"giong_goc": self.giong_goc} if self.giong_goc else {})}
 
     def doc_phim(self, noi: Path) -> dict[str, Any] | None:
         if not (noi / "canh.json").is_file():
@@ -49,6 +50,8 @@ class Gia:
                 self.tieng = True
             if ten == "blender":
                 self.khung, self.nhap = True, "--nhap" in ds
+            if ten == "doc" and self.gia > int(ds[2]):  # như doc.py: quá trần thì không bấm, trả 1
+                return 1
             return self.ma.get(ten, 0)
         return lam
 
@@ -149,6 +152,15 @@ def test_doi_loi_ma_chua_doc_lai() -> None:
         for con in (du_an(("Chào  bạn.", "")), du_an(("x", "Chào bạn."))):  # khác khoảng trắng, hoặc lời đọc ghi riêng: vẫn khớp
             with patch.object(lam_tap.motion_store, "load_project", lambda _m, con=con: con):
                 assert _chay("thu", "nhap")[0] == 0
+        # «bo_cum»: lời đã bỏ cụm mà dự án còn nguyên cụm là đúng cách dùng, không phải lời cũ.
+        cu = (g.noi / "tap.json").read_text(encoding="utf-8")
+        (g.noi / "tap.json").write_text(json.dumps({**json.loads(cu), "bo_cum": {"K1": "thân mến"}}), encoding="utf-8")
+        with patch.object(lam_tap.motion_store, "load_project", lambda _m: du_an(("Chào bạn thân mến.", ""), giong="chào bạn thân mến")):
+            assert _chay("thu", "nhap")[0] == 0
+            g.tieng = False
+            assert "chưa có giọng" not in _chay("thu")[1]
+        (g.noi / "tap.json").write_text(cu, encoding="utf-8")
+        g.tieng = True
         # Lời mới đã lưu vào dự án nhưng chưa mua giọng: bước ghép tiếng tự chặn, ở đây chỉ bước kế cho đúng.
         with patch.object(lam_tap.motion_store, "load_project", lambda _m: du_an(("Chào bạn.", ""), giong="lời cũ")):
             assert "chưa có giọng" not in _chay("thu")[1], "tiếng đã ghép còn mới thì không nghi oan"
@@ -163,7 +175,7 @@ def test_doi_loi_ma_chua_doc_lai() -> None:
 
 def test_khong_bao_gio_tu_mua() -> None:
     with _tap(giong=False) as g:
-        assert _chay("thu", "gia")[0] == 0
+        assert _chay("thu", "gia")[0] == 0, "có giá để xem là xong việc, không phải lỗi"
         assert len(g.goi) == 1 and g.goi[0].startswith("doc --tran") and "--bam" not in g.goi[0]
         g.goi.clear()
         with patch.object(lam_tap, "_hoi", lambda _c: None):  # không có người gõ (Claude chạy)
@@ -181,6 +193,12 @@ def test_khong_bao_gio_tu_mua() -> None:
         for sai in (("--dong-y",), ("--dong-y", "nhiều"), ("--dong-y", "0"), ("--bam",)):
             assert _loi("thu", "giong", *sai)
         assert len(g.goi) == 1
+        # Chỉ đổi thứ tự câu: 0đ thì lưu luôn, không hỏi tiền; trần 0 nên không thể mất tiền.
+        g.gia = 0
+        g.goi.clear()
+        with patch.object(lam_tap, "_hoi", side_effect=AssertionError("0đ thì khỏi hỏi")):
+            assert _chay("thu", "giong")[0] == 0 and g.goi == ["doc --tran 0", "doc --tran 0 --bam"], g.goi
+        assert "lam_tap.py thu giong" in _chay("thu", "gia")[1], "chỉ cách lưu lời mới"
     with _tap() as g:
         for buoc in ("nhap", "that", "phac"):
             _chay("thu", buoc)
@@ -203,6 +221,11 @@ def test_phac_va_tinh_trang() -> None:
         os.utime(g.noi / "canh.json", (4e9, 4e9))
         ra = _chay("thu")[1]
         assert "cũ hơn canh.json" in ra and "lam_tap.py thu nhap" in ra, ra
+        # Đã vẽ khung thật, máy soát chặn lúc xuất: chạy tiếp «that», đừng quay về nháp.
+        g.nhap = False
+        assert "lam_tap.py thu that" in _chay("thu")[1]
+        g.giong_goc = ""
+        assert "không biết có đúng giọng mới nhất không" in _chay("thu")[1] and "không biết" in _chay("thu", "nhap")[1]
         assert "không có bước «xuat»" in _loi("thu", "xuat") and "không hiểu" in _loi("thu", "nhap", "--gi-do")
     with _tap(giong=False):
         assert "lam_tap.py thu gia" in _chay("thu")[1]

@@ -34,7 +34,7 @@ def _dung_python() -> None:
 if __name__ == "__main__":
     _dung_python()
 
-from chung import HTTPException, Loi, chay, doc_cau, doc_phim, doc_tap, ma_du_an  # noqa: E402
+from chung import HTTPException, Loi, chay, doc_cau, doc_phim, doc_tap, ma_du_an, nhac_dau_giong  # noqa: E402
 
 import blender  # noqa: E402
 import doc  # noqa: E402
@@ -45,7 +45,6 @@ import xuat  # noqa: E402
 from routes import motion_store  # noqa: E402
 
 BUOC = ("phac", "gia", "giong", "nhap", "that")
-CHI_XEM = 10**9  # trần tiền khi chỉ xem giá
 
 
 # ---------- bước nào đã cũ ----------
@@ -74,7 +73,16 @@ def _giong_cu(noi: Path, d: dict) -> tuple[list[str], list[str]]:
         return ["(số câu đã đổi)"], []
     chu = lambda x: re.findall(r"[^\W_]+", x.lower())  # noqa: E731
     da_doc = [chu(s["key"]) for s in p["segments"]]
-    return [k for (k, t), n in zip(d["loi"], nhip) if t.split() != n], [k for k, t in d["loi"] if chu(t) not in da_doc]
+    so = [(k, t, n) for (k, t), n in zip(d["loi"], nhip) if k not in d["bo_cum"]]  # câu bỏ cụm thì vốn khác lời đã đọc, tieng.py tự kiểm
+    return [k for k, t, n in so if t.split() != n], [k for k, t, _ in so if chu(t) not in da_doc]
+
+
+def _nhac_giong(noi: Path) -> str:
+    """Tập ghép từ trước khi có dấu giọng: chỉ nhắc. Không tự ghép lại, vì tập cũ có khi trộn nhạc bằng script riêng."""
+    try:
+        return nhac_dau_giong(noi, doc_cau(noi))
+    except Loi:
+        return ""
 
 
 def _khung_cu(noi: Path, that: bool) -> str:
@@ -104,16 +112,17 @@ def tinh_trang(noi: Path, d: dict) -> int:
         print(f"TẬP {noi.name}\n  · giọng: CŨ, " + (f"đã đổi lời câu {', '.join(doi)}" if doi else f"chưa có giọng câu {', '.join(thieu)}") + f"\nBƯỚC KẾ: {lenh} gia")
         return 0
     cu_khung = "chờ ghép tiếng" if cu_tieng and (noi / "canh.json").is_file() else "" if cu_tieng else _khung_cu(noi, False)
-    muc.append(f"tiếng: {f'CŨ ({cu_tieng})' if cu_tieng else 'mới'}")
+    muc.append(f"tiếng: {f'CŨ ({cu_tieng})' if cu_tieng else _nhac_giong(noi) or 'mới'}")
     if (noi / "canh.json").is_file():
         muc.append(f"khung 3D: {f'CŨ ({cu_khung})' if cu_khung else 'bản nháp' if _khung_cu(noi, True) else 'bản thật'}")
     video = {b: _video_cu(noi, noi / "video" / f"{d['ten']}{duoi}.mp4") for b, duoi in (("nhap", "-nhap"), ("that", ""))}
     muc += [f"video {'nháp' if b == 'nhap' else 'thật'}: {v or 'mới'}" for b, v in video.items()]
     print(f"TẬP {noi.name}\n" + "\n".join(f"  · {x}" for x in muc))
+    khung_that = (noi / "canh.json").is_file() and not cu_tieng and not _khung_cu(noi, True)  # đã qua bước nháp rồi
     if not (cu_tieng or cu_khung or video["that"]):
         print("BƯỚC KẾ: người dùng xem và đăng")
     else:
-        print(f"BƯỚC KẾ: {lenh} " + ("nhap" if cu_tieng or cu_khung or video["nhap"] else "that"))
+        print(f"BƯỚC KẾ: {lenh} " + ("nhap" if cu_tieng or cu_khung or video["nhap"] and not khung_that else "that"))
     return 0
 
 
@@ -130,6 +139,8 @@ def lam_video(noi: Path, d: dict, that: bool) -> int:
             tieng.lam([ten])
         except Loi as exc:
             raise Loi(f"{exc}. Thiếu giọng thì xem giá: lam_tap.py {ten} gia") from exc
+    elif nhac := _nhac_giong(noi):
+        print(f"  · {nhac}", flush=True)
     if vi_sao := _khung_cu(noi, that):
         if that and soat.soat(noi, doc_cau(noi), chi_tieng=True):  # sửa tiếng là phải vẽ lại: soát trước khi tốn giờ vẽ
             print("DỪNG, chưa vẽ: sửa các lỗi tiếng trên trước, hoặc ghi lý do vào bo_qua.json")
@@ -162,8 +173,8 @@ def mua_giong(ten: str, them: list[str]) -> int:
         if len(them) != 2 or them[0] != "--dong-y" or not them[1].isdigit() or not int(them[1]):
             raise Loi("mua giọng: «giong» rồi gõ số tiền, hoặc «giong --dong-y <số đồng tối đa>» khi người dùng đã đồng ý")
         return doc.lam([ten, "--tran", them[1], "--bam"])
-    if doc.lam([ten, "--tran", str(CHI_XEM)]):
-        return 1
+    if not doc.lam([ten, "--tran", "0"]):  # 0đ: chỉ đổi thứ tự câu, xóa câu… thì lưu luôn, trần 0 nên không mất tiền
+        return doc.lam([ten, "--tran", "0", "--bam"])
     tra = _hoi("Mua thật? Gõ số đồng tối đa rồi Enter; chỉ Enter là không mua: ")
     so = (tra or "").strip().replace(".", "").replace(",", "")
     if not so.isdigit() or not int(so):
@@ -182,7 +193,9 @@ def lam(ds: list[str]) -> int:
         raise Loi(f"không hiểu «{' '.join(them)}», bước «{buoc}» không cần gì thêm")
     noi, d = doc_tap(ten)
     if buoc == "gia":
-        return doc.lam([ten, "--tran", str(CHI_XEM)])
+        if not doc.lam([ten, "--tran", "0"]):
+            print(f"0đ. Vừa đổi lời hay thứ tự câu thì lưu vào dự án giọng: lam_tap.py {ten} giong")
+        return 0
     if buoc == "giong":
         return mua_giong(ten, them)
     return lam_video(noi, d, buoc == "that") if buoc else tinh_trang(noi, d)
