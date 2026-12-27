@@ -41,7 +41,7 @@
     }
   });
   const player = window.MotionPlayer.create({ canvas: $("moCanvas"), play: $("moPlay"), seek: $("moSeek"), clock: $("moClock"), onTime: (t) => timeline.at(t),
-    onStuck: () => setStatus("Máy chưa phát được tiếng. Bấm Phát lại.") }, voice);
+    onStuck: () => setStatus("Máy chưa phát được tiếng. Bấm Phát lại."), onError: (text) => setStatus(text) }, voice);
   const timeline = window.MotionTimeline.create({
     box: $("moTimeline"), scroll: $("moTlScroll"), wide: $("moTlWide"), canvas: $("moTlCanvas"), head: $("moTlHead"),
     zoomIn: $("moZoomIn"), zoomOut: $("moZoomOut")

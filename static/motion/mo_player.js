@@ -30,11 +30,29 @@
         dom.canvas.width = W;
         dom.canvas.height = H;
       }
-      Scenes.renderFrame(ctx, model, t);
+      try {
+        Scenes.renderFrame(ctx, model, t);
+      } catch (err) {   // lỗi vẽ không được chặn Lưu và các nút khác. Bản xuất không đi qua đây: gặp lỗi là dừng và báo.
+        broken(err, W, H);
+      }
       dom.seek.value = String(t);
       const end = Math.round(total());   // làm tròn như dòng "ước tính" ở danh sách cảnh
       dom.clock.textContent = clock(t >= total() ? end : t) + " / " + clock(end);
       if (dom.onTime) dom.onTime(t, playing);
+    }
+
+    // Báo ngay trên khung hình: dòng trạng thái hay bị "Đã lưu" viết đè.
+    function broken(err, W, H) {
+      dom.canvas.width = W;   // xóa trạng thái vẽ dở (save, dịch, độ mờ)
+      ctx.fillStyle = "#7f1d1d";
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "600 44px sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("Lỗi vẽ hình ở cảnh này", 60, H / 2 - 40);
+      ctx.fillText(String(err.message).slice(0, 60), 60, H / 2 + 40);
+      console.error(err);
+      if (dom.onError) dom.onError("Lỗi vẽ hình: " + err.message + ". Kịch bản vẫn lưu được; sửa cảnh này rồi mới xuất.");
     }
 
     function setPlaying(on) {

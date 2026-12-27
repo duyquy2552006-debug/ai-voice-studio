@@ -71,6 +71,8 @@
     return of;
   }
   const tall = (L) => (L ? L.h : 0);
+  // Chỗ luôn phải có bản xếp (tên thẻ, số): dòng chỉ có thẻ hình thì chữ trống → bản xếp rỗng, không vẽ gì, không chiếm chỗ.
+  const EMPTY = { lines: [], w: 0, h: 0, lineH: 0, size: 24, weight: 800, count: 0 };
 
   // Số đang chạy có thể rộng hơn số cuối (1111 → 1088): thử cả khi mọi chữ số là số béo nhất.
   const wide = (v) => [v, ...["0", "4", "8"].map((d) => v.replace(/\d/g, d))];
@@ -152,7 +154,7 @@
     const { list, h, y0, s, pad, left, parts, V, H, N } = (best || plansOf(1, wholes(c))).find((p) => p.list.some((it) => it.k === Math.max(0, c.pos)));
     list.forEach((it, k) => {
       const { a, on } = state(c, it), i = it.k % 4, y = y0 + (h + gap) * k, p = parts[k], solid = th.look === "khoi", hot = solid && on > 0.5;   // Khối màu: thẻ đang đọc tô kín
-      const L = H(p.head), M = N(p.note), W = V(p.val), x = area.x + left, top = y + (h - tall(L) - tall(M)) / 2;
+      const L = H(p.head) || EMPTY, M = N(p.note), W = V(p.val), x = area.x + left, top = y + (h - tall(L) - tall(M)) / 2;
       faded(ctx, lerp(GHOST, 1, a) * c.enter, () => {
         card(ctx, area.x, y, area.w, h, th, { r: 32 });
         if (on > 0) faded(ctx, on, () => Draw.box(ctx, area.x, y, area.w, h, 32, solid ? th.colors[i] : null, solid ? null : th.colors[i], 8));
@@ -196,7 +198,7 @@
       const vh = Math.max(...list.map((it) => tall(V(it.beat.value)))), bar = share && !dial ? 26 : 0, nh = Math.max(...list.map((it) => tall(N(it.beat.label)))), all = vh + (bar ? bar + 34 : 0) + (flat ? 0 : 6 + nh);
       list.forEach((it, k) => {
         const b = it.beat, i = one ? (c.tone + 1) % 4 : it.k % 4, { a, on } = state(c, it), run = runOf(c, it);
-        const x = x0 + (down ? 0 : (w + gap) * k), y = y0 + (down ? (h + gap) * k : 0), cx = x + (dial || flat ? w * 0.04 + tw / 2 : w / 2), L = V(b.value), M = N(b.label), top = y + (h - (flat && !isShare(b) ? vh : all)) / 2;
+        const x = x0 + (down ? 0 : (w + gap) * k), y = y0 + (down ? (h + gap) * k : 0), cx = x + (dial || flat ? w * 0.04 + tw / 2 : w / 2), L = V(b.value) || EMPTY, M = N(b.label), top = y + (h - (flat && !isShare(b) ? vh : all)) / 2;
         const ink = solid ? th.on[i] : th.ink[i];
         faded(ctx, (solid ? 1 : lerp(GHOST, 1, a)) * c.enter, () => {
           card(ctx, x, y, w, h, th, solid ? { fill: th.colors[i], deco: !dial } : {});
