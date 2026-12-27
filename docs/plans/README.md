@@ -6,8 +6,8 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 ## Đang có
 | Kế hoạch | Người làm | Trạng thái | Nhánh / PR |
 |---|---|---|---|
-| [2026-12-27-fix-ten-bai-tieng-viet](2026-12-27-fix-ten-bai-tieng-viet.md) | Gemini | Đang làm | chờ Gemini mở PR |
-| [2026-12-27-fix-toan-app](2026-12-27-fix-toan-app.md) | Claude + Gemini | Đang làm | 25 lỗi, 7 giai đoạn |
+| [2026-12-27-fix-ten-bai-tieng-viet](2026-12-27-fix-ten-bai-tieng-viet.md) | Gemini | Xong | PR #65 |
+| [2026-12-27-fix-toan-app](2026-12-27-fix-toan-app.md) | Claude + Gemini | Xong | PR #57–#65 |
 | [2026-12-27-chore-giu-chan-nguoi-xem](2026-12-27-chore-giu-chan-nguoi-xem.md) | Claude | Đang làm | cổng cốt truyện + phim thử «Trộm phong bì» |
 | [2026-12-26-fix-giong-khong-voi](2026-12-26-fix-giong-khong-voi.md) | Claude | Xong | PR #55 |
 | [2026-12-26-feat-kho-3d](2026-12-26-feat-kho-3d.md) | Claude | Xong | PR #57 |
@@ -62,6 +62,5 @@ Mỗi mục, khi bắt đầu, sẽ thành một file kế hoạch + một nhán
 |---|---|---|---|---|
 | G3 | P3 | Claude | Kiểm định QA (`dsp.inspect_audio_quality`) dạng checkbox tùy chọn trên UI | Lõi có sẵn (PR #4), chưa nơi nào gọi; tốn thêm 1 lượt ffmpeg |
 | C12 | P3 | Claude | 3 lỗi nhỏ còn lại sau review PR #12: `polish-batch` với id `""`/`..` → 500 thay vì 404 (dùng `is_file()`); kiểm lại file trong vòng lặp batch (dọn file tạm chạy giữa chừng); `test_polish_batch_loi_khong_de_rac` ghi vào `workspace_data` thật | Chỉ độ bền ở ca hiếm |
-| C14 | P2 | Gemini | `dsp.py` đọc chữ FFmpeg/FFprobe theo bảng mã máy: `_run_subprocess`, dòng `text=True` ở dò khả năng và pass 1 loudnorm. Mong đợi: thêm `encoding="utf-8", errors="replace"`. Test: file m4a có `title=Lời đường ờ ở đời Ấ` dài 2 giây → `probe_audio_info(...)["duration_sec"] == 2.0`; file không phải âm thanh, tên có dấu → `RuntimeError`, không phải `AttributeError` | Tái hiện 24/12 trên máy cp1258: độ dài ra 0.0 |
 
-Đã xong ngoài kế hoạch: C3 phía engine và C5 (model `gemini-3.8-flash-lite-tts`) trong PR #3.
+Đã xong ngoài kế hoạch: C3 phía engine và C5 (model `gemini-3.8-flash-lite-tts`) trong PR #3; C14 trong PR #65.
