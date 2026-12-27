@@ -10,6 +10,9 @@
   function create(page) {
     const { $, S, player, assets, setStatus, isDirty, syncButtons, render } = page;
 
+    let shown = 0;       // tăng mỗi lần đổi sang dự án khác
+    let waiting = null;  // Ctrl+S bấm lúc bận: thuộc dự án nào (số shown lúc bấm)
+
     async function refreshList() {
       const { projects, broken } = await api("GET", "");
       const opts = projects.map((p) => option(p.id, p.title || p.id));
@@ -25,6 +28,7 @@
     }
 
     function show(project) {
+      shown++;
       S.current = project;
       S.segments = project ? project.segments : [];
       S.pending = null;
@@ -50,15 +54,21 @@
       if (S.busy) return;
       S.busy = true;
       syncButtons();
+      let failed = "";
       try {
         await fn();
       } catch (err) {
-        setStatus("Lỗi: " + err.message);
+        failed = "Lỗi: " + err.message;
+        setStatus(failed);
       } finally {
         S.busy = false;
         syncButtons();
         $("moProject").value = S.current ? S.current.id : "";
       }
+      // Lưu bù lần Ctrl+S lúc bận. Đã đổi dự án thì bỏ: lần bấm đó không phải cho dự án này.
+      const mine = waiting === shown;
+      waiting = null;
+      if (mine && isDirty()) save().then(() => { if (failed && !isDirty()) setStatus(failed); });   // "Đã lưu" không che lỗi của việc trước; lưu hỏng thì giữ lỗi lưu
     }
 
     // Gọi bên trong exclusive().
@@ -79,7 +89,11 @@
       };
       const send = () => (S.current ? api("PUT", "/" + S.current.id, body) : api("POST", "", body));
       const { project } = await send().catch((err) => {
-        if (err.status !== 409 || !global.confirm(err.message + " Ghi đè bản đó bằng nội dung đang mở?")) throw err;
+        if (err.status !== 409) throw err;
+        if (!global.confirm(err.message + " Ghi đè bản đó bằng nội dung đang mở?")) {
+          waiting = null;   // đã từ chối: lần Ctrl+S còn chờ không được hỏi lại
+          throw err;
+        }
         body.rev = null;
         return send();
       });
@@ -116,7 +130,9 @@
     document.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        save();
+        if (e.repeat) return;   // giữ phím không phải bấm nhiều lần
+        if (S.busy) waiting = shown;
+        else save();
       }
     });
 

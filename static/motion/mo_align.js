@@ -217,12 +217,24 @@
     return { segments, rate, syllables: total, warn };
   }
 
+  // Các từ của 1 lời đọc: n = tổng số từ, count = mỗi từ mấy lần. Mỗi lời chỉ tách 1 lần, dùng lại cho cả lượt vẽ
+  // và các lần sau: nhớ theo chính lời đó, nên lời đổi là thành mục khác, không bao giờ dùng nhầm bản cũ.
+  const tach = new Map();
+  function wordsOf(key) {
+    if (tach.has(key)) return tach.get(key);
+    const list = key.split(/[ |]+/), count = new Map();
+    for (const w of list) count.set(w, (count.get(w) || 0) + 1);
+    if (tach.size > 5000) tach.clear();   // gõ lâu thì lời cũ dồn lại
+    const out = { n: list.length, count };
+    tach.set(key, out);
+    return out;
+  }
+
   // Tỉ lệ từ giống nhau giữa 2 lời đọc (0..1).
   function likeness(a, b) {
-    const wa = a.split(/[ |]+/), left = b.split(/[ |]+/), n = Math.max(wa.length, left.length);
     let same = 0;
-    for (const w of wa) { const k = left.indexOf(w); if (k >= 0) { left.splice(k, 1); same++; } }
-    return same / n;
+    for (const [w, k] of a.count) same += Math.min(k, b.count.get(w) || 0);
+    return same / Math.max(a.n, b.n);
   }
 
   /* Cảnh nào dùng đoạn thu nào: khớp theo lời đọc (đổi chỗ, chèn cảnh vẫn đúng). Cảnh sửa lời ít (còn từ nửa số từ,
@@ -240,7 +252,7 @@
       if (twin) return { seg: twin, stale: false };
       let top = 0.5, j = -1;
       left.forEach((s, k) => {
-        const v = s.beats.length === scenes[i].beats.length ? likeness(keys[i], s.key) : 0;
+        const v = s.beats.length === scenes[i].beats.length ? likeness(wordsOf(keys[i]), wordsOf(s.key)) : 0;
         if (v > top || (v === top && j < 0)) { top = v; j = k; }
       });
       return j < 0 ? null : { seg: left.splice(j, 1)[0], stale: true };
