@@ -1,7 +1,8 @@
 # Lỗi và chỗ khó bảo trì của cả app (soát 27/12/2026)
 Kế hoạch: [../plans/2026-12-27-fix-toan-app.md](../plans/2026-12-27-fix-toan-app.md). Lúc soát: `KIEM_TRA: DAT` (32 bộ test), `SMOKE_OK` (20 mục), nên **không lỗi nào dưới đây đang có test bắt**. ✔ = đã chạy thử ra lỗi, 👁 = chỉ đọc code thấy, ? = nghi.
 
-## 0. Phải sửa trước khi gộp PR #57 (`/code-review` 27/12/2026)
+## 0. Đã sửa trước khi gộp PR #57 (`/code-review` 27/12/2026)
+Cả 5 lỗi có test, thấy đỏ trước khi sửa.
 | Mã | Lỗi | Ở đâu | Cách sửa · ca test |
 |---|---|---|---|
 | R1 | Bản nháp 540x960 có thể lọt vào file phim thật: kiểm «nháp» trước khi soát, đọc `khung.json` sau khi soát | `scripts/tap/xuat.py:148` | chụp `khung.json` trước `doc_phim`/`soat`, lấy `nhap` từ bản chụp đó, so lại sau khi mã hóa · `khung.json` đổi trong lúc soát → không xuất |

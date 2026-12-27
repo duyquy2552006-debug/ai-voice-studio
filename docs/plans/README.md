@@ -10,7 +10,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 | [2026-12-27-chore-giu-chan-nguoi-xem](2026-12-27-chore-giu-chan-nguoi-xem.md) | Claude | Đang làm | cổng cốt truyện + phim thử «Trộm phong bì» |
 | [2026-12-26-fix-giong-khong-voi](2026-12-26-fix-giong-khong-voi.md) | Claude | Xong | PR #55 |
 | [2026-12-26-feat-kho-3d](2026-12-26-feat-kho-3d.md) | Claude | Đang làm | PR #57 |
-| [2026-12-26-chore-nen-mong-kenh](2026-12-26-chore-nen-mong-kenh.md) | Claude + người dùng | Nháp | làm trước tập «Tin nhắn» |
+| [2026-12-26-chore-nen-mong-kenh](2026-12-26-chore-nen-mong-kenh.md) | Claude + người dùng | Hoãn | hướng, nhân vật đã xong; sổ gu chưa làm |
 | [2026-12-26-chore-tap-tin-nhan](2026-12-26-chore-tap-tin-nhan.md) | Claude | Hoãn | bỏ chuyện này, kho 3D dùng lại cho «Trộm phong bì» |
 | [2026-12-26-chore-cham-dang-tin](2026-12-26-chore-cham-dang-tin.md) | Claude | Hoãn | đã gộp vào tập «Tin nhắn», giữ số đo |
 | [2026-12-25-chore-kenh-cam-xuc](2026-12-25-chore-kenh-cam-xuc.md) | Claude | Đang làm | bộ chấm #49, tập đầu đang làm |

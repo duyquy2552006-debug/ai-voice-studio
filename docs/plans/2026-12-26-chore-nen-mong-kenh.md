@@ -1,8 +1,9 @@
 # Nền móng dùng chung cho mọi kịch bản
-Trạng thái: Nháp · Người làm: Claude + người dùng
+Trạng thái: Hoãn · Người làm: Claude + người dùng
 Nhánh: chore/tap-tin-nhan · PR: — · Tạo: 2026-12-26 · Cập nhật: 2026-12-26
 
 ## Nhật ký
+- 2026-12-27: đóng: hướng kênh và bộ ba 3D đã xong, «Tin nhắn» đã bỏ; sổ gu, sổ nghề (bước 2, 3, 6) chưa làm, cần thì mở kế hoạch mới.
 - 2026-12-26: viết nháp · Bước tiếp: người dùng chốt mục 1 (hướng kênh).
 - 2026-12-26: chốt hướng, ghi ở docs/PRODUCT.md; đưa nhân vật lên làm ngay sau hướng · Bước tiếp: tra trùng tên và hình bộ ba, vẽ tờ ảnh 3 kiểu mỗi nhân vật cho người dùng chọn.
 - 2026-12-26: người dùng chọn 3D (bản thử ở `workspace_data/tap/_nhan_vat/so2d3d/`) · Bước tiếp: chốt dấu riêng của bộ ba, người dùng vẽ phác tay, tra trùng, rồi dựng 3D.
