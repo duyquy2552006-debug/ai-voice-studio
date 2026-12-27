@@ -108,7 +108,13 @@ def _safe_filename(raw_name: str) -> str:
     decoded = urllib.parse.unquote(raw_name or "audio.wav")
     base = Path(decoded).name
     cleaned = re.sub(r"[^A-Za-z0-9._-]", "_", base)
-    return cleaned or "audio.wav"
+    stem, dot, ext = cleaned.rpartition(".")
+    if not dot:
+        stem, ext = ext, ""
+    stem = stem.lstrip(".")[:100]  # tên 250 ký tự làm ghi file lỗi; «.mp3» vẫn phải còn đuôi
+    if ext:
+        return f"{stem or 'audio'}.{ext[:19]}"
+    return stem or "audio.wav"
 
 
 def _cleanup_temp_files(max_age_sec: float = 86400.0) -> dict[str, Any]:

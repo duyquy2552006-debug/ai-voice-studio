@@ -26,6 +26,7 @@ import vi_text
 
 from routes import motion_store
 from routes.abbr_store import _load_abbreviations
+from routes.khoa_du_an import khoa_du_an
 from routes.common import _CHAT_CONFIG_LOCK, _load_chat_config, _retry_locked, _save_chat_config
 from routes.motion_voice import KEEP_UNUSED, TAKE_RATE, _prune, _takes_dir, mark_source
 
@@ -114,7 +115,13 @@ def _upstream_error(exc: Exception) -> HTTPException:
     message = str(exc) if isinstance(exc, RuntimeError) else ""
     found = re.match(r"Gemini TTS lỗi \((\d{3})\)", message)
     status = 502
-    if found:
+    if message.startswith("Gemini TTS quá giờ"):
+        detail = ("Google chưa trả lời xong mà đã mất liên lạc (quá giờ hoặc đứt mạng giữa chừng). Có thể bạn đã bị "
+                  "tính tiền cho lượt này: xem trang tính tiền của Google trước khi bấm đọc lại.")
+    elif message.startswith("Gemini TTS trả nhiều khúc"):
+        detail = ("Google trả về nhiều khúc tiếng, app chưa ghép được nên không lấy khúc nào. Lượt này có thể đã bị "
+                  "tính tiền, đừng bấm lại nhiều lần mà hãy báo lỗi này.")
+    elif found:
         code = int(found.group(1))
         if code in (400, 404):
             detail = "Google không nhận yêu cầu: mã giọng không đúng hoặc đã hết hạn, hoặc nội dung bị từ chối"
@@ -238,7 +245,8 @@ async def read_scenes(project_id: str, req: ReadRequest) -> dict[str, Any]:
         raise HTTPException(status_code=409, detail="Dự án này đang được đọc. Đợi lượt trước xong.")
     _BUSY.add(project_id)  # không có await giữa kiểm và thêm
     try:
-        result = await _speak(project_id, chunks[0], api_key, voice_id, req.kieu)
+        with khoa_du_an(motion_store.project_dir(project_id)):  # lấy khóa TRƯỚC khi gọi Google
+            result = await _speak(project_id, chunks[0], api_key, voice_id, req.kieu)
         try:
             await run_in_threadpool(_prune, project_id, True)
         except Exception:

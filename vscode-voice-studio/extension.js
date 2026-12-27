@@ -2,6 +2,7 @@
 
 const vscode = require("vscode");
 const http = require("http");
+const net = require("net");
 const fs = require("fs");
 const path = require("path");
 const { spawn, spawnSync } = require("child_process");
@@ -11,6 +12,7 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 let serverProcess = null;
 let outputChannel = null;
 let studioPanel = null;
+let starting = null; // lượt mở máy chủ đang chạy: bấm 2 nút liền nhau thì dùng chung, không mở 2 máy
 
 function log(msg) {
   if (!outputChannel) {
@@ -46,18 +48,73 @@ function resolveStudioDir() {
   return null;
 }
 
-function checkServerHealth() {
+// null = máy chủ không trả lời; khác null = chữ JSON của /api/health đã đọc.
+function readHealth(timeout = 1500) {
   return new Promise((resolve) => {
-    const req = http.get(`${BASE_URL}/api/health`, { timeout: 1500 }, (res) => {
-      res.resume();
-      resolve(res.statusCode === 200);
+    const req = http.get(`${BASE_URL}/api/health`, { timeout }, (res) => {
+      let body = "";
+      res.on("data", (c) => (body += c));
+      res.on("end", () => {
+        try {
+          resolve(res.statusCode === 200 ? JSON.parse(body) : null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
     });
-    req.on("error", () => resolve(false));
+    req.on("error", () => resolve(null));
     req.on("timeout", () => {
       req.destroy();
-      resolve(false);
+      resolve(null);
     });
   });
+}
+
+async function checkServerHealth() {
+  return (await readHealth()) !== null;
+}
+
+// Còn ai nghe cổng không (kể cả máy chủ đang treo, không trả lời health).
+function portOpen() {
+  return new Promise((resolve) => {
+    const sock = net.connect({ host: "127.0.0.1", port: PORT });
+    const done = (open) => {
+      sock.destroy();
+      resolve(open);
+    };
+    sock.setTimeout(1000, () => done(true));
+    sock.once("connect", () => done(true));
+    sock.once("error", () => done(false));
+  });
+}
+
+// Chỉ tắt tiến trình do chính extension mở. Trả câu lỗi nếu cổng vẫn bận, chuỗi rỗng nếu đã trống.
+async function stopOwnServer() {
+  let health = await readHealth();
+  if (!health && (await portOpen())) health = await readHealth(15000); // máy nặng thì trả lời chậm, đừng coi là rảnh
+  if (health && health.busy) {
+    return "App đang đọc giọng hoặc xuất video nên chưa khởi động lại. Đợi xong rồi bấm lại.";
+  }
+  if (serverProcess && !health && (await portOpen())) {
+    const yes = "Vẫn khởi động lại";
+    const pick = await vscode.window.showWarningMessage(
+      "Máy chủ không trả lời nên không biết có đang đọc giọng hoặc xuất video không. Khởi động lại lúc đó là mất phần đang làm.",
+      { modal: true },
+      yes
+    );
+    if (pick !== yes) return "Chưa khởi động lại.";
+  }
+  if (serverProcess) {
+    try {
+      serverProcess.kill();
+    } catch (e) {}
+    serverProcess = null;
+  }
+  for (let i = 0; i < 20; i++) {
+    if (!(await portOpen())) return "";
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return `Chưa khởi động lại được: cổng ${PORT} vẫn do một máy chủ khác giữ (không phải VS Code mở, vd. cửa sổ chay_voice_studio). Hãy đóng cửa sổ đó rồi bấm lại.`;
 }
 
 function findVenvPython(studioDir) {
@@ -103,12 +160,22 @@ function findSystemPython() {
   return null;
 }
 
-async function ensureServerRunning(forceRestart = false) {
-  if (forceRestart && serverProcess) {
-    try {
-      serverProcess.kill();
-    } catch (e) {}
-    serverProcess = null;
+function ensureServerRunning(forceRestart = false) {
+  if (starting && !forceRestart) return starting;
+  const before = starting || Promise.resolve();
+  const mine = before.catch(() => {}).then(() => startServer(forceRestart));
+  starting = mine;
+  const done = () => {
+    if (starting === mine) starting = null;
+  };
+  mine.then(done, done);
+  return mine;
+}
+
+async function startServer(forceRestart) {
+  if (forceRestart) {
+    const reason = await stopOwnServer();
+    if (reason) return { ok: false, reason };
   }
 
   if (!forceRestart && (await checkServerHealth())) {
@@ -121,6 +188,7 @@ async function ensureServerRunning(forceRestart = false) {
   }
 
   const env = { ...process.env };
+  env.PYTHONUTF8 = "1"; // tên bài hát/video tiếng Việt: Python đọc ffmpeg bằng UTF-8
   const binDir = path.join(studioDir, "bin");
   if (fs.existsSync(binDir)) {
     env.PATH = `${binDir}${path.delimiter}${env.PATH || ""}`;
@@ -147,24 +215,30 @@ async function ensureServerRunning(forceRestart = false) {
   }
 
   log(`Starting backend server in ${studioDir} using ${cmd}...`);
-  serverProcess = spawn(cmd, args, {
+  const proc = spawn(cmd, args, {
     cwd: studioDir,
     env,
     windowsHide: true,
     stdio: ["ignore", "pipe", "pipe"],
   });
 
-  serverProcess.stdout.on("data", (d) => log(d.toString().trim()));
-  serverProcess.stderr.on("data", (d) => log(d.toString().trim()));
-  serverProcess.on("exit", (code) => {
+  serverProcess = proc;
+  proc.stdout.on("data", (d) => log(d.toString().trim()));
+  proc.stderr.on("data", (d) => log(d.toString().trim()));
+  proc.on("error", (err) => log(`Backend server error: ${err.message}`));
+  proc.on("exit", (code) => {
     log(`Backend server exited with code ${code}`);
-    serverProcess = null;
+    if (serverProcess === proc) serverProcess = null; // tiến trình cũ thoát muộn không được xóa tiến trình mới
   });
 
   for (let i = 0; i < 24; i++) {
     await new Promise((r) => setTimeout(r, 500));
     if (await checkServerHealth()) {
       return { ok: true, studioDir };
+    }
+    // Thoát mà cổng vẫn có người nghe: một máy chủ khác (vd. cửa sổ .bat) vừa mở trước, đợi nó sẵn sàng.
+    if (proc.exitCode !== null && !(await portOpen())) {
+      return { ok: false, studioDir, reason: "Máy chủ tắt ngay lúc khởi động. Xem khung Output «AI Voice Studio»." };
     }
   }
 
