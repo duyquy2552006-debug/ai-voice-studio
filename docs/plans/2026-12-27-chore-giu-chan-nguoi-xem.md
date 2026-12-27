@@ -4,6 +4,7 @@ Nhánh: feat/kho-3d-phim · PR: #57 · Tạo: 2026-12-27 · Cập nhật: 2026-1
 
 ## Nhật ký
 - 2026-12-27: người dùng xem `tin-nhan-lat`: «bình thường quá, không kéo chân người xem, coi xíu là thoát», chê Cục Lo dở; bảo lên kế hoạch và làm luôn bản xem thử. Bỏ chuyện «Tin nhắn». Lời mới qua 3 bản, người dùng gật và cho đọc giọng (trần 450đ) · Bước tiếp: dựng phim thử, Claude + Gemini chê, gửi người dùng.
+- 2026-12-27 (trưa): dựng xong nơi mới `phong_tien`, 29 cảnh; gửi người dùng **bản câm trọn bài** (122 giây) vì Google báo hết lượt đọc (429), mới có 7/25 câu. Đã sửa cho bản có giọng: ôm thật, sổ không che mặt, phụ đề không đè chữ trên thùng. Kho: SẠCH, 8 món · Bước tiếp: chạy lại `doc.py trom-phong-bi --tran 450 --bam` tới khi đủ câu → `tieng.py` → `nhap/tieng_nen.py moi` → `lam.py canh` → `blender.py trom-phong-bi --nhap` → `xuat.py --nhap` → chấm → gửi.
 
 ## Bối cảnh
 **Kẹt ở đâu thật:** không phải hình hay giọng mà ở **cốt truyện**. «Tin nhắn» được Gemini cho Hồn 5/5 cả 3 đời lời, nhưng 2/2 người xem thật không hiểu và người dùng chê 2 lần. Mỗi lần bị chê, tôi sửa đoạn kết, không hỏi lại «chuyện này có đáng xem không».
