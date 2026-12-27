@@ -34,7 +34,7 @@
           }
         });
         done(got);
-        onStatus("Đã xuất video " + mmss(got.duration_sec) + " (mất " + mmss((performance.now() - began) / 1000) + ")" + note());
+        onStatus("Đã xuất video " + mmss(got.duration_sec) + " (mất " + mmss((performance.now() - began) / 1000) + ")" + note() + (got.warning ? " · ⚠ " + got.warning : ""));
         return got;
       } catch (err) {
         onStatus("Lỗi: " + err.message);

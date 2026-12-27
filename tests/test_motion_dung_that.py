@@ -37,7 +37,7 @@ KICH_BAN_TRANG = trang.KICH_BAN.split("(async () => {")[0] + r"""
     vm.runInContext(fs.readFileSync(f, "utf8"), ctx);
   });
   let phimXuat = 0, hoi = "";
-  ctx.window.MotionExport.run = async () => { phimXuat++; return { url: "", name: "", path: "", duration_sec: 5 }; };
+  ctx.window.MotionExport.run = async () => { phimXuat++; return { url: "", name: "", path: "", duration_sec: 5, warning: "tiếng −17,0 LUFS, đích là −14 LUFS" }; };
   const phimCu = ctx.document.addEventListener;
   await wait();
   const cho = () => new Promise((f) => setTimeout(f, 260));
@@ -49,6 +49,7 @@ KICH_BAN_TRANG = trang.KICH_BAN.split("(async () => {")[0] + r"""
   ctx.window.confirm = (s) => { hoi = s; return false; };
   await $("moExport").fire("click"); await wait();
   r.thu_xong_khong_hoi = [hoi, phimXuat];
+  r.bao_do_to = [status().includes("Đã xuất video"), status().includes("⚠ tiếng −17,0 LUFS")];
   phimXuat = 0; hoi = "";
   type("moScript", "- mèo con ngủ trưa rất say"); await cho();
   await $("moExport").fire("click"); await wait();
@@ -114,6 +115,7 @@ KICH_BAN_TRANG = KICH_BAN_TRANG.replace("addEventListener() {}, fonts:", "addEve
 
 MONG_TRANG = {
     "thu_xong_khong_hoi": ["", 1],
+    "bao_do_to": [True, True],
     "sua_loi_phai_hoi": [True, True, 0],
     "g3_dang_ban": 0,
     "g3_tai_anh": [1, "Đã lưu", True],

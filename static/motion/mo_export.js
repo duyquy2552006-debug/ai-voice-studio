@@ -117,7 +117,7 @@
     }
   }
 
-  /* o: {id, title, model, parts, srt, script, mark, theme, aspect, onProgress(0..1, chữ), signal: {cancelled}} → {name, url, srt_url, path, duration_sec}.
+  /* o: {id, title, model, parts, srt, script, mark, theme, aspect, onProgress(0..1, chữ), signal: {cancelled}} → {name, url, srt_url, path, duration_sec, warning: tiếng lệch độ to, "" khi đạt}.
      Từ 0,9 trở đi máy chủ đang ghép, không hủy được nữa. */
   async function run(o) {
     const frames = Math.max(1, Math.ceil(o.model.timing.total * FPS - 1e-6));
