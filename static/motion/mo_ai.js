@@ -4,7 +4,7 @@
   "use strict";
 
   const Core = global.MotionCore;
-  const TITLE = /^\s*\\?#\s+\S/, SYMBOL = /^\s*(#{2,3}\s|[-•]\s|\* |>|\\?\[[^\]]+\]|\*\*|```)/, FENCE = /^\s*```[\w+#.-]*\s*$/;
+  const TITLE = /^\s*\\?#\s+\S/, SYMBOL = /^\s*(#{2,3}\s|[-•]\s|\* |>|\\?\[[^\]]+\]|\*\*|```)/;
 
   function buildPrompt(idea) {
     return [
@@ -51,7 +51,7 @@
       if (m[1].length > 3) return { from: i, mark: m[1] };
       const named = TITLE.test(lines[i]);
       if (!/^(|markdown|md|text|txt|plaintext)$/i.test(m[2].trim()) || !(named || SYMBOL.test(lines[i]))) continue;
-      const next = lines.findIndex((s, k) => k > i && FENCE.test(s));
+      const next = lines.findIndex((s, k) => k > i && Core.isFence(s));
       // Dấu ``` kế tiếp có tên ngôn ngữ = đang mở 1 khối code bên trong, vậy khối này là khối bọc.
       const inside = lines.slice(i, next < 0 ? undefined : next).some((s) => SYMBOL.test(s)) || (next > 0 && /`\w/.test(lines[next]));
       if (!lines.slice(0, j).some((s) => SYMBOL.test(s)) || (named && inside)) return { from: i, mark: m[1] };
@@ -66,20 +66,21 @@
     if (wrap) {
       const ends = [];
       for (let i = from; i < lines.length; i++) if (lines[i].trim() === wrap.mark) ends.push(i);
-      const opens = lines.slice(from).filter((s) => /^\s*```[\w+#.-]+\s*$/.test(s)).length;
+      const opens = lines.slice(from).filter((s) => Core.isFence(s) && s.trim().length > 3).length;
       // Bọc bằng 3 dấu trùng với khối code bên trong: các dấu đi theo cặp, dấu lẻ ra ở cuối mới là dấu đóng.
       if (wrap.mark.length > 3) to = ends.length ? ends[0] : to;
       else if ((ends.length + opens) % 2) to = ends[ends.length - 1];
     } else {
       let inCode = false;   // '# ' trong khối code là chú thích, không phải tên video
-      from = lines.findIndex((s) => { if (FENCE.test(s)) inCode = !inCode; return !inCode && TITLE.test(s); });
+      from = lines.findIndex((s) => { if (Core.isFence(s)) inCode = !inCode; return !inCode && TITLE.test(s); });
       if (from < 0) from = lines.findIndex((s) => SYMBOL.test(s));
       if (from < 0) return "";
     }
     let code = false;
     const out = [];
     for (const s of lines.slice(from, to)) {
-      if (code ? s.trim() === "```" : FENCE.test(s)) code = !code;
+      const next = Core.fenceStep(code, s);
+      if (next !== code) code = next;
       else if (!code && /^\s*([-*_])(\s*\1){2,}\s*$/.test(s)) continue;
       out.push(code ? s : s.replace(/\\([[\]{}#*>|_-])/g, "$1").replace(/^\s*###+\s/, "## "));
     }

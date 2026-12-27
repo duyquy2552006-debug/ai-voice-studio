@@ -158,7 +158,7 @@
       }
       paras[paras.length - 1].push(...list);
     }
-    body.push(...arrange(paras, !bare && (type === "title" || type === "kinetic"), /^\s*[-*•]\s/.test(lines[to] || "")).flatMap(write));
+    body.push(...arrange(paras, !bare && (["intro", "punch"].includes(Core.typeOf(type).shape)), /^\s*[-*•]\s/.test(lines[to] || "")).flatMap(write));
     if (body[0] === "") body.shift();
     if (to < lines.length) body.push("");
     return body;

@@ -162,10 +162,9 @@
   }
 
   // Quá nửa số cảnh (không tính cảnh tiêu đề) chỉ có chữ, không hình, ảnh, biểu đồ, số → "3/4", không thì "".
-  const LOAI_CHU = ["bullets", "quote", "kinetic", "compare", "code"];
   function toanChu(scenes) {
-    const canh = scenes.filter((s) => s.type !== "title");
-    const chu = canh.filter((s) => LOAI_CHU.includes(s.type) && !s.beats.some((b) => b.pic || (b.cues || []).some((c) => c.pic)));
+    const canh = scenes.filter((s) => Core.typeOf(s.type).shape !== "intro");
+    const chu = canh.filter((s) => Core.typeOf(s.type).textOnly && !s.beats.some((b) => b.pic || (b.cues || []).some((c) => c.pic)));
     return chu.length * 2 > canh.length ? chu.length + "/" + canh.length : "";
   }
 

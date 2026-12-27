@@ -9,9 +9,7 @@
       .replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
   }
 
-  function tagKey(raw) {
-    return stripMarks(raw).replace(/\s+/g, " ").trim();
-  }
+  const tagKey = (raw) => stripMarks(raw).replace(/\s+/g, " ").trim();
 
   function splitPipe(s) {
     const i = s.indexOf("|");
@@ -23,6 +21,10 @@
     const s = (beat && (beat.say || beat.text)) || "";
     return s.replace(/\*\*/g, "").replace(/\s*\|\s*/g, ", ").trim();
   }
+
+  // Khối ``` code ```: mở bằng ``` + tên ngôn ngữ, chỉ đóng bằng ``` trần. fenceStep(đang trong khối, dòng) → sau dòng này còn trong khối không.
+  const isFence = (s) => /^```[\w+#.-]*$/.test(s.trim());
+  const fenceStep = (open, s) => (open ? s.trim() !== "```" : isFence(s));
 
   // ---------- số (kiểu Việt: 1.200 = nghìn, 3,5 = thập phân) ----------
   function parseStatValue(raw) {
@@ -55,11 +57,13 @@
 
   // ---------- bảng loại cảnh ----------
   // Mỗi loại cảnh = 1 mục: cú pháp (match → nhịp), chữ hướng dẫn, luật cho prompt AI (GĐ7).
+  // Cờ (loại nào cũng phải khai, test_motion_co kiểm): shape = dáng ở kiểu hình mới (intro tiêu đề, punch chữ chốt, split 2 nửa, panel đặt trên thẻ lớn);
+  // colIcons: cột màu hiện hình từng mục; autoPics: được tự ghép hình; textOnly: chỉ có chữ; item: nhịp nhận {hình}; tagHead: sau [ký hiệu] là pic|file|rows; demo: có mẫu ở MotionKho.
   // Hàm vẽ cùng id ở mo_scenes.js. Loại có tài liệu kèm (ảnh, biểu đồ, code) ở mo_types.js + mo_scenes2.js.
   // match(line) trả {beats, newScene?, heading?} hoặc null. cont(line): dòng nối tiếp riêng của loại này.
   const SCENE_TYPES = [
     {
-      id: "title", label: "Tiêu đề", syntax: "# Tên video · ## Tên phần",
+      id: "title", label: "Tiêu đề", shape: "intro", colIcons: true, autoPics: true, textOnly: false, item: "", tagHead: "", demo: false, syntax: "# Tên video · ## Tên phần",
       rule: "Dòng '# ' là tên video (cảnh mở đầu). Dòng '## ' mở một phần mới; nội dung ngay sau nó thuộc phần đó.",
       match(line) {
         const m = /^(#{1,2})\s+(.+)$/.exec(line);
@@ -69,7 +73,7 @@
       }
     },
     {
-      id: "bullets", label: "Gạch đầu dòng", syntax: "- ý (mỗi dòng 1 nhịp)",
+      id: "bullets", label: "Gạch đầu dòng", shape: "", colIcons: true, autoPics: true, textOnly: true, item: "bullet", tagHead: "", demo: true, syntax: "- ý (mỗi dòng 1 nhịp)",
       rule: "Mỗi dòng '- ' là một ý ngắn (dưới 8 chữ), hiện lần lượt.",
       match(line) {
         const m = /^[-*•]\s+(.+)$/.exec(line);
@@ -77,7 +81,7 @@
       }
     },
     {
-      id: "quote", label: "Trích dẫn", syntax: "> câu trích",
+      id: "quote", label: "Trích dẫn", shape: "panel", colIcons: true, autoPics: true, textOnly: true, item: "", tagHead: "", demo: true, syntax: "> câu trích",
       rule: "Dòng '> ' là câu trích dẫn hoặc câu nói đáng nhớ.",
       match(line) {
         const m = /^>\s*(.+)$/.exec(line);
@@ -85,7 +89,7 @@
       }
     },
     {
-      id: "stat", label: "Số chạy", syntax: "[số] 75% | người dùng điện thoại",
+      id: "stat", label: "Số chạy", shape: "", colIcons: true, autoPics: true, textOnly: false, item: "", tagHead: "", demo: true, syntax: "[số] 75% | người dùng điện thoại",
       rule: "'[số] giá trị | ý nghĩa': con số chạy từ 0 tới giá trị.",
       tag: "so",
       match(line, rest) {
@@ -96,7 +100,7 @@
       }
     },
     {
-      id: "compare", label: "So sánh", syntax: "[so sánh] Trước | Sau, rồi các dòng - a | b",
+      id: "compare", label: "So sánh", shape: "split", colIcons: true, autoPics: true, textOnly: true, item: "", tagHead: "", demo: true, syntax: "[so sánh] Trước | Sau, rồi các dòng - a | b",
       rule: "'[so sánh] Cột trái | Cột phải', sau đó mỗi dòng '- trái | phải' là một hàng (mọi dòng '- ' sau đó vẫn thuộc bảng tới khi gặp ký hiệu khác).",
       tag: "so sanh",
       match(line, rest) {
@@ -111,7 +115,7 @@
       }
     },
     {
-      id: "diagram", label: "Sơ đồ", syntax: "[sơ đồ] A -> B -> C",
+      id: "diagram", label: "Sơ đồ", shape: "", colIcons: true, autoPics: true, textOnly: false, item: "node", tagHead: "", demo: true, syntax: "[sơ đồ] A -> B -> C",
       rule: "'[sơ đồ] A -> B -> C': các hộp nối bằng mũi tên, mỗi hộp hiện 1 nhịp.",
       tag: "so do",
       match(line, rest) {
@@ -121,7 +125,7 @@
       }
     },
     {
-      id: "kinetic", label: "Chữ chốt", syntax: "**chữ chốt**",
+      id: "kinetic", label: "Chữ chốt", shape: "punch", colIcons: true, autoPics: true, textOnly: true, item: "", tagHead: "", demo: true, syntax: "**chữ chốt**",
       rule: "Dòng chỉ gồm '**chữ**' là câu chốt ngắn, chữ chuyển động to giữa màn hình.",
       match(line) {
         const m = /^((?:\{[^{}]+\}\s*)*)\*\*([^*]+)\*\*((?:\s*\{[^{}]+\})*)$/.exec(line);   // {tên}: thẻ của kho đồ họa
@@ -133,8 +137,8 @@
   // Trùng giới hạn của server (routes/motion_store.py): vượt thì không lưu được.
   const LIMITS = { scenes: 300, beats: 200 };
 
-  const TYPE_BY_ID = {};
-  SCENE_TYPES.forEach((t) => { TYPE_BY_ID[t.id] = t; });
+  const TYPE_BY_ID = Object.fromEntries(SCENE_TYPES.map((t) => [t.id, t]));
+  const typeOf = (id) => TYPE_BY_ID[id] || {};
 
   // Thêm loại cảnh từ file khác (mo_types.js). check(cảnh) → [{line, msg}]: nhắc riêng của loại đó.
   function addType(t) { SCENE_TYPES.push(t); TYPE_BY_ID[t.id] = t; }
@@ -203,18 +207,15 @@
       const lineNo = idx + 1;
       const line = raw.trim();
       if (fence) {
-        if (line === "```") closeFence();
+        if (!fenceStep(true, line)) closeFence();
         else fence.rows.push(raw.trimEnd());
         return;
       }
-      if (/^```[\w+#.-]*$/.test(line)) { fence = { line: lineNo, rows: [] }; return; }
+      if (isFence(line)) { fence = { line: lineNo, rows: [] }; return; }
       if (!line) return;
 
       const cont = scene && TYPE_BY_ID[scene.type] && TYPE_BY_ID[scene.type].cont ? TYPE_BY_ID[scene.type].cont(line, scene) : null;
-      if (cont) {
-        addBeats(cont.beats, lineNo);
-        return;
-      }
+      if (cont) return addBeats(cont.beats, lineNo);
 
       const m = matchLine(line);
       if (!m) {
@@ -232,12 +233,8 @@
 
       if (m.type === "title") {
         const b = m.beats[0];
-        if (b.level === 1) {
-          if (!title) title = b.text;
-          section = "";
-        } else {
-          section = b.text;
-        }
+        if (b.level === 1 && !title) title = b.text;
+        section = b.level === 1 ? "" : b.text;
         openScene("title", lineNo);
         addBeats(m.beats, lineNo);
         return;
@@ -378,6 +375,9 @@
   global.MotionCore = {
     SCENE_TYPES,
     addType,
+    typeOf,
+    isFence,
+    fenceStep,
     onParsed: (fn) => finishers.push(fn),
     SAMPLE_SCRIPT,
     LIMITS,
