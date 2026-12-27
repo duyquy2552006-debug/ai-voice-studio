@@ -12,6 +12,7 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 let serverProcess = null;
 let outputChannel = null;
 let studioPanel = null;
+let starting = null; // lượt mở máy chủ đang chạy: bấm 2 nút liền nhau thì dùng chung, không mở 2 máy
 
 function log(msg) {
   if (!outputChannel) {
@@ -48,9 +49,9 @@ function resolveStudioDir() {
 }
 
 // null = máy chủ không trả lời; khác null = chữ JSON của /api/health đã đọc.
-function readHealth() {
+function readHealth(timeout = 1500) {
   return new Promise((resolve) => {
-    const req = http.get(`${BASE_URL}/api/health`, { timeout: 1500 }, (res) => {
+    const req = http.get(`${BASE_URL}/api/health`, { timeout }, (res) => {
       let body = "";
       res.on("data", (c) => (body += c));
       res.on("end", () => {
@@ -89,9 +90,19 @@ function portOpen() {
 
 // Chỉ tắt tiến trình do chính extension mở. Trả câu lỗi nếu cổng vẫn bận, chuỗi rỗng nếu đã trống.
 async function stopOwnServer() {
-  const health = await readHealth();
+  let health = await readHealth();
+  if (!health && (await portOpen())) health = await readHealth(15000); // máy nặng thì trả lời chậm, đừng coi là rảnh
   if (health && health.busy) {
     return "App đang đọc giọng hoặc xuất video nên chưa khởi động lại. Đợi xong rồi bấm lại.";
+  }
+  if (serverProcess && !health && (await portOpen())) {
+    const yes = "Vẫn khởi động lại";
+    const pick = await vscode.window.showWarningMessage(
+      "Máy chủ không trả lời nên không biết có đang đọc giọng hoặc xuất video không. Khởi động lại lúc đó là mất phần đang làm.",
+      { modal: true },
+      yes
+    );
+    if (pick !== yes) return "Chưa khởi động lại.";
   }
   if (serverProcess) {
     try {
@@ -149,7 +160,19 @@ function findSystemPython() {
   return null;
 }
 
-async function ensureServerRunning(forceRestart = false) {
+function ensureServerRunning(forceRestart = false) {
+  if (starting && !forceRestart) return starting;
+  const before = starting || Promise.resolve();
+  const mine = before.catch(() => {}).then(() => startServer(forceRestart));
+  starting = mine;
+  const done = () => {
+    if (starting === mine) starting = null;
+  };
+  mine.then(done, done);
+  return mine;
+}
+
+async function startServer(forceRestart) {
   if (forceRestart) {
     const reason = await stopOwnServer();
     if (reason) return { ok: false, reason };
@@ -210,11 +233,12 @@ async function ensureServerRunning(forceRestart = false) {
 
   for (let i = 0; i < 24; i++) {
     await new Promise((r) => setTimeout(r, 500));
-    if (proc.exitCode !== null) {
-      return { ok: false, studioDir, reason: "Máy chủ tắt ngay lúc khởi động. Xem khung Output «AI Voice Studio»." };
-    }
     if (await checkServerHealth()) {
       return { ok: true, studioDir };
+    }
+    // Thoát mà cổng vẫn có người nghe: một máy chủ khác (vd. cửa sổ .bat) vừa mở trước, đợi nó sẵn sàng.
+    if (proc.exitCode !== null && !(await portOpen())) {
+      return { ok: false, studioDir, reason: "Máy chủ tắt ngay lúc khởi động. Xem khung Output «AI Voice Studio»." };
     }
   }
 

@@ -68,6 +68,13 @@ PHAN_SO = [
     ("giảm 10% – 20%", "giảm mười đến hai mươi phần trăm"),
     ("giá 50k-100k", "giá năm mươi đến một trăm nghìn"),
     ("từ 500k-1tr", "từ năm trăm nghìn đến một triệu"),
+    # Khác loại đơn vị: dấu gạch chỉ để ngăn 2 món, không phải khoảng.
+    ("Combo 5kg - 200k", "Combo năm ki lô gam - hai trăm nghìn"),
+    ("Giảm 10% - 50k phí ship", "Giảm mười phần trăm - năm mươi nghìn phí ship"),
+    ("10 triệu - 1 tỷ", "mười triệu đến một tỷ"),
+    ("Nhiệt độ -5°C - 10°C", "Nhiệt độ âm năm đến mười độ xê"),
+    ("lãi từ -5% - 5%", "lãi từ âm năm đến năm phần trăm"),
+    ("từ -10°C - -5°C", "từ âm mười đến âm năm độ xê"),
     ("1.234.567,89", "một triệu hai trăm ba mươi bốn nghìn năm trăm sáu mươi bảy phẩy tám mươi chín"),
     ("Nặng 1.200,5 tấn", "Nặng một nghìn hai trăm phẩy năm tấn"),
 ]
@@ -77,6 +84,8 @@ VAN_LA_NGAY_GIO = [
     ("Quà 20/11 và 02/09", "Quà ngày hai mươi tháng mười một và ngày hai tháng chín"),
     ("lúc 16:10", "lúc mười sáu giờ mười phút"),
     ("ngày 9/10 người ta đi", "ngày chín tháng mười người ta đi"),
+    ("Sáng thứ Hai, 9/10 người dân đi bầu", "Sáng thứ Hai, ngày chín tháng mười người dân đi bầu"),
+    ("Chủ nhật, 10/10 người dân đi bầu", "Chủ nhật, ngày mười tháng mười người dân đi bầu"),
     ("sáng 9/10 người đông", "sáng ngày chín tháng mười người đông"),
     ("Hôm 10/10 điểm danh", "Hôm ngày mười tháng mười điểm danh"),
     ("Đến 10/10 người Hà Nội vui", "Đến ngày mười tháng mười người Hà Nội vui"),

@@ -93,7 +93,8 @@ if errorlevel 1 (
 )
 
 rem May chu cu dang doc giong tra phi hoac xuat video thi khong tat, chi mo trang
-powershell -NoProfile -Command "try { if ((Invoke-RestMethod -Uri 'http://127.0.0.1:8765/api/health' -TimeoutSec 15).busy) { exit 3 } } catch {}; exit 0" >nul 2>&1
+powershell -NoProfile -Command "try { if ((Invoke-RestMethod -Uri 'http://127.0.0.1:8765/api/health' -TimeoutSec 15).busy) { exit 3 } } catch { if ($_.Exception.Status -eq 'Timeout') { exit 4 } }; exit 0" >nul 2>&1
+if errorlevel 4 goto hoi_tat
 if errorlevel 3 (
     echo [AI Voice Studio] App dang doc giong hoac xuat video nen khong khoi dong lai, chi mo trang.
     echo Xong viec do, chay lai file nay de app nhan ban moi.
@@ -101,7 +102,15 @@ if errorlevel 3 (
     pause
     exit /b 0
 )
+goto tat_cu
 
+:hoi_tat
+echo [AI Voice Studio] May chu cu khong tra loi, khong biet co dang doc giong hoac xuat video khong.
+echo Khoi dong lai luc do la mat phan dang lam.
+choice /c CK /m "Van khoi dong lai? C = Co, K = Khong"
+if errorlevel 2 exit /b 0
+
+:tat_cu
 powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object { $_.CommandLine -like '*server:app*8765*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }" >nul 2>&1
 
 echo [AI Voice Studio] Dang khoi dong tai http://127.0.0.1:8765 ...

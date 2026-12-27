@@ -50,7 +50,22 @@ if ! command -v ffmpeg >/dev/null 2>&1; then
 fi
 
 # May chu cu dang doc giong tra phi hoac xuat video thi khong tat, chi mo trang (/api/health -> busy)
-if "$VENV_PY" -c "import json,sys,urllib.request as u; o=u.build_opener(u.ProxyHandler({})); sys.exit(0 if json.load(o.open('http://127.0.0.1:8765/api/health',timeout=15)).get('busy') else 1)" >/dev/null 2>&1; then
+# 0 = dang ban, 1 = ranh hoac chua chay, 2 = qua gio khong tra loi
+BAN=0
+"$VENV_PY" - >/dev/null 2>&1 <<'PY' || BAN=$?
+import json, sys, urllib.request as u
+try:
+    busy = json.load(u.build_opener(u.ProxyHandler({})).open("http://127.0.0.1:8765/api/health", timeout=15)).get("busy")
+except Exception as exc:
+    sys.exit(2 if isinstance(getattr(exc, "reason", exc), TimeoutError) else 1)
+sys.exit(0 if busy else 1)
+PY
+if [ "$BAN" = 2 ]; then
+  echo "[AI Voice Studio] May chu cu khong tra loi, khong biet co dang doc giong hoac xuat video khong."
+  read -r -p "Khoi dong lai luc do la mat phan dang lam. Van khoi dong lai? (c/K) " TL || TL=""
+  case "$TL" in c|C) ;; *) exit 0 ;; esac
+fi
+if [ "$BAN" = 0 ]; then
   echo "[AI Voice Studio] App dang doc giong hoac xuat video nen khong khoi dong lai, chi mo trang."
   echo "Xong viec do, chay lai file nay de app nhan ban moi."
   if command -v open >/dev/null 2>&1; then

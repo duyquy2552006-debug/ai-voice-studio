@@ -222,8 +222,9 @@ _TIME_COLON_RE = re.compile(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)")
 _DOLLAR_RE = re.compile(rf"(?<!\w)\$({_NUM_PAT})(?:\s*USD)?(?!\w)", re.IGNORECASE)
 # Đơn vị ghi ở cả 2 đầu khoảng (10%-20%, 500k-1tr) cũng là khoảng, không phải số âm.
 _RANGE_UNIT_RE = re.compile(
-    rf"(?<!\w)({_NUM_PAT})(?:\s*({_UNIT_ALT}))?\s*[-–]\s*({_NUM_PAT})\s*({_UNIT_ALT})(?!\w)", re.IGNORECASE
+    rf"(?<!\w)(-?{_NUM_PAT})(?:\s*({_UNIT_ALT}))?\s*[-–]\s*((?:(?<=\s)-)?{_NUM_PAT})\s*({_UNIT_ALT})(?!\w)", re.IGNORECASE
 )
+_TIEN = {"nghìn", "triệu", "tỷ", "đồng"}  # «500k-1tr» là khoảng, «5kg - 200k» là 2 món riêng
 
 # «9/10», «16:10» mặc định là ngày, giờ («2/3» vốn giữ nguyên chữ). Chỉ đọc phân số, tỉ lệ khi chữ đứng trước hoặc danh từ đứng sau nói rõ.
 _RATIO_BEFORE_RE = re.compile(
@@ -242,7 +243,8 @@ _RATIO_NOUN_RE = re.compile(  # ngày viết «09/10» (có số 0) không bao g
 )
 _DATE_WORD_BEFORE_RE = re.compile(
     r"(?<!\w)(?:ngày|hôm|sáng|trưa|chiều|tối|đêm|mùng|mồng|dịp|lễ|tết|nay|qua|mai|vào|kỷ\s+niệm|kỉ\s+niệm|đầu|cuối"
-    r"|hạn|trước|sau|từ|(?<!có )(?<!lên )(?:đến|tới)|thứ\s+\w+|chủ\s+nhật)\s*:?\s*$",
+    r"|hạn|trước|sau|từ|(?<!có )(?<!lên )(?:đến|tới)|thứ\s+\w+|chủ\s+nhật)\s*:?\s*$"
+    r"|(?<!\w)(?:thứ\s+(?:hai|ba|tư|năm|sáu|bảy|[2-7])|chủ\s+nhật)\s*[,(]\s*$",
     re.IGNORECASE,
 )
 _RANGE_COUNT_RE = re.compile(
@@ -423,6 +425,8 @@ def normalize_vietnamese_for_tts(text: str, abbreviations: dict[str, str] | None
     def _repl_range_unit(m: re.Match[str]) -> str:
         first = _parse_vn_number_to_words(m.group(1))
         if m.group(2) and _unit(m.group(2)) != _unit(m.group(4)):
+            if not {_UNIT_WORDS[m.group(2).lower()], _UNIT_WORDS[m.group(4).lower()]} <= _TIEN:
+                return m.group(0)
             first += f" {_unit(m.group(2))}"
         return f"{first} đến {_parse_vn_number_to_words(m.group(3))} {_unit(m.group(4))}"
 
