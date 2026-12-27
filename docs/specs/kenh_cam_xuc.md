@@ -44,6 +44,15 @@ Số giây dưới đây là của tập đầu, để hình dung thứ tự, kh
 Trước khi làm tập nào thì mở nguồn gốc của tập đó kiểm lại số. Phần lớn thí nghiệm làm ở nước ngoài: lời đọc phải nói ra, không nói thành «ai cũng vậy».
 **Video dài (YouTube):** 4–5 tập cùng một câu hỏi lớn viết lại thành 1 bài 8–10 phút, ví dụ «Vì sao mình cứ tưởng ai cũng đang nhìn mình» (tập 1, 6, 8, 3). Viết lại lời nối, không dán các bản ngắn vào nhau.
 
+## 3a. Làm một tập: 5 bước (người dùng chốt 27/12/2026)
+1. **5 chuyện, mỗi chuyện 3 câu, người dùng chọn 1.** Mỗi chuyện từ một gốc khác: chuyện người dùng góp, chuyện nhà, tiền, bạn bè, ngoài đường. Tự loại chuyện rớt cổng 3b trước khi đưa.
+2. **Viết lời**, `cham_video.py loi` tìm câu chững, 1 agent mới bắt lỗi vô lý. Báo «vô lý thật» thì sửa gốc hoặc đưa người dùng quyết, Claude không tự bỏ qua.
+3. **Phim phác 0đ, trọn bài:** `<tập>/phac.py` (mẫu `trom-phong-bi-phac/`) → `bash bl.sh thu/phac.py <tập>` (35 tranh khoảng 50 giây) → `thu/phac_phim.py <tập>` (15 giây). 1 agent mới xem tờ tranh, tìm chỗ tranh nói khác lời và đồ vật tự biến mất. Rồi người dùng xem; **sửa tối đa 2 lần, chưa ưng thì bỏ chuyện**. Nhờ được 1–2 người thật xem cùng thì tốt.
+4. **Hỏi giá → đọc giọng → dựng thật** từ chính các tranh đó → Claude và Gemini bắt lỗi hình, tiếng.
+5. **Người dùng đăng**, ghi số xem thật vào `docs/SO_VIDEO.md` (chỗ thoát ở giây mấy), dùng cho tập sau.
+
+Điểm AI không được cho đậu: «Trộm phong bì» bản đầu được 2 agent xem hết, người dùng vẫn chê.
+
 ## 3b. Cổng cốt truyện (từ 27/12/2026, trước khi viết lời, 0đ)
 Vì sao có: «Tin nhắn» sửa lời 3 đời, Gemini cho Hồn 5/5, người dùng vẫn thấy «bình thường, coi xíu là thoát». Lỗi ở cốt, không ở câu chữ. Trả lời đủ 7 câu, **rớt 1 câu là đổi chuyện, chưa được viết lời**:
 1. **Giây đầu thấy ai đang làm việc gì sai hoặc nguy?** Một hành động thấy được bằng mắt, không phải lời giới thiệu, không phải kết quả.

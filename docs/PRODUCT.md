@@ -21,7 +21,7 @@ Mọi ý tưởng và kế hoạch phải qua 5 câu hỏi ở [KIEM_TIEN.md](KI
 Cách làm, người dùng chốt 26/12/2026:
 1. **Hay hơn là nhanh.** Video dài theo chuyện, không ép giây: trên 1 phút, dưới 3 phút cho bản ngắn. Dài ra chỉ khi có thêm chuyện, không lặp trò cười.
 2. **Lời kể chuyện, không giảng.** Nghiên cứu làm đứt mạch thì đưa thành chữ ngắn trên hình.
-3. **Hai AI cùng làm lời:** viết nhiều bản → bên kia soát từng câu → người dùng đọc và gật → đọc giọng → Gemini nghe tiếng và chê → khóa lời → mới vẽ. Không vẽ trước khi khóa lời.
+3. **Phim phác trước, tiền sau (đổi 27/12/2026):** 5 chuyện để chọn 1 → lời → phim phác 0đ → người dùng gật → đọc giọng → dựng thật. Đủ 5 bước: [specs/kenh_cam_xuc.md](specs/kenh_cam_xuc.md) mục 3a.
 4. **AI chấm theo cách đã đo:** đưa 5–10 câu chấm chung thang 0–10, 3 lượt xáo, có câu bẫy; chênh dưới 2 điểm coi là ngang nhau, người dùng chọn. Không cho AI đóng vai nhiều khán giả, không mất công dạy bằng câu mẫu. Số đo: [plans/2026-12-26-chore-cham-dang-tin.md](plans/2026-12-26-chore-cham-dang-tin.md).
 5. **Kho vẽ dùng lại:** nhân vật, đồ vật, dáng diễn, bối cảnh, kiểu quay. Tập nào cần gì thì vẽ cái đó rồi cất vào **kho riêng tư** `workspace_data/tap/_kho_3d/`, không bao giờ đưa lệnh dựng nhân vật vào repo này vì repo công khai; `scripts/tap/` chỉ giữ công cụ chung và phần gọi Blender; kế hoạch mỗi tập ghi món dùng lại và món vẽ mới. **Không** làm sẵn cả cảnh hay cả video rồi thay chữ (dễ bị coi là hàng loạt, mất kiếm tiền).
 6. **Số người xem thật thắng điểm AI.** Đăng rồi thì ghi `docs/SO_VIDEO.md`; đủ 5 video thì so, cách chấm nào không khớp thì bỏ.
