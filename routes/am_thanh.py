@@ -35,8 +35,11 @@ def do_lufs(f: Path) -> float | None:
 
 
 def lech_do_to(f: Path, dich: float) -> str:
-    """Câu báo khi tiếng trong file lệch đích hơn 1 LUFS, "" khi đạt hoặc bài câm."""
-    i = do_lufs(f)
+    """Câu báo khi tiếng trong file lệch đích hơn 1 LUFS, "" khi đạt hoặc bài câm. Đo hỏng cũng chỉ báo: video đã xuất xong rồi."""
+    try:
+        i = do_lufs(f)
+    except (RuntimeError, OSError):
+        return "không đo được độ to của tiếng, hãy nghe thử trước khi đăng"
     return "" if i is None or abs(i - dich) <= 1 else f"tiếng {i:.1f} LUFS, đích là {dich:.0f} LUFS".replace("-", "−").replace(".", ",")
 
 

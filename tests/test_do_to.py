@@ -9,6 +9,7 @@ import tempfile
 import wave
 from array import array
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts" / "tap")]
@@ -75,6 +76,13 @@ def test_tieng_deu_va_tieng_cam() -> None:
             w.writeframes(bytes(2 * HZ * 3))
         am_thanh.chuan_do_to(goc, ra, -14.0, HZ)
         assert _dai(ra) == 3 * HZ and am_thanh.do_lufs(ra) is None and am_thanh.lech_do_to(ra, -14.0) == "", "bài câm: không có gì để báo"
+
+
+def test_do_hong_thi_chi_bao() -> None:
+    """Đo chỉ để báo: đo hỏng thì nói không đo được, không ném lỗi làm mất video đã xuất xong."""
+    for loi in (RuntimeError("hết bộ nhớ"), OSError("bị khóa")):
+        with patch.object(am_thanh, "_do", side_effect=loi):
+            assert "không đo được" in am_thanh.lech_do_to(Path("x.mp4"), -14.0)
 
 
 def test_hai_noi_xuat_dung_chung() -> None:
