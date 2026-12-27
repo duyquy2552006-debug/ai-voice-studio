@@ -6,6 +6,7 @@ Mẫu: [_MAU.md](_MAU.md). Quy ước vòng đời nằm trong [AGENTS.md](../..
 ## Đang có
 | Kế hoạch | Người làm | Trạng thái | Nhánh / PR |
 |---|---|---|---|
+| [2026-12-27-fix-ten-bai-tieng-viet](2026-12-27-fix-ten-bai-tieng-viet.md) | Gemini | Đang làm | chờ Gemini mở PR |
 | [2026-12-27-fix-toan-app](2026-12-27-fix-toan-app.md) | Claude + Gemini | Đang làm | 25 lỗi, 7 giai đoạn |
 | [2026-12-27-chore-giu-chan-nguoi-xem](2026-12-27-chore-giu-chan-nguoi-xem.md) | Claude | Đang làm | cổng cốt truyện + phim thử «Trộm phong bì» |
 | [2026-12-26-fix-giong-khong-voi](2026-12-26-fix-giong-khong-voi.md) | Claude | Xong | PR #55 |

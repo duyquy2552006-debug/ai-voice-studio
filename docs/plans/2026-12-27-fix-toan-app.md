@@ -11,6 +11,7 @@ Nhánh: mỗi GĐ 1 nhánh · PR: — · Tạo: 2026-12-27 · Cập nhật: 2026
 - 2026-12-27: **đợt 1 xong**: GĐ1 gộp PR #58, GĐ2 gộp PR #59 (soát ra 9 lỗi, sửa 7; giờ chờ của `doc.py` sửa ở GĐ3, lỗi mã chữ Windows cũ của `dsp.py` để GĐ7), GĐ3 ở nhánh `fix/bo-lam-phim-loi` (soát ra 4 lỗi, đã sửa; `KIEM_KHO: SẠCH`, phim phác thật vẽ lại giống bản cũ từng điểm ảnh) · Bước tiếp: gộp GĐ3 → đợt 2: GĐ4 làm bản nghe so độ to rồi **dừng chờ người dùng**, GĐ5 giao agent.
 - 2026-12-27: GĐ3 gộp PR #60. GĐ4 xong code ở nhánh `fix/do-to-tieng`: 6 tập thật đo −14,0 (trước −15,2…−15,7), bài 10 phút chuẩn tiếng mất 51 giây (trước 44); file nghe so ở `workspace_data/tap/_nghe_do_to/`. GĐ5 gộp PR #62 (10.690 ảnh so trước/sau giống hệt) · Bước tiếp: người dùng nghe so, ưng thì gộp GĐ4 (PR #61) → GĐ6.
 - 2026-12-27: người dùng nghe so và ưng độ to, GĐ4 gộp PR #61. GĐ6 xong code ở nhánh `feat/mot-lenh-lam-tap`: `scripts/tap/lam_tap.py` · Bước tiếp: gộp GĐ6 → chuyển GĐ7 cho Gemini.
+- 2026-12-27: GĐ6 gộp PR #63 (soát ra 5 lỗi, đã sửa). Phần của Claude xong hết · Bước tiếp: GĐ7 do Gemini làm theo `2026-12-27-fix-ten-bai-tieng-viet.md`, gộp xong thì đóng cả 2 kế hoạch.
 
 ## Bối cảnh
 **Kẹt ở đâu thật:** 32 bộ test và chạy thử đều xanh mà vẫn có 25 lỗi, 17 cái đã chạy thử ra lỗi. Test thiếu các ca người dùng thật hay gặp. Danh sách mã G, M, P, B: [../specs/loi_toan_app.md](../specs/loi_toan_app.md).
