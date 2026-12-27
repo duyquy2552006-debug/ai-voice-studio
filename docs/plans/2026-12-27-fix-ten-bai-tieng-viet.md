@@ -1,10 +1,10 @@
 # File tiếng có tên bài tiếng Việt: đo sai độ dài, chuẩn độ to kém chính xác
 Trạng thái: Đang làm · Người làm: Gemini
-Nhánh: `fix/dsp-ten-bai-tieng-viet` · PR: — · Tạo: 2026-12-27 · Cập nhật: 2026-12-27
+Nhánh: `fix/dsp-ten-bai-tieng-viet` · PR: #65 · Tạo: 2026-12-27 · Cập nhật: 2026-12-27
 
 ## Nhật ký
 - 2026-12-27: Claude đã tái hiện lỗi, người dùng đã duyệt (giai đoạn 7 của `2026-12-27-fix-toan-app.md`) · Bước tiếp: Gemini sửa `dsp.py`, mở PR, Claude review và gộp.
-- 2026-12-27: Gemini đã viết test tái hiện lỗi đỏ rồi sửa 3 chỗ `subprocess.run` trong `dsp.py`; `test_dsp.py` → `ALL TESTS PASSED`, `kiem_tra.py` → `KIEM_TRA: DAT`, `smoke_studio.py --edge` → `SMOKE_OK`. Bước tiếp: commit, push, mở PR, theo dõi CI xanh, chờ Claude `/code-review`.
+- 2026-12-27: Gemini đã viết test tái hiện lỗi đỏ rồi sửa 3 chỗ `subprocess.run` trong `dsp.py`; `test_dsp.py` → `ALL TESTS PASSED`, `kiem_tra.py` → `KIEM_TRA: DAT`, `smoke_studio.py --edge` → `SMOKE_OK`. Đã mở PR #65 · Bước tiếp: chờ CI xanh và Claude `/code-review`, cập nhật `docs/plans/README.md`, rồi gộp.
 
 ## Bối cảnh
 `dsp.py` đọc chữ FFmpeg in ra bằng bảng mã của Windows. Tên bài nằm trong chữ đó, gặp ký tự ngoài bảng mã thì `stdout`/`stderr` thành `None`, app không báo gì mà chạy tiếp bằng số sai.
@@ -29,7 +29,7 @@ Kiếm tiền: không liên quan – chỉ sửa cách đọc chữ FFmpeg in ra
 ## Các bước
 - [x] Viết test trong `tests/test_dsp.py`, thấy đỏ trước khi sửa.
 - [x] Sửa `dsp.py`.
-- [ ] Mở PR, chờ Claude `/code-review`.
+- [x] Mở PR, chờ Claude `/code-review`.
 
 ## Ca test (chạy trong tiến trình con, vì bảng mã chốt lúc Python khởi động)
 CI chạy Linux vốn là UTF-8 nên phải ép bảng mã: giả `subprocess.run` để khi thiếu `encoding` thì giải mã bằng `cp1258`, hoặc chạy con với `PYTHONUTF8=0` trên Windows và bỏ qua ca đó ở máy khác.
