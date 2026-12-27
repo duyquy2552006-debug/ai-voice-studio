@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 
 import dsp
 from routes import motion_store
+from routes.am_thanh import chuan_do_to, lech_do_to
 from routes.common import _atomic_write_json
 from routes.motion_voice import TAKE_RATE, TAKE_RE, _takes_dir, voice_seconds
 
@@ -220,7 +221,7 @@ def export_finish(project_id: str, req: FinishRequest) -> dict[str, Any]:
         _voice_track(project_id, req.parts, seconds, track)
         giong = voice_seconds(project_id, [(p.take, min(p.out - p.in_, seconds - p.at)) for p in req.parts])
         if req.parts:  # chuẩn âm lượng 1 lần cho cả bài; bài câm thì không có gì để chuẩn
-            dsp._apply_two_pass_loudnorm(track, loud, TARGET_LUFS, TAKE_RATE)
+            chuan_do_to(track, loud, TARGET_LUFS, TAKE_RATE)
         video, encode = _video_args(cur)
         # AAC 1 kênh đừng để 192k: FFmpeg 9.1 quay vô tận với vài đoạn tiếng. 128k đã dư cho giọng nói.
         _join(["-y", "-hide_banner", "-loglevel", "error", *video,
@@ -230,6 +231,7 @@ def export_finish(project_id: str, req: FinishRequest) -> dict[str, Any]:
                                       "-of", "csv=p=0", str(out)]).stdout.strip()
         if frames != str(req.frames):  # đếm khung hình: độ dài file theo tiếng nên thiếu hình vẫn "đủ giây"
             raise HTTPException(status_code=500, detail=f"Video chỉ có {frames or 0}/{req.frames} khung hình. Hãy xuất lại.")
+        lech = lech_do_to(out, TARGET_LUFS) if req.parts else ""
         final = folder / _file_name(req.title)
         if req.srt.strip():
             tmp.with_suffix(".srt").write_text(req.srt, encoding="utf-8")
@@ -250,7 +252,7 @@ def export_finish(project_id: str, req: FinishRequest) -> dict[str, Any]:
             _JOINING.discard(project_id)
     url = f"/api/motion/projects/{project_id}/exports/{final.name}"
     return {"name": final.name, "url": url, "srt_url": re.sub(r"mp4$", "srt", url) if req.srt.strip() else None,
-            "path": str(final), "duration_sec": seconds}
+            "path": str(final), "duration_sec": seconds, "warning": lech}
 
 
 @router.get("/api/motion/projects/{project_id}/exports/{name}")

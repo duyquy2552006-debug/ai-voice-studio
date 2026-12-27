@@ -28,6 +28,7 @@ from chung import ROOT, Loi, chay, doc_cau, doc_phim, doc_tap, js, mo_trang
 import dsp
 import soat
 from routes import motion_export as mx
+from routes.am_thanh import chuan_do_to, lech_do_to
 
 FPS, HZ, RONG, CAO = mx.FPS, mx.TAKE_RATE, 1080, 1920
 
@@ -72,7 +73,7 @@ def lam_srt(du: dict[str, Any]) -> str:
 def dung_tieng(goc: Path, khung: int, dich: Path) -> Path:
     """Tiếng −14 LUFS, dài đúng bằng hình (thiếu thì thêm im lặng ở cuối)."""
     tam = dich.with_suffix(".chuan.wav")
-    dsp._apply_two_pass_loudnorm(goc, tam, mx.TARGET_LUFS, HZ)
+    chuan_do_to(goc, tam, mx.TARGET_LUFS, HZ)
     with wave.open(str(tam), "rb") as wf:
         raw = wf.readframes(wf.getnframes())
     can = 2 * round(khung / FPS * HZ)
@@ -164,6 +165,8 @@ def lam(ds: list[str]) -> int:
         mx._join(["-y", "-hide_banner", "-loglevel", "error", *nguon, "-i", str(tieng.result()), "-map", "0:v:0", "-map", "1:a:0", *ghi,
                   "-c:a", "aac", "-b:a", "128k", "-t", f"{khung / FPS:.3f}", "-movflags", "+faststart", str(mp4)], khung / FPS)
         tom = kiem(mp4, khung)
+        if lech := lech_do_to(mp4, mx.TARGET_LUFS):
+            print(f"  · CHÚ Ý: {lech}", flush=True)
         ra.mkdir(exist_ok=True)
         shutil.move(mp4, ra_mp4)
         ra_mp4.with_suffix(".srt").write_text(lam_srt(du), encoding="utf-8")
