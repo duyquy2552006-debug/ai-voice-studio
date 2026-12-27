@@ -220,13 +220,38 @@ _TIME_HM_H_RE = re.compile(r"(?<!\d)(\d{1,2})[hH](\d{2})(?!\d)")
 _TIME_H_RE = re.compile(r"(?<!\d)(\d{1,2})[hH](?!\w)")
 _TIME_COLON_RE = re.compile(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)")
 _DOLLAR_RE = re.compile(rf"(?<!\w)\$({_NUM_PAT})(?:\s*USD)?(?!\w)", re.IGNORECASE)
-_RANGE_UNIT_RE = re.compile(rf"(?<!\w)({_NUM_PAT})\s*[-–]\s*({_NUM_PAT})\s*({_UNIT_ALT})(?!\w)", re.IGNORECASE)
+# Đơn vị ghi ở cả 2 đầu khoảng (10%-20%, 500k-1tr) cũng là khoảng, không phải số âm.
+_RANGE_UNIT_RE = re.compile(
+    rf"(?<!\w)({_NUM_PAT})(?:\s*({_UNIT_ALT}))?\s*[-–]\s*({_NUM_PAT})\s*({_UNIT_ALT})(?!\w)", re.IGNORECASE
+)
+
+# «9/10», «16:10» mặc định là ngày, giờ («2/3» vốn giữ nguyên chữ). Chỉ đọc phân số, tỉ lệ khi chữ đứng trước hoặc danh từ đứng sau nói rõ.
+_RATIO_BEFORE_RE = re.compile(
+    r"(?<!\w)((?:đạt(?:\s+mức)?|(?:tỉ|tỷ)\s+(?:lệ|số)|khung(?:\s+hình)?)(?:\s+là)?:?\s+)"
+    r"(\d{1,2})([/:])(\d{1,2})(?![\d/:]|\s*[-–]\s*\d)",
+    re.IGNORECASE,
+)
+_ASPECTS = {"16:9", "9:16", "16:10", "4:3", "3:4", "21:9", "1:1", "3:2", "2:3", "4:5", "5:4"}  # «khung 19:30» vẫn là giờ
+_PART_NOUNS = r"người\s+dân|dân\s+số|diện\s+tích|số\s+người|tổng\s+số|quãng\s+đường|thời\s+gian|thu\s+nhập|giá\s+trị"
+_COUNT_NOUNS = (
+    r"người(?!\s+(?:ta|người|lao\s+động))|điểm(?!\s+(?:bắn|bán|đến|hẹn|cầu|thi|vui|du|tiêm|chốt|nóng|danh))"
+    r"|câu(?!\s+(?:chuyện|đối|lạc))|phiếu|trường\s+hợp"
+)
+_RATIO_NOUN_RE = re.compile(  # ngày viết «09/10» (có số 0) không bao giờ tính là phân số
+    rf"(?<![\d/.,])([1-9]\d?)/([1-9]\d?)(?=\s+(?:(?P<part>{_PART_NOUNS})|{_COUNT_NOUNS})(?!\w))", re.IGNORECASE
+)
+_DATE_WORD_BEFORE_RE = re.compile(
+    r"(?<!\w)(?:ngày|hôm|sáng|trưa|chiều|tối|đêm|mùng|mồng|dịp|lễ|tết|nay|qua|mai|vào|kỷ\s+niệm|kỉ\s+niệm|đầu|cuối"
+    r"|hạn|trước|sau|từ|(?<!có )(?<!lên )(?:đến|tới)|thứ\s+\w+|chủ\s+nhật)\s*:?\s*$",
+    re.IGNORECASE,
+)
 _RANGE_COUNT_RE = re.compile(
     rf"(?<!\w)({_NUM_PAT})\s*[-–]\s*({_NUM_PAT})\s+(giây|phút|giờ|ngày|tuần|tháng|năm|lần|người|tuổi|bước|điểm|sao)(?!\w)",
     re.IGNORECASE,
 )
 _SINGLE_UNIT_RE = re.compile(rf"(?<![\w\U00100000-\U0010FFFF])([+-]?{_NUM_PAT})\s*({_UNIT_ALT})(?!\w)", re.IGNORECASE)
 _THOUSANDS_ONLY_RE = re.compile(r"(?<!\d)(\d{1,3}(?:\.\d{3})+)(?!\d|[,.]\d)")
+_THOUSANDS_DEC_RE = re.compile(r"(?<![\w.,])(\d{1,3}(?:\.\d{3})+,\d+)(?!\w|[.,]\d)")
 _STANDALONE_COMMA_DEC_RE = re.compile(r"(?<!\w)(\d+,\d+)(?!\w)")
 
 
@@ -365,12 +390,41 @@ def normalize_vietnamese_for_tts(text: str, abbreviations: dict[str, str] | None
             return f"ngày {_int_to_vi_words(d)} tháng {_int_to_vi_words(mo)}"
         return m.group(0)
 
+    def _date_like(d_str: str, m_str: str) -> bool:
+        """«d/m» đủ rõ để đọc thành ngày: 2/3 thì không (giữ nguyên chữ), 9/10, 02/09 thì có."""
+        d, mo = int(d_str), int(m_str)
+        return 1 <= d <= 31 and 1 <= mo <= 12 and (d >= 10 or mo >= 10 or len(d_str) == 2 or len(m_str) == 2)
+
     def _repl_dm(m: re.Match[str]) -> str:
         d_str, m_str = m.group(1), m.group(2)
         d, mo = int(d_str), int(m_str)
-        if 1 <= d <= 31 and 1 <= mo <= 12 and (d >= 10 or mo >= 10 or len(d_str) == 2 or len(m_str) == 2):
+        if _date_like(d_str, m_str):
             return f"ngày {_int_to_vi_words(d)} tháng {_int_to_vi_words(mo)}"
         return m.group(0)
+
+    def _repl_ratio_before(m: re.Match[str]) -> str:
+        lead, a, sep, b = m.groups()
+        if sep == "/" and not _date_like(a, b):
+            return m.group(0)
+        if sep == ":":  # chỉ đổi chỗ đằng nào cũng bị đọc thành giờ (phút đủ 2 số); «đạt 9:30», «khung 19:30» là giờ
+            word = lead.lower()
+            if len(b) != 2 or word.startswith("đạt") or (word.startswith("khung") and f"{a}:{b}" not in _ASPECTS):
+                return m.group(0)
+        return f"{lead}{_int_to_vi_words(int(a))} trên {_int_to_vi_words(int(b))}"
+
+    def _repl_ratio_noun(m: re.Match[str]) -> str:
+        a, b = int(m.group(1)), int(m.group(2))
+        if a > b or not _date_like(m.group(1), m.group(2)) or _DATE_WORD_BEFORE_RE.search(m.string[max(0, m.start() - 20):m.start()]):
+            return m.group(0)
+        if m.group("part"):
+            return f"{_int_to_vi_words(a)} phần {_int_to_vi_words(b)}"
+        return f"{_int_to_vi_words(a)} trên {_int_to_vi_words(b)}"
+
+    def _repl_range_unit(m: re.Match[str]) -> str:
+        first = _parse_vn_number_to_words(m.group(1))
+        if m.group(2) and _unit(m.group(2)) != _unit(m.group(4)):
+            first += f" {_unit(m.group(2))}"
+        return f"{first} đến {_parse_vn_number_to_words(m.group(3))} {_unit(m.group(4))}"
 
     def _repl_time_hm(m: re.Match[str]) -> str:
         h, mi = int(m.group(1)), int(m.group(2))
@@ -400,19 +454,15 @@ def normalize_vietnamese_for_tts(text: str, abbreviations: dict[str, str] | None
     out = _DATE_DMY_RE.sub(_repl_dmy, out)
     out = _DATE_NGAY_DM_RE.sub(_repl_ngay_dm, out)
     out = _RATIO_24_7_RE.sub("hai mươi bốn trên bảy", out)
+    out = _RATIO_BEFORE_RE.sub(_repl_ratio_before, out)
+    out = _RATIO_NOUN_RE.sub(_repl_ratio_noun, out)
     out = _DATE_DM_RE.sub(_repl_dm, out)
     out = _TIME_HM_H_RE.sub(_repl_time_hm, out)
     out = _TIME_H_RE.sub(_repl_time_h, out)
     out = _TIME_COLON_RE.sub(_repl_time_hm, out)
 
     out = _DOLLAR_RE.sub(lambda m: f"{_parse_vn_number_to_words(m.group(1))} đô la Mỹ", out)
-    out = _RANGE_UNIT_RE.sub(
-        lambda m: (
-            f"{_parse_vn_number_to_words(m.group(1))} đến "
-            f"{_parse_vn_number_to_words(m.group(2))} {_unit(m.group(3))}"
-        ),
-        out,
-    )
+    out = _RANGE_UNIT_RE.sub(_repl_range_unit, out)
     out = _RANGE_COUNT_RE.sub(
         lambda m: f"{_parse_vn_number_to_words(m.group(1))} đến {_parse_vn_number_to_words(m.group(2))} {m.group(3)}",
         out,
@@ -421,6 +471,7 @@ def normalize_vietnamese_for_tts(text: str, abbreviations: dict[str, str] | None
         lambda m: f"{_parse_vn_number_to_words(m.group(1))} {_unit(m.group(2))}",
         out,
     )
+    out = _THOUSANDS_DEC_RE.sub(lambda m: _parse_vn_number_to_words(m.group(1)), out)
     out = _THOUSANDS_ONLY_RE.sub(lambda m: _parse_vn_number_to_words(m.group(1)), out)
     out = _STANDALONE_COMMA_DEC_RE.sub(lambda m: _parse_vn_number_to_words(m.group(1)), out)
 

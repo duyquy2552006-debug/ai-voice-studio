@@ -51,6 +51,55 @@ KHONG_DOI = [
 ]
 
 
+# Gạch chéo/hai chấm: mặc định là ngày/giờ; chỉ là phân số, tỉ lệ khi có dấu hiệu rõ.
+PHAN_SO = [
+    ("9/10 người", "chín trên mười người"),
+    ("Cứ 9/10 người chọn", "Cứ chín trên mười người chọn"),
+    ("Có tới 9/10 người", "Có tới chín trên mười người"),
+    ("10/10 điểm", "mười trên mười điểm"),
+    ("đạt 10/10", "đạt mười trên mười"),
+    ("Tỉ lệ là 1/10", "Tỉ lệ là một trên mười"),
+    ("khung 9:16", "khung chín trên mười sáu"),
+    ("1/12 dân số", "một phần mười hai dân số"),
+    ("1/12 người dân", "một phần mười hai người dân"),
+    ("3/10 diện tích", "ba phần mười diện tích"),
+    ("khung 16:10", "khung mười sáu trên mười"),
+    ("tăng 10%-20%", "tăng mười đến hai mươi phần trăm"),
+    ("giảm 10% – 20%", "giảm mười đến hai mươi phần trăm"),
+    ("giá 50k-100k", "giá năm mươi đến một trăm nghìn"),
+    ("từ 500k-1tr", "từ năm trăm nghìn đến một triệu"),
+    ("1.234.567,89", "một triệu hai trăm ba mươi bốn nghìn năm trăm sáu mươi bảy phẩy tám mươi chín"),
+    ("Nặng 1.200,5 tấn", "Nặng một nghìn hai trăm phẩy năm tấn"),
+]
+
+# Vẫn phải là ngày, giờ.
+VAN_LA_NGAY_GIO = [
+    ("Quà 20/11 và 02/09", "Quà ngày hai mươi tháng mười một và ngày hai tháng chín"),
+    ("lúc 16:10", "lúc mười sáu giờ mười phút"),
+    ("ngày 9/10 người ta đi", "ngày chín tháng mười người ta đi"),
+    ("sáng 9/10 người đông", "sáng ngày chín tháng mười người đông"),
+    ("Hôm 10/10 điểm danh", "Hôm ngày mười tháng mười điểm danh"),
+    ("Đến 10/10 người Hà Nội vui", "Đến ngày mười tháng mười người Hà Nội vui"),
+    ("10/10 người ta nghỉ", "ngày mười tháng mười người ta nghỉ"),
+    ("1/12 người lao động", "ngày một tháng mười hai người lao động"),
+    ("20/11 người thầy được nhớ", "ngày hai mươi tháng mười một người thầy được nhớ"),
+    ("09/10 người dân đi bầu", "ngày chín tháng mười người dân đi bầu"),
+    ("2/10 điểm bán mở cửa", "2/10 điểm bán mở cửa".replace("2/10", "ngày hai tháng mười")),
+    ("khung giờ 16:10", "khung giờ mười sáu giờ mười phút"),
+    ("Tỷ lệ 2/3 người", "Tỷ lệ 2/3 người"),
+    ("Tỷ số 2:1", "Tỷ số 2:1"),
+    ("khung 19:30", "khung mười chín giờ ba mươi phút"),
+    ("đạt đỉnh lúc 16:10", "đạt đỉnh lúc mười sáu giờ mười phút"),
+]
+
+
+def test_phan_so_va_ngay_gio() -> None:
+    sai = [f"{t!r}: {norm(t)!r} != {w!r}" for t, w in PHAN_SO + VAN_LA_NGAY_GIO if norm(t) != w]
+    assert not sai, "\n".join(sai)
+    assert norm("đạt 10/10", abbreviations={"10/10": "mười phẩy mười"}) == "đạt mười phẩy mười"
+    print(f"[OK] {len(PHAN_SO)} ca phan so/ti le/so le, {len(VAN_LA_NGAY_GIO)} ca van la ngay gio")
+
+
 def test_tu_dien_rieng() -> None:
     for text, abbr, want in CO_TU_DIEN:
         got = norm(text, abbreviations=abbr)
@@ -69,4 +118,5 @@ def test_khong_tu_dien_thi_nhu_cu() -> None:
 if __name__ == "__main__":
     test_tu_dien_rieng()
     test_khong_tu_dien_thi_nhu_cu()
+    test_phan_so_va_ngay_gio()
     print("ALL TESTS PASSED")
